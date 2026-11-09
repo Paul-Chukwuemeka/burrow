@@ -37,6 +37,9 @@ abstract final class Burrow {
   /// FAB never overlaps the last row of cards.
   static const double fabClearance = fabHeight + fabMargin + 28;
 
+  /// Gap between the toast pill and the top of the FAB it stacks on.
+  static const double toastGap = 12;
+
   // -- Format tonal roles -----------------------------------------------------
   ///
   /// Badges are tonal chips keyed to the earthy palette, not flat black

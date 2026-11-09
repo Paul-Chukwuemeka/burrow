@@ -1,0 +1,136 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../theme/burrow_tokens.dart';
+
+/// App-wide pill toast.
+///
+/// Sits directly on top of the FAB spot (bottom-right) instead of Material's
+/// full-width lifted snackbar, so toasts feel stacked with the FAB rather
+/// than hovering over the layout. Framework SnackBars are intentionally not
+/// used anywhere in the app — route messages through [BurrowToast.show].
+abstract final class BurrowToast {
+  /// How long a pill stays on screen before sliding away.
+  static const Duration defaultDuration = Duration(seconds: 3);
+
+  static const Duration _enterDuration = Duration(milliseconds: 250);
+  static const Duration _exitDuration = Duration(milliseconds: 200);
+
+  static OverlayEntry? _entry;
+
+  /// Shows (or replaces) the pill toast.
+  ///
+  /// Uses the root overlay so the pill is pinned above navigation, at the
+  /// same spot on every screen — with or without a FAB.
+  static void show(BuildContext context, String message, {Duration? duration}) {
+    final overlay = Overlay.maybeOf(context, rootOverlay: true);
+    if (overlay == null) return;
+    final entry = _entry;
+    if (entry != null && entry.mounted) entry.remove();
+    _entry = OverlayEntry(
+      builder: (_) =>
+          _ToastPill(message: message, duration: duration ?? defaultDuration),
+    );
+    overlay.insert(_entry!);
+  }
+
+  /// Removes the pill immediately, if one is showing.
+  static void dismiss() {
+    final entry = _entry;
+    if (entry != null && entry.mounted) entry.remove();
+    _entry = null;
+  }
+
+  static void _onExitEnd() => dismiss();
+}
+
+class _ToastPill extends StatefulWidget {
+  const _ToastPill({required this.message, required this.duration});
+
+  final String message;
+  final Duration duration;
+
+  @override
+  State<_ToastPill> createState() => _ToastPillState();
+}
+
+class _ToastPillState extends State<_ToastPill> {
+  Timer? _timer;
+  bool _shown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _shown = true);
+    });
+    _timer = Timer(widget.duration, () {
+      if (mounted) setState(() => _shown = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _hide() {
+    if (mounted) setState(() => _shown = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
+    return Positioned(
+      right: Burrow.fabMargin,
+      bottom:
+          safeBottom + Burrow.fabMargin + Burrow.fabHeight + Burrow.toastGap,
+      child: GestureDetector(
+        onTap: _hide,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width - Burrow.fabMargin * 2,
+          ),
+          child: AnimatedSlide(
+            offset: _shown ? Offset.zero : const Offset(0, 0.6),
+            duration: _shown
+                ? BurrowToast._enterDuration
+                : BurrowToast._exitDuration,
+            curve: Curves.easeOutCubic,
+            child: AnimatedOpacity(
+              opacity: _shown ? 1 : 0,
+              duration: _shown
+                  ? BurrowToast._enterDuration
+                  : BurrowToast._exitDuration,
+              onEnd: () {
+                if (!_shown) BurrowToast._onExitEnd();
+              },
+              child: Material(
+                color: scheme.inverseSurface,
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: Burrow.r(Burrow.shapeSm + 4),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 13,
+                  ),
+                  child: Text(
+                    widget.message,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: scheme.onInverseSurface,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
