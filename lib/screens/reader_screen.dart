@@ -46,6 +46,7 @@ import '../widgets/comic_image.dart';
 import '../widgets/highlight_actions_sheet.dart';
 import '../widgets/settings_sheet.dart';
 import '../widgets/toc_sheet.dart';
+import '../widgets/toast.dart';
 
 /// Order in which the background pass should lay out chapters: the reader's
 /// chapter first, then forward to the end, then backward to the start.
@@ -4319,14 +4320,10 @@ class _ErrorView extends StatelessWidget {
     if (relinked != null) {
       await onRelinked?.call();
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('File re-linked')));
+        BurrowToast.show(context, 'File re-linked');
       }
     } else {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Could not link that file')));
+      BurrowToast.show(context, 'Could not link that file');
     }
   }
 

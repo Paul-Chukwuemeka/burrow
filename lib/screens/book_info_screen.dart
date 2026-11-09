@@ -11,6 +11,7 @@ import '../utils/book_title.dart';
 import '../utils/date_format.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/progress_bar.dart';
+import '../widgets/toast.dart';
 import 'author_screen.dart';
 import 'collection_screen.dart';
 import 'edit_book_screen.dart';
@@ -90,15 +91,11 @@ class _BookInfoScreenState extends State<BookInfoScreen> {
       }
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Metadata applied')),
-      );
-      setState(() {}      );
+      BurrowToast.show(context, 'Metadata applied');
+      setState(() {});
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to apply metadata: $e')),
-      );
+      BurrowToast.show(context, 'Failed to apply metadata: $e');
     }
   }
 
@@ -514,14 +511,11 @@ class _BookInfoScreenState extends State<BookInfoScreen> {
                     if (!await File(book.path).exists()) {
                       if (!context.mounted) return;
                       final missing = library.isMissing(book.id);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            missing
-                                ? '"${book.displayTitle}" is marked Missing — locate or remove it'
-                                : '"${book.displayTitle}" is no longer on this device',
-                          ),
-                        ),
+                      BurrowToast.show(
+                        context,
+                        missing
+                            ? '"${book.displayTitle}" is marked Missing — locate or remove it'
+                            : '"${book.displayTitle}" is no longer on this device',
                       );
                       return;
                     }

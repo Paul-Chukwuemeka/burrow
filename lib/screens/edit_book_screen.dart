@@ -7,6 +7,7 @@ import '../services/metadata_api_service.dart';
 import '../theme/burrow_tokens.dart';
 import '../utils/date_format.dart';
 import '../widgets/book_cover.dart';
+import '../widgets/toast.dart';
 import 'metadata_fetch_screen.dart';
 
 class EditBookScreen extends StatefulWidget {
@@ -91,9 +92,7 @@ class _EditBookScreenState extends State<EditBookScreen> {
   Future<void> _save() async {
     final title = _titleCtrl.text.trim();
     if (title.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Title cannot be empty')));
+      BurrowToast.show(context, 'Title cannot be empty');
       return;
     }
 
@@ -102,9 +101,7 @@ class _EditBookScreenState extends State<EditBookScreen> {
     if (raw.isNotEmpty) {
       seriesIndex = double.tryParse(raw);
       if (seriesIndex == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Series number must be a number')),
-        );
+        BurrowToast.show(context, 'Series number must be a number');
         return;
       }
     }
@@ -146,9 +143,7 @@ class _EditBookScreenState extends State<EditBookScreen> {
     );
 
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Metadata saved')));
+    BurrowToast.show(context, 'Metadata saved');
     Navigator.of(context).pop();
   }
 
@@ -176,14 +171,10 @@ class _EditBookScreenState extends State<EditBookScreen> {
       _sourceCtrl.text = meta.source ?? '';
       _titleSortCtrl.text = meta.titleSort ?? '';
       _authorSortCtrl.text = meta.authorSort ?? '';
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Metadata refetched')));
+      BurrowToast.show(context, 'Metadata refetched');
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Refetch failed: $e')));
+      BurrowToast.show(context, 'Refetch failed: $e');
     } finally {
       if (mounted) setState(() => _refetching = false);
     }
@@ -225,14 +216,10 @@ class _EditBookScreenState extends State<EditBookScreen> {
       }
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Metadata applied')),
-      );
+      BurrowToast.show(context, 'Metadata applied');
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to apply metadata: $e')),
-      );
+      BurrowToast.show(context, 'Failed to apply metadata: $e');
     }
   }
 

@@ -8,6 +8,7 @@ import '../models/reader_settings.dart';
 import '../services/dictionary_router.dart';
 import '../services/library_service.dart';
 import '../widgets/selection_toolbar.dart';
+import '../widgets/toast.dart';
 
 /// Floating toolbar shown for a word or text selection.
 ///
@@ -97,11 +98,10 @@ class SelectionToolbarOverlay {
                       onCopy: () {
                         dismiss();
                         Clipboard.setData(ClipboardData(text: _text));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('Copied "$_text"'),
-                            duration: const Duration(seconds: 1),
-                          ),
+                        BurrowToast.show(
+                          context,
+                          'Copied "$_text"',
+                          duration: const Duration(seconds: 1),
                         );
                       },
                       onShare: () {

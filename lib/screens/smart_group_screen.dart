@@ -11,6 +11,7 @@ import '../widgets/book_card.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/book_grid.dart';
 import '../widgets/pill_chip.dart';
+import '../widgets/toast.dart';
 import 'book_info_screen.dart';
 import 'reader_screen.dart';
 
@@ -105,14 +106,11 @@ class _SmartGroupScreenState extends State<SmartGroupScreen> {
     if (!await File(book.path).exists()) {
       if (!mounted) return;
       final missing = widget.library.isMissing(book.id);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            missing
-                ? '"${book.displayTitle}" is marked Missing — locate or remove it'
-                : '"${book.displayTitle}" is no longer on this device',
-          ),
-        ),
+      BurrowToast.show(
+        context,
+        missing
+            ? '"${book.displayTitle}" is marked Missing — locate or remove it'
+            : '"${book.displayTitle}" is no longer on this device',
       );
       return;
     }
@@ -136,9 +134,7 @@ class _SmartGroupScreenState extends State<SmartGroupScreen> {
 
   void _snack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    BurrowToast.show(context, message);
   }
 
   /// Books currently selected, in visible order.
