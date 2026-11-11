@@ -10,6 +10,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -325,5 +326,198 @@ BackupArchive decodeBackupArchive(
       supportedSchemaVersion: supportedSchemaVersion,
     ),
     covers: covers,
+  );
+}
+
+/// The local rows a merge is planned against.
+class LocalBackupState {
+  const LocalBackupState({
+    required this.books,
+    required this.bookmarks,
+    required this.highlights,
+    required this.readingSessions,
+    required this.collections,
+    required this.collectionBooks,
+    required this.prefs,
+  });
+
+  final List<db.BookRow> books;
+  final List<db.Bookmark> bookmarks;
+  final List<db.HighlightRow> highlights;
+  final List<db.ReadingSession> readingSessions;
+  final List<db.Collection> collections;
+  final List<db.CollectionBook> collectionBooks;
+  final Map<String, String> prefs;
+}
+
+/// What a merge would write, computed without touching the database.
+class BackupMergePlan {
+  const BackupMergePlan({
+    required this.booksToInsert,
+    required this.booksToUpdate,
+    required this.bookmarksToInsert,
+    required this.highlightsToInsert,
+    required this.sessionsToInsert,
+    required this.collectionsToInsert,
+    required this.collectionBooksToInsert,
+    required this.prefsToApply,
+  });
+
+  final List<db.BookRow> booksToInsert;
+  final List<db.BookRow> booksToUpdate;
+  final List<db.Bookmark> bookmarksToInsert;
+  final List<db.HighlightRow> highlightsToInsert;
+  final List<db.ReadingSession> sessionsToInsert;
+  final List<db.Collection> collectionsToInsert;
+  final List<db.CollectionBook> collectionBooksToInsert;
+  final Map<String, String> prefsToApply;
+}
+
+/// Plans a merge that only ever adds or advances, never destroys.
+///
+/// Books are matched by id first, then by normalised path. A path shared by
+/// more than one local book is treated as no match, so a restore can never
+/// write into an arbitrary book. Hidden-tier rows in a hand-edited manifest
+/// are skipped: the hidden archive is never reconstructed from a backup.
+BackupMergePlan planBackupMerge({
+  required LocalBackupState local,
+  required BackupManifest manifest,
+}) {
+  final localById = {for (final b in local.books) b.id: b};
+  final localByPath = <String, List<db.BookRow>>{};
+  for (final book in local.books) {
+    (localByPath[_normalise(book.path)] ??= []).add(book);
+  }
+
+  final idMap = <String, String>{};
+  final booksToInsert = <db.BookRow>[];
+  final booksToUpdate = <db.BookRow>[];
+
+  for (final json in manifest.books) {
+    final backup = db.BookRow.fromJson(json);
+    if (backup.archiveTier == ArchiveTier.hidden) continue;
+
+    final match =
+        localById[backup.id] ?? _only(localByPath[_normalise(backup.path)]);
+
+    if (match == null) {
+      booksToInsert.add(
+        backup.copyWith(
+          archiveTier: ArchiveTier.none,
+          archivedAt: 0,
+          coverPath: const Value(null),
+        ),
+      );
+      idMap[backup.id] = backup.id;
+    } else {
+      booksToUpdate.add(_mergeBook(match, backup));
+      idMap[backup.id] = match.id;
+    }
+  }
+
+  final bookmarkIds = {for (final b in local.bookmarks) b.id};
+  final bookmarksToInsert = <db.Bookmark>[];
+  for (final json in manifest.bookmarks) {
+    final row = db.Bookmark.fromJson(json);
+    final target = idMap[row.bookId];
+    if (target == null || !bookmarkIds.add(row.id)) continue;
+    bookmarksToInsert.add(row.copyWith(bookId: target));
+  }
+
+  final highlightIds = {for (final h in local.highlights) h.id};
+  final highlightsToInsert = <db.HighlightRow>[];
+  for (final json in manifest.highlights) {
+    final row = db.HighlightRow.fromJson(json);
+    final target = idMap[row.bookId];
+    if (target == null || !highlightIds.add(row.id)) continue;
+    highlightsToInsert.add(row.copyWith(bookId: target));
+  }
+
+  final sessionKeys = {
+    for (final s in local.readingSessions) '${s.bookId}|${s.startedAt}',
+  };
+  final sessionsToInsert = <db.ReadingSession>[];
+  for (final json in manifest.readingSessions) {
+    final row = db.ReadingSession.fromJson(json);
+    final target = idMap[row.bookId];
+    if (target == null || !sessionKeys.add('$target|${row.startedAt}')) {
+      continue;
+    }
+    sessionsToInsert.add(row.copyWith(bookId: target));
+  }
+
+  final collectionIds = {for (final c in local.collections) c.id};
+  final collectionsToInsert = <db.Collection>[];
+  for (final json in manifest.collections) {
+    final row = db.Collection.fromJson(json);
+    if (!collectionIds.add(row.id)) continue;
+    collectionsToInsert.add(row);
+  }
+
+  final linkKeys = {
+    for (final l in local.collectionBooks) '${l.collectionId}|${l.bookId}',
+  };
+  final collectionBooksToInsert = <db.CollectionBook>[];
+  for (final json in manifest.collectionBooks) {
+    final row = db.CollectionBook.fromJson(json);
+    final target = idMap[row.bookId];
+    if (target == null) continue;
+    if (!collectionIds.contains(row.collectionId)) continue;
+    if (!linkKeys.add('${row.collectionId}|$target')) continue;
+    collectionBooksToInsert.add(row.copyWith(bookId: target));
+  }
+
+  return BackupMergePlan(
+    booksToInsert: booksToInsert,
+    booksToUpdate: booksToUpdate,
+    bookmarksToInsert: bookmarksToInsert,
+    highlightsToInsert: highlightsToInsert,
+    sessionsToInsert: sessionsToInsert,
+    collectionsToInsert: collectionsToInsert,
+    collectionBooksToInsert: collectionBooksToInsert,
+    prefsToApply: {
+      for (final entry in manifest.prefs.entries)
+        if (!local.prefs.containsKey(entry.key)) entry.key: entry.value,
+    },
+  );
+}
+
+String _normalise(String path) => p.basename(path).toLowerCase();
+
+db.BookRow? _only(List<db.BookRow>? rows) =>
+    rows != null && rows.length == 1 ? rows.single : null;
+
+/// Never rewinds progress and never overwrites a non-empty local value.
+db.BookRow _mergeBook(db.BookRow local, db.BookRow backup) {
+  final advance = backup.lastReadAt > local.lastReadAt;
+  return local.copyWith(
+    progress: advance ? backup.progress : null,
+    lastChapter: advance ? backup.lastChapter : null,
+    lastOffset: advance ? backup.lastOffset : null,
+    lastReadAt: advance ? backup.lastReadAt : null,
+    title: local.title.isEmpty ? backup.title : null,
+    author: local.author.isEmpty ? backup.author : null,
+    description: Value(local.description ?? backup.description),
+    genre: Value(local.genre ?? backup.genre),
+    seriesName: Value(local.seriesName ?? backup.seriesName),
+    seriesIndex: Value(local.seriesIndex ?? backup.seriesIndex),
+    publisher: Value(local.publisher ?? backup.publisher),
+    isbn: Value(local.isbn ?? backup.isbn),
+    language: Value(local.language ?? backup.language),
+    review: Value(local.review ?? backup.review),
+    annotation: Value(local.annotation ?? backup.annotation),
+    publicationDate: Value(local.publicationDate ?? backup.publicationDate),
+    rights: Value(local.rights ?? backup.rights),
+    type: Value(local.type ?? backup.type),
+    source: Value(local.source ?? backup.source),
+    titleSort: Value(local.titleSort ?? backup.titleSort),
+    authorSort: Value(local.authorSort ?? backup.authorSort),
+    fileSize: Value(local.fileSize ?? backup.fileSize),
+    mtimeMs: Value(local.mtimeMs ?? backup.mtimeMs),
+    coverPath: Value(
+      local.coverPath != null && File(local.coverPath!).existsSync()
+          ? local.coverPath
+          : null,
+    ),
   );
 }
