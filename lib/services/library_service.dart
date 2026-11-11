@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -617,6 +618,7 @@ class LibraryService extends ChangeNotifier {
           size: probe.size,
           mtimeMs: probe.modified.millisecondsSinceEpoch,
           format: formatFromExtension(path),
+          fileName: p.basename(path),
           missing: candidates,
         );
         if (hitId != null) {
@@ -714,6 +716,7 @@ class LibraryService extends ChangeNotifier {
                 size: st.size,
                 mtimeMs: st.modified.millisecondsSinceEpoch,
                 format: formatFromExtension(path),
+                fileName: p.basename(path),
                 missing: candidates,
               );
             }
