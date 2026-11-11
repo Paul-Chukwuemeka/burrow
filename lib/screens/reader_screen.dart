@@ -46,6 +46,7 @@ import '../widgets/comic_image.dart';
 import '../widgets/highlight_actions_sheet.dart';
 import '../widgets/settings_sheet.dart';
 import '../widgets/toc_sheet.dart';
+import '../widgets/toast.dart';
 
 /// Order in which the background pass should lay out chapters: the reader's
 /// chapter first, then forward to the end, then backward to the start.
@@ -1196,6 +1197,7 @@ class ReaderScreenState extends State<ReaderScreen>
     }
     return doc.chapters[chapter].body;
   }
+
   @visibleForTesting
   int get debugPaginatorCount => _paginators.length;
   @visibleForTesting
@@ -1895,27 +1897,21 @@ class ReaderScreenState extends State<ReaderScreen>
     await _highlightCtrl.delete(row.id);
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: const Text('Highlight deleted'),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () async {
-              await _highlightCtrl.restore(row);
-            },
-          ),
-        ),
-      );
+    BurrowToast.show(
+      context,
+      'Highlight deleted',
+      actionLabel: 'Undo',
+      onAction: () async {
+        await _highlightCtrl.restore(row);
+      },
+    );
   }
 
   void _showHighlightSaved() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Highlight saved'),
-        duration: Duration(seconds: 1),
-      ),
+    BurrowToast.show(
+      context,
+      'Highlight saved',
+      duration: const Duration(seconds: 1),
     );
   }
 
@@ -3027,9 +3023,7 @@ class ReaderScreenState extends State<ReaderScreen>
       await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not export highlights')),
-      );
+      BurrowToast.show(context, 'Could not export highlights');
     }
   }
 
@@ -4319,14 +4313,10 @@ class _ErrorView extends StatelessWidget {
     if (relinked != null) {
       await onRelinked?.call();
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('File re-linked')));
+        BurrowToast.show(context, 'File re-linked');
       }
     } else {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Could not link that file')));
+      BurrowToast.show(context, 'Could not link that file');
     }
   }
 

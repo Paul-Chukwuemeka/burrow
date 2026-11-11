@@ -28,6 +28,7 @@ import '../widgets/library_sheet_widgets.dart';
 import '../widgets/library_state_widgets.dart';
 import '../widgets/library_tile_widgets.dart';
 import '../widgets/pill_chip.dart';
+import '../widgets/toast.dart';
 import 'archive_screen.dart';
 import 'author_screen.dart';
 import 'book_info_screen.dart';
@@ -475,9 +476,7 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   void _snack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    BurrowToast.show(context, message);
   }
 
   /// Cold-start resume: opens the reader once, on top of the library, with
@@ -2091,19 +2090,12 @@ class _LibraryScreenState extends State<LibraryScreen>
     if (!mounted) return;
     _selection.clear();
     setState(() {});
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            count == 1 ? 'Archived 1 book' : 'Archived $count books',
-          ),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () => widget.library.restoreBooks(list),
-          ),
-        ),
-      );
+    BurrowToast.show(
+      context,
+      count == 1 ? 'Archived 1 book' : 'Archived $count books',
+      actionLabel: 'Undo',
+      onAction: () => widget.library.restoreBooks(list),
+    );
   }
 
   Future<void> _openArchive() async {

@@ -1,4 +1,6 @@
+import 'package:burrow/controllers/selection_toolbar.dart';
 import 'package:burrow/models/reader_settings.dart';
+import 'package:burrow/services/library_service.dart';
 import 'package:burrow/widgets/selection_toolbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -89,5 +91,53 @@ void main() {
 
     await tester.tap(find.text('Note'));
     expect(noted, 1);
+  });
+
+  testWidgets('Copy shows the plain confirmation, not the selected text', (
+    tester,
+  ) async {
+    late BuildContext overlayContext;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              overlayContext = context;
+              return const SizedBox.expand();
+            },
+          ),
+        ),
+      ),
+    );
+
+    final overlay = SelectionToolbarOverlay(
+      context: overlayContext,
+      theme: theme,
+      library: LibraryService(),
+    );
+    overlay.show(
+      const Offset(24, 120),
+      singleWord: false,
+      word: '',
+      text: 'a long passage the reader selected',
+      onHighlight: () {},
+      onNote: () {},
+    );
+    await tester.pump();
+
+    await tester.tap(find.text('Copy'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Copied'), findsOneWidget);
+    expect(
+      find.text('Copied "a long passage the reader selected"'),
+      findsNothing,
+    );
+
+    // Let the one-second toast expire so no timer outlives the test.
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Copied'), findsNothing);
   });
 }

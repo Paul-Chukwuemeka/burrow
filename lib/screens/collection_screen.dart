@@ -11,6 +11,7 @@ import '../widgets/book_card.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/book_grid.dart';
 import '../widgets/pill_chip.dart';
+import '../widgets/toast.dart';
 import 'book_info_screen.dart';
 
 enum _SortMode { manual, title, recent }
@@ -110,9 +111,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
 
   void _snack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    BurrowToast.show(context, message);
   }
 
   /// Books currently selected, in visible order.
