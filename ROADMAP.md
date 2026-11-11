@@ -37,7 +37,7 @@ If an item fails all three, it belongs in **Not doing**.
 
 **Theme:** no daily reading task should force the user into another app.
 
-### 1. Highlights, quotes, and notes
+### 1. Highlights, quotes, and notes — shipped
 
 **Why:** the single biggest functional gap. Burrow can select text, but cannot
 keep it. Every surveyed competitor can.
@@ -55,7 +55,7 @@ list, jumps back to the right passage in EPUB, PDF, and TXT, and exports.
 
 **Depends on:** nothing. Start here.
 
-### 2. Local backup and restore
+### 2. Local backup and restore — shipped
 
 **Why:** Burrow persists the library index, progress, bookmarks, collections,
 and stats in SQLite and has no export of any kind. A lost phone loses all of it.
@@ -145,11 +145,31 @@ These are small, visible, and unblock trust in the roadmap:
 
 - Ship rule-based smart groups (see Next); the README bullet now matches the
   current built-in groups, so this is an upgrade rather than a correction.
-- Add an **Export library** entry as soon as item 2 exists.
+- ~~Add an **Export library** entry as soon as item 2 exists.~~ Done: Settings →
+  Data → *Back up library* / *Restore from backup*.
 - Add the onboarding completion page and Settings re-entry from
   `design/onboarding-redesign.md`.
 - Bring the README up to date with archive, trash, multi-select, dictionary
   chooser, metadata fetch, missing-file recovery, and comic zoom.
+
+### Shipped in this phase
+
+- **Highlights, quotes, and notes** — `44156b1..0398811` (unreleased).
+  Selection toolbar gains Highlight and Note; Quotes/Notes tab beside TOC and
+  Bookmarks; EPUB/PDF/TXT locators; Markdown and JSON export; tap a highlight in
+  the reader to act on it. Design and plan live in `docs/superpowers/`
+  (untracked, per project policy).
+- **Local backup and restore** — `6f135f6..2dda728` (unreleased).
+  Index-only `.zip` export (manifest + covers), previewed transactional merge,
+  hidden archive and PIN hash never written. Books come back as Missing and are
+  reattached by a folder scan: `missing_matcher.dart` now falls back to a
+  filename match when a copied file's mtime changed.
+
+  **Deviation from the item's done-when:** the backup does not carry book files,
+  so "reopen books at their saved positions" holds only after the user
+  re-imports or rescans their books. This was a deliberate scope decision.
+  On-device restore verification (export → reinstall → restore → rescan → reopen)
+  has **not** been performed yet; automated round-trip tests cover the data.
 
 ---
 
