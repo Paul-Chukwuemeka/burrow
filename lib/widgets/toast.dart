@@ -23,14 +23,28 @@ abstract final class BurrowToast {
   ///
   /// Uses the root overlay so the pill is pinned above navigation, at the
   /// same spot on every screen — with or without a FAB.
-  static void show(BuildContext context, String message, {Duration? duration}) {
+  ///
+  /// Pass [actionLabel] together with [onAction] to offer a single inline
+  /// action ("Undo"). The pill dismisses itself when the action is tapped,
+  /// before [onAction] runs.
+  static void show(
+    BuildContext context,
+    String message, {
+    Duration? duration,
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
     final entry = _entry;
     if (entry != null && entry.mounted) entry.remove();
     _entry = OverlayEntry(
-      builder: (_) =>
-          _ToastPill(message: message, duration: duration ?? defaultDuration),
+      builder: (_) => _ToastPill(
+        message: message,
+        duration: duration ?? defaultDuration,
+        actionLabel: actionLabel,
+        onAction: onAction,
+      ),
     );
     overlay.insert(_entry!);
   }
@@ -46,10 +60,17 @@ abstract final class BurrowToast {
 }
 
 class _ToastPill extends StatefulWidget {
-  const _ToastPill({required this.message, required this.duration});
+  const _ToastPill({
+    required this.message,
+    required this.duration,
+    this.actionLabel,
+    this.onAction,
+  });
 
   final String message;
   final Duration duration;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   State<_ToastPill> createState() => _ToastPillState();
@@ -78,6 +99,11 @@ class _ToastPillState extends State<_ToastPill> {
 
   void _hide() {
     if (mounted) setState(() => _shown = false);
+  }
+
+  void _onActionPressed() {
+    _hide();
+    widget.onAction?.call();
   }
 
   @override
@@ -115,15 +141,36 @@ class _ToastPillState extends State<_ToastPill> {
                   borderRadius: Burrow.r(Burrow.shapeSm + 4),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 13,
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    13,
+                    widget.actionLabel == null ? 16 : 6,
+                    13,
                   ),
-                  child: Text(
-                    widget.message,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: scheme.onInverseSurface,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          widget.message,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: scheme.onInverseSurface),
+                        ),
+                      ),
+                      if (widget.actionLabel != null) ...[
+                        const SizedBox(width: 4),
+                        TextButton(
+                          onPressed: _onActionPressed,
+                          style: TextButton.styleFrom(
+                            foregroundColor: scheme.inversePrimary,
+                            minimumSize: const Size(0, 36),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(widget.actionLabel!),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ),

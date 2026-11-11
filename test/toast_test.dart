@@ -112,4 +112,59 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Copied'), findsNothing);
   });
+
+  testWidgets('an action label renders a button that dismisses the pill', (
+    tester,
+  ) async {
+    var undone = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: FilledButton(
+                onPressed: () => BurrowToast.show(
+                  context,
+                  'Archived 2 books',
+                  actionLabel: 'Undo',
+                  onAction: () => undone++,
+                ),
+                child: const Text('show'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('show'));
+    await tester.pump();
+    await tester.pump();
+    // Let the enter animation finish so the button is on-screen and hittable.
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Archived 2 books'), findsOneWidget);
+    expect(find.text('Undo'), findsOneWidget);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+
+    expect(undone, 1);
+    // The action hides the pill on its way out.
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Archived 2 books'), findsNothing);
+  });
+
+  testWidgets('no action button appears without a label', (tester) async {
+    await pumpButtonHarness(tester);
+
+    await tester.tap(find.text('show'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(TextButton), findsNothing);
+
+    await tester.pump(BurrowToast.defaultDuration);
+    await tester.pump(const Duration(milliseconds: 600));
+  });
 }

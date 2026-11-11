@@ -2090,19 +2090,12 @@ class _LibraryScreenState extends State<LibraryScreen>
     if (!mounted) return;
     _selection.clear();
     setState(() {});
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            count == 1 ? 'Archived 1 book' : 'Archived $count books',
-          ),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () => widget.library.restoreBooks(list),
-          ),
-        ),
-      );
+    BurrowToast.show(
+      context,
+      count == 1 ? 'Archived 1 book' : 'Archived $count books',
+      actionLabel: 'Undo',
+      onAction: () => widget.library.restoreBooks(list),
+    );
   }
 
   Future<void> _openArchive() async {

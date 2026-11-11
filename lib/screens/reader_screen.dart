@@ -1197,6 +1197,7 @@ class ReaderScreenState extends State<ReaderScreen>
     }
     return doc.chapters[chapter].body;
   }
+
   @visibleForTesting
   int get debugPaginatorCount => _paginators.length;
   @visibleForTesting
@@ -1896,27 +1897,21 @@ class ReaderScreenState extends State<ReaderScreen>
     await _highlightCtrl.delete(row.id);
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          content: const Text('Highlight deleted'),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () async {
-              await _highlightCtrl.restore(row);
-            },
-          ),
-        ),
-      );
+    BurrowToast.show(
+      context,
+      'Highlight deleted',
+      actionLabel: 'Undo',
+      onAction: () async {
+        await _highlightCtrl.restore(row);
+      },
+    );
   }
 
   void _showHighlightSaved() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Highlight saved'),
-        duration: Duration(seconds: 1),
-      ),
+    BurrowToast.show(
+      context,
+      'Highlight saved',
+      duration: const Duration(seconds: 1),
     );
   }
 
@@ -3028,9 +3023,7 @@ class ReaderScreenState extends State<ReaderScreen>
       await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not export highlights')),
-      );
+      BurrowToast.show(context, 'Could not export highlights');
     }
   }
 

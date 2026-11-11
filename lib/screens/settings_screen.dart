@@ -11,6 +11,7 @@ import '../services/external_dictionary_service.dart';
 import '../services/library_service.dart';
 import '../theme/burrow_tokens.dart';
 import '../widgets/archive_pin_dialog.dart';
+import '../widgets/toast.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -415,9 +416,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onTap: () async {
               final changed = await changeHiddenArchivePin(context);
               if (changed && context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Hidden archive PIN saved')),
-                );
+                BurrowToast.show(context, 'Hidden archive PIN saved');
               }
             },
           ),

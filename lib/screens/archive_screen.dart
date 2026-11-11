@@ -8,6 +8,7 @@ import '../theme/burrow_tokens.dart';
 import '../utils/book_title.dart';
 import '../widgets/book_card.dart';
 import '../widgets/book_cover.dart';
+import '../widgets/toast.dart';
 
 /// Lists one archive tier and offers restore, move and permanent-delete actions.
 ///
@@ -66,9 +67,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
 
   void _snack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+    BurrowToast.show(context, message);
   }
 
   Future<void> _restore(Iterable<String> ids) async {
