@@ -100,7 +100,7 @@ class SelectionToolbarOverlay {
                         Clipboard.setData(ClipboardData(text: _text));
                         BurrowToast.show(
                           context,
-                          'Copied "$_text"',
+                          'Copied',
                           duration: const Duration(seconds: 1),
                         );
                       },
