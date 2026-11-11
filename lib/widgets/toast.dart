@@ -27,12 +27,16 @@ abstract final class BurrowToast {
   /// Pass [actionLabel] together with [onAction] to offer a single inline
   /// action ("Undo"). The pill dismisses itself when the action is tapped,
   /// before [onAction] runs.
+  ///
+  /// Set [centered] for full-screen contexts without a FAB — the reader, for
+  /// example — where a right-aligned pill would look stranded.
   static void show(
     BuildContext context,
     String message, {
     Duration? duration,
     String? actionLabel,
     VoidCallback? onAction,
+    bool centered = false,
   }) {
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
     if (overlay == null) return;
@@ -44,6 +48,7 @@ abstract final class BurrowToast {
         duration: duration ?? defaultDuration,
         actionLabel: actionLabel,
         onAction: onAction,
+        centered: centered,
       ),
     );
     overlay.insert(_entry!);
@@ -65,12 +70,14 @@ class _ToastPill extends StatefulWidget {
     required this.duration,
     this.actionLabel,
     this.onAction,
+    this.centered = false,
   });
 
   final String message;
   final Duration duration;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final bool centered;
 
   @override
   State<_ToastPill> createState() => _ToastPillState();
@@ -110,74 +117,77 @@ class _ToastPillState extends State<_ToastPill> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final safeBottom = MediaQuery.paddingOf(context).bottom;
-    return Positioned(
-      right: Burrow.fabMargin,
-      bottom:
-          safeBottom + Burrow.fabMargin + Burrow.fabHeight + Burrow.toastGap,
-      child: GestureDetector(
-        onTap: _hide,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: MediaQuery.sizeOf(context).width - Burrow.fabMargin * 2,
-          ),
-          child: AnimatedSlide(
-            offset: _shown ? Offset.zero : const Offset(0, 0.6),
+    final pill = GestureDetector(
+      onTap: _hide,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width - Burrow.fabMargin * 2,
+        ),
+        child: AnimatedSlide(
+          offset: _shown ? Offset.zero : const Offset(0, 0.6),
+          duration: _shown
+              ? BurrowToast._enterDuration
+              : BurrowToast._exitDuration,
+          curve: Curves.easeOutCubic,
+          child: AnimatedOpacity(
+            opacity: _shown ? 1 : 0,
             duration: _shown
                 ? BurrowToast._enterDuration
                 : BurrowToast._exitDuration,
-            curve: Curves.easeOutCubic,
-            child: AnimatedOpacity(
-              opacity: _shown ? 1 : 0,
-              duration: _shown
-                  ? BurrowToast._enterDuration
-                  : BurrowToast._exitDuration,
-              onEnd: () {
-                if (!_shown) BurrowToast._onExitEnd();
-              },
-              child: Material(
-                color: scheme.inverseSurface,
-                clipBehavior: Clip.antiAlias,
-                shape: RoundedRectangleBorder(
-                  borderRadius: Burrow.r(Burrow.shapeSm + 4),
+            onEnd: () {
+              if (!_shown) BurrowToast._onExitEnd();
+            },
+            child: Material(
+              color: scheme.inverseSurface,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: Burrow.r(Burrow.shapeSm + 4),
+              ),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  13,
+                  widget.actionLabel == null ? 16 : 6,
+                  13,
                 ),
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    16,
-                    13,
-                    widget.actionLabel == null ? 16 : 6,
-                    13,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          widget.message,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: scheme.onInverseSurface),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        widget.message,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: scheme.onInverseSurface,
                         ),
                       ),
-                      if (widget.actionLabel != null) ...[
-                        const SizedBox(width: 4),
-                        TextButton(
-                          onPressed: _onActionPressed,
-                          style: TextButton.styleFrom(
-                            foregroundColor: scheme.inversePrimary,
-                            minimumSize: const Size(0, 36),
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: Text(widget.actionLabel!),
+                    ),
+                    if (widget.actionLabel != null) ...[
+                      const SizedBox(width: 4),
+                      TextButton(
+                        onPressed: _onActionPressed,
+                        style: TextButton.styleFrom(
+                          foregroundColor: scheme.inversePrimary,
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
-                      ],
+                        child: Text(widget.actionLabel!),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
               ),
             ),
           ),
         ),
       ),
+    );
+    return Positioned(
+      left: widget.centered ? Burrow.fabMargin : null,
+      right: Burrow.fabMargin,
+      bottom:
+          safeBottom + Burrow.fabMargin + Burrow.fabHeight + Burrow.toastGap,
+      child: widget.centered ? Center(child: pill) : pill,
     );
   }
 }

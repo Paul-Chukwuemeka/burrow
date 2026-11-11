@@ -1901,6 +1901,7 @@ class ReaderScreenState extends State<ReaderScreen>
       context,
       'Highlight deleted',
       actionLabel: 'Undo',
+      centered: true,
       onAction: () async {
         await _highlightCtrl.restore(row);
       },
@@ -1912,6 +1913,7 @@ class ReaderScreenState extends State<ReaderScreen>
       context,
       'Highlight saved',
       duration: const Duration(seconds: 1),
+      centered: true,
     );
   }
 
@@ -3023,7 +3025,7 @@ class ReaderScreenState extends State<ReaderScreen>
       await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
     } catch (_) {
       if (!mounted) return;
-      BurrowToast.show(context, 'Could not export highlights');
+      BurrowToast.show(context, 'Could not export highlights', centered: true);
     }
   }
 
@@ -4313,10 +4315,10 @@ class _ErrorView extends StatelessWidget {
     if (relinked != null) {
       await onRelinked?.call();
       if (context.mounted) {
-        BurrowToast.show(context, 'File re-linked');
+        BurrowToast.show(context, 'File re-linked', centered: true);
       }
     } else {
-      BurrowToast.show(context, 'Could not link that file');
+      BurrowToast.show(context, 'Could not link that file', centered: true);
     }
   }
 

@@ -6,14 +6,18 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   // Toasts are shown from widgets inside the tree — the same way screens do
   // it — so every test drives a button that calls BurrowToast.show.
-  Future<void> pumpButtonHarness(WidgetTester tester) async {
+  Future<void> pumpButtonHarness(
+    WidgetTester tester, {
+    bool centered = false,
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: Builder(
             builder: (context) => Center(
               child: FilledButton(
-                onPressed: () => BurrowToast.show(context, 'Saved'),
+                onPressed: () =>
+                    BurrowToast.show(context, 'Saved', centered: centered),
                 child: const Text('show'),
               ),
             ),
@@ -52,6 +56,36 @@ void main() {
       positioned.bottom,
       Burrow.fabMargin + Burrow.fabHeight + Burrow.toastGap,
     );
+  });
+
+  testWidgets('centered toast sits in the middle of the screen', (
+    tester,
+  ) async {
+    await pumpButtonHarness(tester, centered: true);
+
+    await tester.tap(find.text('show'));
+    await tester.pump();
+    await tester.pump();
+
+    final positioned = tester.widget<Positioned>(
+      find
+          .ancestor(of: find.text('Saved'), matching: find.byType(Positioned))
+          .first,
+    );
+    expect(positioned.left, Burrow.fabMargin);
+    expect(positioned.right, Burrow.fabMargin);
+    expect(
+      positioned.bottom,
+      Burrow.fabMargin + Burrow.fabHeight + Burrow.toastGap,
+    );
+
+    final screenWidth = tester.getSize(find.byType(Scaffold)).width;
+    final pillRect = tester.getRect(
+      find
+          .ancestor(of: find.text('Saved'), matching: find.byType(Material))
+          .first,
+    );
+    expect(pillRect.center.dx, closeTo(screenWidth / 2, 0.5));
   });
 
   testWidgets('toast auto-dismisses after its duration', (tester) async {

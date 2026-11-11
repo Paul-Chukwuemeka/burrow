@@ -102,6 +102,7 @@ class SelectionToolbarOverlay {
                           context,
                           'Copied',
                           duration: const Duration(seconds: 1),
+                          centered: true,
                         );
                       },
                       onShare: () {
