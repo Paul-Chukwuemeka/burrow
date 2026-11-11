@@ -12,9 +12,12 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../db/database.dart' as db;
+import '../db/database.dart'
+    show CollectionBooksCompanion, ReadingSessionsCompanion;
 import '../models/library_enums.dart';
 
 const String burrowBackupFormat = 'burrow-backup';
@@ -520,4 +523,154 @@ db.BookRow _mergeBook(db.BookRow local, db.BookRow backup) {
           : null,
     ),
   );
+}
+
+/// What a completed import wrote.
+class BackupImportResult {
+  const BackupImportResult({
+    required this.booksAdded,
+    required this.booksMerged,
+    required this.bookmarks,
+    required this.highlights,
+    required this.readingSessions,
+    required this.collections,
+  });
+
+  final int booksAdded;
+  final int booksMerged;
+  final int bookmarks;
+  final int highlights;
+  final int readingSessions;
+  final int collections;
+
+  /// e.g. "Restored 3 books, 5 highlights"; zero parts are omitted.
+  String get summary {
+    final parts = <String>[
+      if (booksAdded + booksMerged > 0)
+        _count(booksAdded + booksMerged, 'book'),
+      if (highlights > 0) _count(highlights, 'highlight'),
+      if (bookmarks > 0) _count(bookmarks, 'bookmark'),
+      if (readingSessions > 0) _count(readingSessions, 'session'),
+      if (collections > 0) _count(collections, 'collection'),
+    ];
+    return parts.isEmpty
+        ? 'Nothing to restore'
+        : 'Restored ${parts.join(', ')}';
+  }
+}
+
+String _count(int count, String noun) => '$count $noun${count == 1 ? '' : 's'}';
+
+/// Writes a planned merge and its preferences.
+///
+/// The database work is one transaction, so a failure leaves nothing behind.
+/// Covers are written first, outside the transaction, and only for books the
+/// plan touches; an entry for an unknown id is ignored.
+Future<BackupImportResult> applyBackupMerge({
+  required db.AppDatabase db,
+  required SharedPreferences prefs,
+  required BackupMergePlan plan,
+  Map<String, Uint8List> covers = const {},
+  Directory? coversDirectory,
+}) async {
+  final writtenCovers = await _writeCovers(
+    plan: plan,
+    covers: covers,
+    directory: coversDirectory,
+  );
+
+  await db.transaction(() async {
+    for (final row in plan.booksToInsert) {
+      await db
+          .into(db.books)
+          .insert(row.copyWith(coverPath: Value(writtenCovers[row.id])));
+    }
+    for (final row in plan.booksToUpdate) {
+      await db
+          .update(db.books)
+          .replace(
+            row.copyWith(
+              coverPath: Value(writtenCovers[row.id] ?? row.coverPath),
+            ),
+          );
+    }
+    for (final row in plan.bookmarksToInsert) {
+      await db.into(db.bookmarks).insert(row);
+    }
+    for (final row in plan.highlightsToInsert) {
+      await db.into(db.highlights).insert(row);
+    }
+    for (final row in plan.sessionsToInsert) {
+      await db
+          .into(db.readingSessions)
+          .insert(
+            ReadingSessionsCompanion.insert(
+              bookId: row.bookId,
+              startedAt: row.startedAt,
+              endedAt: Value(row.endedAt),
+              pages: Value(row.pages),
+            ),
+          );
+    }
+    for (final row in plan.collectionsToInsert) {
+      await db.into(db.collections).insert(row);
+    }
+    for (final row in plan.collectionBooksToInsert) {
+      await db
+          .into(db.collectionBooks)
+          .insert(
+            CollectionBooksCompanion.insert(
+              collectionId: row.collectionId,
+              bookId: row.bookId,
+              addedAt: row.addedAt,
+              sortPosition: Value(row.sortPosition),
+            ),
+          );
+    }
+  });
+
+  for (final entry in plan.prefsToApply.entries) {
+    await prefs.setString(entry.key, entry.value);
+  }
+
+  return BackupImportResult(
+    booksAdded: plan.booksToInsert.length,
+    booksMerged: plan.booksToUpdate.length,
+    bookmarks: plan.bookmarksToInsert.length,
+    highlights: plan.highlightsToInsert.length,
+    readingSessions: plan.sessionsToInsert.length,
+    collections: plan.collectionsToInsert.length,
+  );
+}
+
+Future<Map<String, String>> _writeCovers({
+  required BackupMergePlan plan,
+  required Map<String, Uint8List> covers,
+  required Directory? directory,
+}) async {
+  if (covers.isEmpty) return const {};
+
+  final wanted = {
+    for (final book in plan.booksToInsert) book.id,
+    for (final book in plan.booksToUpdate) book.id,
+  };
+  final dir = directory ?? await _coversDirectory();
+  await dir.create(recursive: true);
+
+  final written = <String, String>{};
+  for (final entry in covers.entries) {
+    final dot = entry.key.lastIndexOf('.');
+    final bookId = dot < 0 ? entry.key : entry.key.substring(0, dot);
+    if (!wanted.contains(bookId)) continue;
+    final extension = dot < 0 ? '' : entry.key.substring(dot);
+    final file = File(p.join(dir.path, '$bookId$extension'));
+    await file.writeAsBytes(entry.value);
+    written[bookId] = file.path;
+  }
+  return written;
+}
+
+Future<Directory> _coversDirectory() async {
+  final docs = await getApplicationDocumentsDirectory();
+  return Directory(p.join(docs.path, 'burrow_covers'));
 }

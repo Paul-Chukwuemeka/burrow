@@ -515,4 +515,134 @@ void main() {
       expect(plan.prefsToApply, {'burrow.library.layout.v1': 'grid'});
     });
   });
+
+  group('apply', () {
+    test('applies books, children and prefs', () async {
+      final database = db.AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(database.close);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      final plan = BackupMergePlan(
+        booksToInsert: [_row(id: 'b1')],
+        booksToUpdate: const [],
+        bookmarksToInsert: [
+          db.Bookmark(
+            id: 'bm1',
+            bookId: 'b1',
+            chapter: 0,
+            offset: 5,
+            snippet: '',
+            createdAt: 1,
+          ),
+        ],
+        highlightsToInsert: const [],
+        sessionsToInsert: const [],
+        collectionsToInsert: const [],
+        collectionBooksToInsert: const [],
+        prefsToApply: {'burrow.settings.v1': 'x'},
+      );
+
+      final result = await applyBackupMerge(
+        db: database,
+        prefs: prefs,
+        plan: plan,
+      );
+
+      expect(result.booksAdded, 1);
+      expect((await database.select(database.books).get()).single.id, 'b1');
+      expect(
+        (await database.select(database.bookmarks).get()).single.id,
+        'bm1',
+      );
+      expect(prefs.getString('burrow.settings.v1'), 'x');
+    });
+
+    test('rolls back everything when an insert fails', () async {
+      final database = db.AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(database.close);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      final plan = BackupMergePlan(
+        booksToInsert: [
+          _row(id: 'dup'),
+          _row(id: 'dup'),
+        ],
+        booksToUpdate: const [],
+        bookmarksToInsert: const [],
+        highlightsToInsert: const [],
+        sessionsToInsert: const [],
+        collectionsToInsert: const [],
+        collectionBooksToInsert: const [],
+        prefsToApply: const {},
+      );
+
+      await expectLater(
+        applyBackupMerge(db: database, prefs: prefs, plan: plan),
+        throwsA(anything),
+      );
+      expect(await database.select(database.books).get(), isEmpty);
+    });
+
+    test('summary omits zero parts', () {
+      const result = BackupImportResult(
+        booksAdded: 2,
+        booksMerged: 0,
+        bookmarks: 0,
+        highlights: 0,
+        readingSessions: 0,
+        collections: 0,
+      );
+
+      expect(result.summary, 'Restored 2 books');
+      expect(
+        const BackupImportResult(
+          booksAdded: 0,
+          booksMerged: 0,
+          bookmarks: 0,
+          highlights: 0,
+          readingSessions: 0,
+          collections: 0,
+        ).summary,
+        'Nothing to restore',
+      );
+    });
+
+    test('a cover for an unknown book is ignored', () async {
+      final database = db.AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(database.close);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final coversDir = await Directory.systemTemp.createTemp(
+        'burrow_covers_test',
+      );
+      addTearDown(() {
+        if (coversDir.existsSync()) coversDir.deleteSync(recursive: true);
+      });
+
+      const empty = BackupMergePlan(
+        booksToInsert: [],
+        booksToUpdate: [],
+        bookmarksToInsert: [],
+        highlightsToInsert: [],
+        sessionsToInsert: [],
+        collectionsToInsert: [],
+        collectionBooksToInsert: [],
+        prefsToApply: {},
+      );
+
+      await applyBackupMerge(
+        db: database,
+        prefs: prefs,
+        plan: empty,
+        covers: {
+          'ghost.jpg': Uint8List.fromList([1]),
+        },
+        coversDirectory: coversDir,
+      );
+
+      expect(coversDir.listSync(), isEmpty);
+    });
+  });
 }
