@@ -674,3 +674,25 @@ Future<Directory> _coversDirectory() async {
   final docs = await getApplicationDocumentsDirectory();
   return Directory(p.join(docs.path, 'burrow_covers'));
 }
+
+/// Reads every row a merge could touch, plus the backup-eligible preferences.
+Future<LocalBackupState> readLocalBackupState({
+  required db.AppDatabase db,
+  required SharedPreferences prefs,
+}) async {
+  final localPrefs = <String, String>{};
+  for (final key in backupPreferenceKeys) {
+    final value = prefs.getString(key);
+    if (value != null) localPrefs[key] = value;
+  }
+
+  return LocalBackupState(
+    books: await db.select(db.books).get(),
+    bookmarks: await db.select(db.bookmarks).get(),
+    highlights: await db.select(db.highlights).get(),
+    readingSessions: await db.select(db.readingSessions).get(),
+    collections: await db.select(db.collections).get(),
+    collectionBooks: await db.select(db.collectionBooks).get(),
+    prefs: localPrefs,
+  );
+}

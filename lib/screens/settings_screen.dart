@@ -3,14 +3,21 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../app_version.dart';
 import '../models/reader_settings.dart';
+import '../services/backup_service.dart';
 import '../services/dictionary_router.dart';
 import '../services/dictionary_service.dart';
 import '../services/external_dictionary_service.dart';
 import '../services/library_service.dart';
 import '../theme/burrow_tokens.dart';
 import '../widgets/archive_pin_dialog.dart';
+import '../widgets/backup_preview_sheet.dart';
 import '../widgets/toast.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -52,6 +59,92 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   static const _version = '1.0.0';
   ReaderSettings get _s => widget.library.settings;
+
+  bool _backingUp = false;
+  bool _restoring = false;
+
+  Future<void> _backUpLibrary() async {
+    setState(() => _backingUp = true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final archive = await captureBackup(
+        db: widget.library.database,
+        prefs: prefs,
+        appVersion: burrowAppVersion,
+      );
+      final dir = await getTemporaryDirectory();
+      final file = File(
+        p.join(dir.path, 'burrow-backup-${_fileDate(DateTime.now())}.zip'),
+      );
+      await file.writeAsBytes(encodeBackupArchive(archive));
+      await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
+      if (!mounted) return;
+      BurrowToast.show(context, 'Backup ready');
+    } catch (_) {
+      if (!mounted) return;
+      BurrowToast.show(context, 'Could not create the backup');
+    } finally {
+      if (mounted) setState(() => _backingUp = false);
+    }
+  }
+
+  Future<void> _restoreFromBackup() async {
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['zip'],
+    );
+    if (picked.isEmpty) return;
+    final bytes = await picked.single.readAsBytes();
+    if (bytes.isEmpty) return;
+
+    setState(() => _restoring = true);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final database = widget.library.database;
+      final decoded = decodeBackupArchive(
+        bytes,
+        supportedSchemaVersion: database.schemaVersion,
+      );
+      if (!mounted) return;
+
+      final confirmed = await showBackupPreviewSheet(
+        context,
+        counts: decoded.manifest.counts,
+        exportedAt: DateTime.fromMillisecondsSinceEpoch(
+          decoded.manifest.exportedAt,
+        ),
+        appVersion: decoded.manifest.appVersion,
+      );
+      if (confirmed != true) return;
+
+      final plan = planBackupMerge(
+        local: await readLocalBackupState(db: database, prefs: prefs),
+        manifest: decoded.manifest,
+      );
+      final result = await applyBackupMerge(
+        db: database,
+        prefs: prefs,
+        plan: plan,
+        covers: decoded.covers,
+      );
+      await widget.library.load();
+      if (!mounted) return;
+      BurrowToast.show(context, result.summary);
+    } on BackupFormatException catch (e) {
+      if (!mounted) return;
+      BurrowToast.show(context, e.message);
+    } catch (_) {
+      if (!mounted) return;
+      BurrowToast.show(context, 'Could not restore that backup');
+    } finally {
+      if (mounted) setState(() => _restoring = false);
+    }
+  }
+
+  static String _fileDate(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
 
   String get _defaultDictionarySubtitle {
     final raw = _s.defaultDictionary;
@@ -419,6 +512,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 BurrowToast.show(context, 'Hidden archive PIN saved');
               }
             },
+          ),
+          const SizedBox(height: 24),
+          _sectionHeader('Data'),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              Icons.backup_outlined,
+              color: scheme.onSurfaceVariant,
+            ),
+            title: const Text('Back up library'),
+            subtitle: const Text('Save the catalogue and progress to a file'),
+            trailing: _backingUp
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(
+                    Icons.chevron_right_rounded,
+                    color: scheme.onSurfaceVariant,
+                  ),
+            onTap: _backingUp ? null : _backUpLibrary,
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              Icons.restore_rounded,
+              color: scheme.onSurfaceVariant,
+            ),
+            title: const Text('Restore from backup'),
+            subtitle: const Text('Merge a backup file into this library'),
+            trailing: _restoring
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(
+                    Icons.chevron_right_rounded,
+                    color: scheme.onSurfaceVariant,
+                  ),
+            onTap: _restoring ? null : _restoreFromBackup,
           ),
           const SizedBox(height: 24),
           _sectionHeader('About'),

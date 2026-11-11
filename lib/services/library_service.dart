@@ -179,6 +179,18 @@ class LibraryService extends ChangeNotifier {
   @visibleForTesting
   void debugAttachDatabase(db.AppDatabase database) => _db = database;
 
+  /// The open database, for services that read the library directly.
+  ///
+  /// Backup and restore work at the row level, so they need the connection
+  /// rather than the in-memory [Book] list.
+  db.AppDatabase get database {
+    final open = _db;
+    if (open == null) {
+      throw StateError('LibraryService is not loaded yet.');
+    }
+    return open;
+  }
+
   /// Releases database resources. Call when the app is shutting down.
   @override
   void dispose() {
