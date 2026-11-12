@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import 'db/database.dart';
@@ -12,6 +14,7 @@ import 'screens/reader_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/dictionary_service.dart';
 import 'services/epub/rust_status.dart';
+import 'services/import_helper.dart';
 import 'services/library_service.dart';
 import 'src/rust/frb_generated.dart';
 import 'theme/burrow_tokens.dart';
@@ -35,6 +38,27 @@ Future<void> main() async {
   } catch (e) {
     debugPrint('Rust engine unavailable: $e');
     setRustEngineAvailable(false);
+  }
+  // file_picker stages picked files in the app cache dir on Android; the OS
+  // can clear that at any time, leaving every imported book pointing at a
+  // dead path (the recurring "Storage unavailable" banner). Register the
+  // cache roots once so BookImporter copies picked files into permanent
+  // storage during import. Failures degrade to the old behavior.
+  try {
+    final roots = <String>{};
+    try {
+      roots.add((await getTemporaryDirectory()).path);
+    } catch (_) {}
+    try {
+      roots.add((await getApplicationCacheDirectory()).path);
+    } catch (_) {}
+    final docs = await getApplicationDocumentsDirectory();
+    BookImporter.configureEphemeralStorage(
+      ephemeralRoots: roots.toList(),
+      destinationDir: p.join(docs.path, 'library'),
+    );
+  } catch (e) {
+    debugPrint('Ephemeral import storage not configured: $e');
   }
   runApp(const BurrowApp());
 }
