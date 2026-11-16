@@ -4,6 +4,7 @@ import 'package:burrow/models/library_enums.dart';
 import 'package:burrow/services/library_service.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   Book makeBook({
@@ -69,6 +70,25 @@ void main() {
 
       expect(restored.archiveTier, ArchiveTier.none);
       expect(restored.archivedAt, 0);
+    });
+  });
+
+  group('Retired hidden-archive PIN', () {
+    test('load() wipes the PIN preference and nothing else', () async {
+      SharedPreferences.setMockInitialValues({
+        'burrow.archive.pin.v1': 'salt:hash',
+        'burrow.settings.v1': 'settings',
+      });
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final library = LibraryService()..debugAttachDatabase(db);
+      addTearDown(library.dispose);
+
+      await library.load();
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.containsKey('burrow.archive.pin.v1'), isFalse);
+      expect(prefs.getString('burrow.settings.v1'), 'settings');
     });
   });
 

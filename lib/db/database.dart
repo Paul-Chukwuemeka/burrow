@@ -312,10 +312,12 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 11) {
         // The hidden (PIN-locked) archive tier was removed; any books still
-        // parked there fold into the normal archive.
+        // parked there fold into the normal archive. Tier 2 was the retired
+        // `ArchiveTier.hidden` index, which no longer exists in the enum.
         if (await hasColumn('books', 'archive_tier')) {
           await customStatement(
-            'UPDATE books SET archive_tier = 1 WHERE archive_tier = 2',
+            'UPDATE books SET archive_tier = ${ArchiveTier.archive.index} '
+            'WHERE archive_tier = 2',
           );
         }
       }

@@ -392,7 +392,8 @@ BackupMergePlan planBackupMerge({
     // Older builds stored the hidden tier as tier value 2, which the
     // two-value enum can no longer decode.
     final rawTier = json['archiveTier'];
-    if (rawTier is int && rawTier >= 2) json['archiveTier'] = 1;
+    final tier = rawTier is int && rawTier >= 2 ? 1 : rawTier;
+    if (tier != rawTier) json['archiveTier'] = tier;
     final backup = db.BookRow.fromJson(json);
 
     final match =

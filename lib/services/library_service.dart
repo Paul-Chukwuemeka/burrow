@@ -51,6 +51,9 @@ class LibraryService extends ChangeNotifier {
   static const _settingsKey = 'burrow.settings.v1';
   static const _layoutKey = 'burrow.library.layout.v1';
   static const _legacyLibraryKey = 'burrow.library.v1';
+
+  /// Preference key of the removed hidden-archive PIN, wiped in [load].
+  static const _retiredArchivePinKey = 'burrow.archive.pin.v1';
   static const _onboardingKey = 'burrow.onboarding.complete.v1';
   static const _filtersKey = 'burrow.library.filters.v1';
   static const _groupSortsKey = 'burrow.library.groupSorts.v1';
@@ -277,6 +280,10 @@ class LibraryService extends ChangeNotifier {
 
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
+
+    // The locked (hidden) archive was removed; wipe its retired PIN so the
+    // feature leaves no on-device residue. Idempotent.
+    await prefs.remove(_retiredArchivePinKey);
 
     _db ??= db.AppDatabase();
 
