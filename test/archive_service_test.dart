@@ -38,14 +38,26 @@ void main() {
 
     test('JSON round-trips the archive tier and timestamp', () {
       final book = makeBook()
-        ..archiveTier = ArchiveTier.hidden
+        ..archiveTier = ArchiveTier.archive
         ..archivedAt = 12345;
 
       final restored = Book.fromJson(book.toJson());
 
-      expect(restored.archiveTier, ArchiveTier.hidden);
+      expect(restored.archiveTier, ArchiveTier.archive);
       expect(restored.archivedAt, 12345);
       expect(restored.isArchived, isTrue);
+    });
+
+    test('legacy hidden-tier JSON folds into the normal archive', () {
+      final json = makeBook().toJson()
+        ..['archiveTier'] = 'hidden'
+        ..['archivedAt'] = 12345;
+
+      final restored = Book.fromJson(json);
+
+      expect(restored.archiveTier, ArchiveTier.archive);
+      expect(restored.isArchived, isTrue);
+      expect(restored.archivedAt, 12345);
     });
 
     test('legacy JSON without archive fields defaults to none', () {
@@ -76,20 +88,8 @@ void main() {
       expect(count, 1);
       expect(library.activeBooks, isEmpty);
       expect(library.archivedBooks.map((b) => b.id), ['b1']);
-      expect(library.hiddenArchiveBooks, isEmpty);
       expect(book.archiveTier, ArchiveTier.archive);
       expect(book.archivedAt, greaterThan(0));
-    });
-
-    test('archiveBooks can move a book straight to the hidden tier', () async {
-      final book = makeBook(id: 'b1');
-      library.debugAddAll([book]);
-
-      await library.archiveBooks(['b1'], tier: ArchiveTier.hidden);
-
-      expect(library.archivedBooks, isEmpty);
-      expect(library.hiddenArchiveBooks.map((b) => b.id), ['b1']);
-      expect(book.archiveTier, ArchiveTier.hidden);
     });
 
     test('restoreBooks returns a book to the active library', () async {
@@ -104,18 +104,6 @@ void main() {
       expect(library.archivedBooks, isEmpty);
       expect(book.archiveTier, ArchiveTier.none);
       expect(book.archivedAt, 0);
-    });
-
-    test('moveArchiveBooks changes an archived book tier', () async {
-      final book = makeBook(id: 'b1');
-      library.debugAddAll([book]);
-      await library.archiveBooks(['b1']);
-
-      final count = await library.moveArchiveBooks(['b1'], ArchiveTier.hidden);
-
-      expect(count, 1);
-      expect(library.archivedBooks, isEmpty);
-      expect(library.hiddenArchiveBooks.map((b) => b.id), ['b1']);
     });
 
     test(
@@ -187,10 +175,10 @@ void main() {
       await db.insertBook(bookToCompanion(book));
       library.debugAddAll([book]);
 
-      await library.archiveBooks(['b1'], tier: ArchiveTier.hidden);
+      await library.archiveBooks(['b1']);
 
       final stored = (await db.getAllBooks()).single;
-      expect(stored.archiveTier, ArchiveTier.hidden);
+      expect(stored.archiveTier, ArchiveTier.archive);
       expect(stored.archivedAt, greaterThan(0));
     });
 

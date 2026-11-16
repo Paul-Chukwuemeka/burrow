@@ -6,6 +6,7 @@ enum LayoutMode { grid, list }
 
 /// Where a book sits outside the active library.
 ///
-/// `archive` is the normal, menu-visible archive; `hidden` is the PIN-gated
-/// tier. Both keep the file, cover, progress, bookmarks and collection links.
-enum ArchiveTier { none, archive, hidden }
+/// `archive` keeps the file, cover, progress, bookmarks and collection links
+/// while hiding the book from the active library views. Books stay readable
+/// by tapping them on the archive screen.
+enum ArchiveTier { none, archive }

@@ -26,7 +26,7 @@ some would actively fight the product's identity.
 | Import | Two-phase import (instant filename title, background metadata), file picker, folder scan, device scan, share/open-with, Android `VIEW`/`SEND` intents | `library_service.dart`, `scan_service.dart`, `AndroidManifest.xml` |
 | Library | Grid/list, sort by recent/added/title, filters by format/status/genre/series, title/author search, authors/series/genres screens | `library_screen.dart`, `library_filter_widgets.dart` |
 | Organization | Collections (manual/alpha/recent), three fixed smart groups (Reading/Finished/New), multi-select batch actions | `library_screen.dart`, `smart_group_screen.dart` |
-| Archive / trash | Normal archive, PIN-gated hidden archive, trash with restore/permanent delete | `archive_screen.dart`, `trash_screen.dart`, `archive_pin_service.dart` |
+| Archive / trash | Archive (books stay readable from it), trash with restore/permanent delete | `archive_screen.dart`, `trash_screen.dart` |
 | Missing files | Startup sweep, storage-unavailable guard, missing badges, auto/manual relink, bulk remove | `library_service.dart`, `missing_matcher.dart` |
 | Metadata | Edit all Dublin Core-ish fields; fetch covers/metadata from Google Books + Open Library | `edit_book_screen.dart`, `metadata_api_service.dart` |
 | Reader | EPUB reflow pagination, 5 reader themes, 9 bundled fonts, font size/line height/margin/justification, TOC, bookmarks, in-book search, drag-to-select, define/copy/share selection toolbar | `reader_screen.dart`, `settings_sheet.dart`, `reader_settings.dart` |
@@ -38,7 +38,7 @@ some would actively fight the product's identity.
 
 ### Already differentiating (protect these)
 
-- Local-first, no account, no cloud dependency; hidden archive with PIN.
+- Local-first, no account, no cloud dependency.
 - Rust content engine and two-phase import (fast library scans).
 - Missing-file reconciliation and relink (most competitors just break).
 - Offline dictionary + external dictionary chooser + being a dictionary app.
@@ -57,7 +57,7 @@ All five headline feature bullets are implemented. One wording gap:
 | "Collections & Smart Groups — organize books manually or by rules (unread, finished, etc.)" | Smart groups are three hard-coded buckets: Reading, Finished, New. There is no user-defined rule builder. | **README overpromises.** Either add rule-based smart groups or reword to "fixed smart groups". |
 
 Documentation gap (not a product gap): the README omits several shipped
-features — archive, hidden archive, trash, multi-select, external dictionary,
+features — archive, trash, multi-select, external dictionary,
 define chooser, metadata fetch/edit, missing-file recovery, comic zoom. The
 README is behind the code.
 
@@ -172,7 +172,7 @@ Legend: ✓ = supported, – = absent, ◐ = partial/limited, n/k = not confirme
 | Full-text library search | – (title/author only) | – | n/k | n/k | – (in-book only) | n/k | n/k |
 | UI localization | – (English only) | ✓ (57+ languages) | ✓ (40 languages) | ✓ | ✓ | ✓ | ✓ |
 | Cross-platform | – (Android only; iOS broken) | ✓ (Android/iOS) | – (Android) | ✓ (Android/iOS) | ✓ (all major + web) | ✓ (many devices) | – (Android) |
-| App lock / password | ◐ (hidden-archive PIN only) | – | ✓ (Pro) | n/k | n/k | – | n/k |
+| App lock / password | – | – | ✓ (Pro) | n/k | n/k | – | n/k |
 | Kids mode | – | ✓ | – | – | – | – | – |
 | Home-screen widgets/shortcuts | – | – | ✓ (Pro) | n/k | n/k | – | n/k |
 | Multiple books side by side | ◐ (OS split-screen) | ✓ | – | ◐ (requested) | ✓ (up to 4) | – | n/k |
@@ -242,7 +242,7 @@ Ordering weighs user value, how often competitors ship it, and fit with
 | 14 | OPDS / Calibre / Calibre-Web | Strong fit for self-hosted library users; optional, not core. |
 | 15 | iOS FFI packaging + cross-platform evaluation | README already flags iOS as hard-broken. |
 | 16 | Home-screen widget / quick actions | Convenience; Moon+ Pro has it. |
-| 17 | App-wide lock (not just hidden archive) | Privacy extension of existing PIN work. |
+| 17 | App-wide lock | No lock exists now; would need a fresh design. |
 | 18 | Cloud progress sync (WebDAV/Drive) | Only after local backup is solid. |
 
 ### Deliberate non-goals (recommended)

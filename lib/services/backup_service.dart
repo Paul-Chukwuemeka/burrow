@@ -1,8 +1,7 @@
 /// Backup container constants and the manifest model.
 ///
 /// A backup is a zip holding `burrow-backup.json` (this model) plus cover
-/// images. It is index-only: book files are never included. The hidden archive
-/// and its PIN are never written.
+/// images. It is index-only: book files are never included.
 library;
 
 import 'dart:convert';
@@ -187,8 +186,8 @@ List<Map<String, dynamic>> _rows(Object? value, String name) {
 
 /// Preference keys copied into a backup.
 ///
-/// The hidden-archive PIN (`burrow.archive.pin.v1`) is deliberately absent, as
-/// are the retired engine flag and the legacy library snapshot.
+/// The retired hidden-archive PIN and the retired engine flag and legacy
+/// library snapshot are deliberately absent.
 const List<String> backupPreferenceKeys = [
   'burrow.settings.v1',
   'burrow.library.layout.v1',
@@ -209,21 +208,14 @@ class BackupArchive {
   final Map<String, Uint8List> covers;
 }
 
-/// Reads the current library into a backup.
-///
-/// Books in the hidden archive are skipped, and so are their bookmarks,
-/// highlights, sessions, collection links and covers.
+/// Reads the current library into a backup, including archived books.
 Future<BackupArchive> captureBackup({
   required db.AppDatabase db,
   required SharedPreferences prefs,
   required String appVersion,
   DateTime? now,
 }) async {
-  final allBooks = await db.select(db.books).get();
-  final books = [
-    for (final b in allBooks)
-      if (b.archiveTier != ArchiveTier.hidden) b,
-  ];
+  final books = await db.select(db.books).get();
   final ids = {for (final b in books) b.id};
 
   final bookmarks = [
@@ -380,8 +372,8 @@ class BackupMergePlan {
 ///
 /// Books are matched by id first, then by normalised path. A path shared by
 /// more than one local book is treated as no match, so a restore can never
-/// write into an arbitrary book. Hidden-tier rows in a hand-edited manifest
-/// are skipped: the hidden archive is never reconstructed from a backup.
+/// write into an arbitrary book. Legacy manifests that parked books in the
+/// retired hidden tier import them like any other book.
 BackupMergePlan planBackupMerge({
   required LocalBackupState local,
   required BackupManifest manifest,
@@ -397,8 +389,11 @@ BackupMergePlan planBackupMerge({
   final booksToUpdate = <db.BookRow>[];
 
   for (final json in manifest.books) {
+    // Older builds stored the hidden tier as tier value 2, which the
+    // two-value enum can no longer decode.
+    final rawTier = json['archiveTier'];
+    if (rawTier is int && rawTier >= 2) json['archiveTier'] = 1;
     final backup = db.BookRow.fromJson(json);
-    if (backup.archiveTier == ArchiveTier.hidden) continue;
 
     final match =
         localById[backup.id] ?? _only(localByPath[_normalise(backup.path)]);

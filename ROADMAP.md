@@ -161,7 +161,7 @@ These are small, visible, and unblock trust in the roadmap:
   (untracked, per project policy).
 - **Local backup and restore** — `6f135f6..2dda728` (unreleased).
   Index-only `.zip` export (manifest + covers), previewed transactional merge,
-  hidden archive and PIN hash never written. Books come back as Missing and are
+  archived books included. Books come back as Missing and are
   reattached by a folder scan: `missing_matcher.dart` now falls back to a
   filename match when a copied file's mtime changed.
 
@@ -238,7 +238,7 @@ page-turn effects. Keep smooth scroll from item 6 as the base.
 | Localization (non-English) | English-only limits reach | English-only is intentional for now |
 | iOS packaging | README flags iOS as hard-broken | needs Rust FFI packaging and a maintainer |
 | Home-screen widget / quick actions | convenience | no daily-reading impact |
-| App-wide lock | privacy extension of the hidden-archive PIN | hidden archive already covers the sensitive case |
+| App-wide lock | privacy | no lock exists now; the hidden-archive PIN was removed and a fresh design would be needed |
 | Cloud progress sync | multi-device continuity | only after local backup is solid and proven |
 | Audiobook support | adjacent market | different product surface |
 

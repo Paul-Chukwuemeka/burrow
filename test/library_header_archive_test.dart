@@ -8,7 +8,6 @@ void main() {
     tester,
   ) async {
     var archiveTapped = 0;
-    var hiddenTapped = 0;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -21,10 +20,7 @@ void main() {
                   tab: LibraryTab.books,
                   onTabChanged: (_) {},
                   archiveCount: 2,
-                  hiddenArchiveCount: 3,
                   onArchive: () => archiveTapped++,
-                  onHiddenArchive: () => hiddenTapped++,
-                  onSettings: () {},
                 ),
               ],
             ),
@@ -32,27 +28,20 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.more_vert_rounded));
     await tester.pumpAndSettle();
 
     expect(find.text('Archive (2)'), findsOneWidget);
-    expect(find.text('Hidden archive (3)'), findsOneWidget);
+    expect(find.text('Hidden archive'), findsNothing);
 
     await tester.tap(find.text('Archive (2)'));
     await tester.pumpAndSettle();
     expect(archiveTapped, 1);
-
-    await tester.tap(find.byIcon(Icons.more_vert_rounded));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Hidden archive (3)'));
-    await tester.pumpAndSettle();
-    expect(hiddenTapped, 1);
   });
 
-  testWidgets('header omits counts when the archives are empty', (
-    tester,
-  ) async {
+  testWidgets('header omits counts when the archive is empty', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: DefaultTabController(
@@ -63,8 +52,8 @@ void main() {
                 BurrowHeader(
                   tab: LibraryTab.books,
                   onTabChanged: (_) {},
+                  archiveCount: 0,
                   onArchive: () {},
-                  onHiddenArchive: () {},
                 ),
               ],
             ),
@@ -72,11 +61,11 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.more_vert_rounded));
     await tester.pumpAndSettle();
 
     expect(find.text('Archive'), findsOneWidget);
-    expect(find.text('Hidden archive'), findsOneWidget);
   });
 }

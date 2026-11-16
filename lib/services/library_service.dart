@@ -222,21 +222,16 @@ class LibraryService extends ChangeNotifier {
 
   Directory? _coversDir;
 
-  /// Every book, including both archive tiers.
+  /// Every book, including archived ones.
   List<Book> get books => List.unmodifiable(_books);
 
   /// Books shown in the normal library, search, collections and stats.
   List<Book> get activeBooks =>
       List.unmodifiable(_books.where((b) => !b.isArchived));
 
-  /// Books in the normal Archive tier.
+  /// Books in the Archive.
   List<Book> get archivedBooks => List.unmodifiable(
     _books.where((b) => b.archiveTier == ArchiveTier.archive),
-  );
-
-  /// Books in the PIN-gated Hidden Archive tier.
-  List<Book> get hiddenArchiveBooks => List.unmodifiable(
-    _books.where((b) => b.archiveTier == ArchiveTier.hidden),
   );
 
   /// Missing books that are still part of the active library.
@@ -515,21 +510,17 @@ class LibraryService extends ChangeNotifier {
 
   Book? bookById(String id) => _books.where((b) => b.id == id).firstOrNull;
 
-  /// Moves [ids] into [tier] (normal Archive by default), returning how many
-  /// books changed. Files, covers, progress, bookmarks and collection links
-  /// are untouched; only the active-library view changes.
-  Future<int> archiveBooks(
-    Iterable<String> ids, {
-    ArchiveTier tier = ArchiveTier.archive,
-  }) async {
-    if (tier == ArchiveTier.none) return restoreBooks(ids);
+  /// Moves [ids] into the archive, returning how many books changed. Files,
+  /// covers, progress, bookmarks and collection links are untouched; only the
+  /// active-library view changes.
+  Future<int> archiveBooks(Iterable<String> ids) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     var changed = 0;
     for (final id in ids.toSet()) {
       final book = bookById(id);
-      if (book == null || book.archiveTier == tier) continue;
+      if (book == null || book.isArchived) continue;
       book
-        ..archiveTier = tier
+        ..archiveTier = ArchiveTier.archive
         ..archivedAt = now;
       if (_db != null) {
         await _db!.updateBook(db.bookToCompanionForUpdate(book));
@@ -562,12 +553,6 @@ class LibraryService extends ChangeNotifier {
       notifyListeners();
     }
     return changed;
-  }
-
-  /// Moves already-archived books to the other archive tier.
-  Future<int> moveArchiveBooks(Iterable<String> ids, ArchiveTier tier) {
-    if (tier == ArchiveTier.none) return restoreBooks(ids);
-    return archiveBooks(ids, tier: tier);
   }
 
   @visibleForTesting

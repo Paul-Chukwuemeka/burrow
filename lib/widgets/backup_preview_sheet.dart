@@ -63,7 +63,7 @@ class _BackupPreviewSheet extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               'Merging adds what is missing and keeps your newer reading '
-              'progress. Hidden-archive books are never included.',
+              'progress.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),

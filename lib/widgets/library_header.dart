@@ -16,9 +16,7 @@ class BurrowHeader extends StatelessWidget {
     this.onSettings,
     this.onSearch,
     this.onArchive,
-    this.onHiddenArchive,
     this.archiveCount = 0,
-    this.hiddenArchiveCount = 0,
   });
 
   final LibraryTab tab;
@@ -31,9 +29,7 @@ class BurrowHeader extends StatelessWidget {
   final VoidCallback? onSettings;
   final VoidCallback? onSearch;
   final VoidCallback? onArchive;
-  final VoidCallback? onHiddenArchive;
   final int archiveCount;
-  final int hiddenArchiveCount;
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +60,6 @@ class BurrowHeader extends StatelessWidget {
             tooltip: 'Reading stats',
           ),
         if (onArchive != null ||
-            onHiddenArchive != null ||
             onRemoveAllMissing != null ||
             onSettings != null)
           PopupMenuButton<String>(
@@ -72,7 +67,6 @@ class BurrowHeader extends StatelessWidget {
             tooltip: 'More options',
             onSelected: (key) {
               if (key == 'archive') onArchive?.call();
-              if (key == 'hidden-archive') onHiddenArchive?.call();
               if (key == 'remove-missing' && missingCount > 0) {
                 onRemoveAllMissing?.call();
               }
@@ -86,18 +80,6 @@ class BurrowHeader extends StatelessWidget {
                     leading: const Icon(Icons.archive_outlined),
                     title: Text(
                       archiveCount > 0 ? 'Archive ($archiveCount)' : 'Archive',
-                    ),
-                  ),
-                ),
-              if (onHiddenArchive != null)
-                PopupMenuItem(
-                  value: 'hidden-archive',
-                  child: ListTile(
-                    leading: const Icon(Icons.lock_outline_rounded),
-                    title: Text(
-                      hiddenArchiveCount > 0
-                          ? 'Hidden archive ($hiddenArchiveCount)'
-                          : 'Hidden archive',
                     ),
                   ),
                 ),

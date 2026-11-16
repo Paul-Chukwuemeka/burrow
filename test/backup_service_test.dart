@@ -188,10 +188,10 @@ void main() {
       if (dir.existsSync()) dir.deleteSync(recursive: true);
     });
 
-    test('excludes hidden books, their children and their covers', () async {
+    test('captures every book, including archived ones', () async {
       final visibleCover = File('${dir.path}/visible-cover.jpg')
         ..writeAsBytesSync([1, 2, 3]);
-      final hiddenCover = File('${dir.path}/hidden-cover.jpg')
+      final archivedCover = File('${dir.path}/archived-cover.jpg')
         ..writeAsBytesSync([4, 5, 6]);
 
       await database.insertBook(
@@ -206,13 +206,13 @@ void main() {
       );
       await database.insertBook(
         db.BooksCompanion.insert(
-          id: 'hidden',
-          title: 'Hidden',
-          path: '/books/hidden.epub',
+          id: 'archived',
+          title: 'Archived',
+          path: '/books/archived.epub',
           format: BookFormat.epub,
           addedAt: 2,
-          coverPath: Value(hiddenCover.path),
-          archiveTier: const Value(ArchiveTier.hidden),
+          coverPath: Value(archivedCover.path),
+          archiveTier: const Value(ArchiveTier.archive),
         ),
       );
       await database.insertBookmark(
@@ -226,8 +226,8 @@ void main() {
       );
       await database.insertBookmark(
         db.BookmarksCompanion.insert(
-          id: 'bm-hidden',
-          bookId: 'hidden',
+          id: 'bm-archived',
+          bookId: 'archived',
           chapter: 0,
           offset: 0,
           createdAt: 1,
@@ -241,10 +241,17 @@ void main() {
         appVersion: 'test',
       );
 
-      expect(archive.manifest.books.map((b) => b['id']), ['visible']);
-      expect(archive.manifest.bookmarks.map((b) => b['id']), ['bm-visible']);
-      expect(archive.covers.keys, ['visible.jpg']);
+      expect(
+        archive.manifest.books.map((b) => b['id']),
+        unorderedEquals(['visible', 'archived']),
+      );
+      expect(
+        archive.manifest.bookmarks.map((b) => b['id']),
+        unorderedEquals(['bm-visible', 'bm-archived']),
+      );
+      expect(archive.covers.keys, unorderedEquals(['visible.jpg', 'archived.jpg']));
       expect(archive.covers['visible.jpg'], [1, 2, 3]);
+      expect(archive.covers['archived.jpg'], [4, 5, 6]);
     });
 
     test('never includes the archive PIN preference', () async {
@@ -422,28 +429,6 @@ void main() {
       );
 
       expect(plan.booksToUpdate.single.archiveTier, ArchiveTier.archive);
-    });
-
-    test('a hand-edited hidden book in the manifest is skipped', () {
-      final plan = planBackupMerge(
-        local: _local(),
-        manifest: _with(
-          books: [_row(id: 'secret', archiveTier: ArchiveTier.hidden)],
-          bookmarks: [
-            db.Bookmark(
-              id: 'bm-secret',
-              bookId: 'secret',
-              chapter: 0,
-              offset: 0,
-              snippet: '',
-              createdAt: 1,
-            ),
-          ],
-        ),
-      );
-
-      expect(plan.booksToInsert, isEmpty);
-      expect(plan.bookmarksToInsert, isEmpty);
     });
 
     test('child rows for unresolved books are dropped', () {

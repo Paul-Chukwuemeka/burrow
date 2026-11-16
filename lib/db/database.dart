@@ -168,7 +168,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   /// Returns the local-midnight epoch-ms for the day containing [ms].
   /// Two timestamps on the same calendar day (in the device's local timezone)
@@ -308,6 +308,15 @@ class AppDatabase extends _$AppDatabase {
         }
         if (!await hasColumn('books', 'archived_at')) {
           await m.addColumn(books, books.archivedAt);
+        }
+      }
+      if (from < 11) {
+        // The hidden (PIN-locked) archive tier was removed; any books still
+        // parked there fold into the normal archive.
+        if (await hasColumn('books', 'archive_tier')) {
+          await customStatement(
+            'UPDATE books SET archive_tier = 1 WHERE archive_tier = 2',
+          );
         }
       }
     },

@@ -1,11 +1,9 @@
 import 'package:burrow/models/book.dart';
-import 'package:burrow/models/library_enums.dart';
 import 'package:burrow/screens/library_screen.dart';
 import 'package:burrow/services/library_service.dart';
 import 'package:burrow/widgets/book_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 Book _book(String id) => Book(
   id: id,
@@ -63,29 +61,5 @@ void main() {
     expect(find.text('Archive'), findsOneWidget);
     expect(find.text('Book a'), findsWidgets);
     expect(find.byType(BookListCard), findsOneWidget);
-  });
-
-  testWidgets('hidden archive entry creates a PIN, then opens the tier', (
-    t,
-  ) async {
-    SharedPreferences.setMockInitialValues({});
-    final lib = LibraryService()..debugAddAll([_book('h')]);
-    addTearDown(lib.dispose);
-    await lib.archiveBooks(['h'], tier: ArchiveTier.hidden);
-    await _pumpLibrary(t, lib);
-
-    await t.tap(find.byIcon(Icons.more_vert_rounded));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Hidden archive (1)'));
-    await t.pumpAndSettle();
-
-    expect(find.text('Create hidden archive PIN'), findsOneWidget);
-    await t.enterText(find.byType(TextField).at(0), '1234');
-    await t.enterText(find.byType(TextField).at(1), '1234');
-    await t.tap(find.text('Create'));
-    await t.pumpAndSettle();
-
-    expect(find.text('Hidden archive'), findsOneWidget);
-    expect(find.text('Book h'), findsWidgets);
   });
 }

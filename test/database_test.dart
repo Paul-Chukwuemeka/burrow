@@ -330,6 +330,40 @@ void main() {
       expect(await db.getHighlightsForBook('b2'), hasLength(1));
     });
 
+    test('migration from v10 folds hidden books into the archive', () async {
+      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+      final executor = NativeDatabase.memory(
+        setup: (raw) {
+          raw.execute(
+            'CREATE TABLE books '
+            '(id TEXT NOT NULL PRIMARY KEY, archive_tier INTEGER NOT NULL DEFAULT 0)',
+          );
+          raw.execute(
+            "INSERT INTO books (id, archive_tier) VALUES ('hidden1', 2),"
+            "('archived1', 1), ('active1', 0)",
+          );
+          raw.userVersion = 10;
+        },
+      );
+      final migrated = AppDatabase.forTesting(executor);
+
+      final rows = await migrated.customSelect(
+        'SELECT id, archive_tier FROM books ORDER BY id',
+      ).get();
+      expect(
+        {
+          for (final r in rows) r.read<String>('id'): r.read<int>('archive_tier'),
+        },
+        {'active1': 0, 'archived1': 1, 'hidden1': 1},
+      );
+      final version = await migrated
+          .customSelect('PRAGMA user_version')
+          .getSingle();
+      expect(version.data['user_version'], 11);
+
+      await migrated.close();
+    });
+
     test('migration from v8 creates the highlights table', () async {
       driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
       final executor = NativeDatabase.memory(
@@ -344,7 +378,7 @@ void main() {
       final version = await migrated
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.data['user_version'], 10);
+      expect(version.data['user_version'], 11);
       expect(await migrated.countHighlightsForBook('none'), 0);
 
       await migrated.close();

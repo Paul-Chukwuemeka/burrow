@@ -20,7 +20,6 @@ import '../utils/date_format.dart';
 import '../utils/file_size.dart';
 import '../widgets/book_card.dart';
 import '../widgets/book_cover.dart';
-import '../widgets/archive_pin_dialog.dart';
 import '../widgets/book_grid.dart';
 import '../widgets/library_filter_widgets.dart';
 import '../widgets/library_header.dart';
@@ -1730,10 +1729,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                       onRemoveAllMissing: _removeAllMissing,
                       missingCount: widget.library.missingActiveIds.length,
                       archiveCount: widget.library.archivedBooks.length,
-                      hiddenArchiveCount:
-                          widget.library.hiddenArchiveBooks.length,
                       onArchive: _openArchive,
-                      onHiddenArchive: _openHiddenArchive,
                       onSettings: () =>
                           SettingsScreen.show(context, library: widget.library),
                       onSearch: () => setState(() {
@@ -2099,22 +2095,7 @@ class _LibraryScreenState extends State<LibraryScreen>
   }
 
   Future<void> _openArchive() async {
-    await ArchiveScreen.show(
-      context,
-      library: widget.library,
-      tier: ArchiveTier.archive,
-    );
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _openHiddenArchive() async {
-    if (!await ensureHiddenArchiveUnlocked(context)) return;
-    if (!mounted) return;
-    await ArchiveScreen.show(
-      context,
-      library: widget.library,
-      tier: ArchiveTier.hidden,
-    );
+    await ArchiveScreen.show(context, library: widget.library);
     if (mounted) setState(() {});
   }
 

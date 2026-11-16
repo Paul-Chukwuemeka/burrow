@@ -201,6 +201,8 @@ class Book {
 
   static ArchiveTier _archiveTierFromName(Object? raw) {
     if (raw is! String) return ArchiveTier.none;
+    // Legacy data written before the hidden tier was removed.
+    if (raw == 'hidden') return ArchiveTier.archive;
     for (final tier in ArchiveTier.values) {
       if (tier.name == raw) return tier;
     }
