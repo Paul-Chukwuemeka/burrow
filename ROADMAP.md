@@ -82,6 +82,10 @@ six surveyed competitors have it.
 
 **Decision:** a core feature, not an optional add-on.
 
+> Status: implemented (commit `6ab5fe8` and the review fixes after it). The
+> "done when" test below still needs an on-device run — playback with the
+> screen off and resume from the checkpoint — before this item ships.
+
 **Smallest useful shape:**
 - Android system TTS, no cloud voice.
 - Play/pause, speed, pitch, and voice selection in the reader chrome.

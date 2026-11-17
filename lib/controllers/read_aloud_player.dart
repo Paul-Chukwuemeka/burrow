@@ -14,6 +14,7 @@ class ReadAloudPlayer extends ChangeNotifier {
     _engine.onPlaybackStopped = _onPlaybackStopped;
     _engine.onPlaybackResumed = _onPlaybackResumed;
     _engine.onSkipRequested = skipBySentence;
+    _engine.onTtsUnavailable = _onTtsUnavailable;
     _controller.addListener(notifyListeners);
   }
 
@@ -21,11 +22,23 @@ class ReadAloudPlayer extends ChangeNotifier {
   final ReadAloudController _controller = ReadAloudController();
   int _generation = 0;
   bool _starting = false;
+  bool _ttsUnavailable = false;
 
   ReadAloudStatus get status => _controller.status;
   SpokenSentence? get current => _controller.current;
   bool get isPlaying => _controller.isPlaying;
   bool get isStopped => _controller.isStopped;
+
+  /// Set when the native side reports no usable TTS engine. UI shows the
+  /// message once, then calls [acknowledgeUnavailable].
+  bool get ttsUnavailable => _ttsUnavailable;
+
+  /// Clears [ttsUnavailable] after the UI has reported it.
+  void acknowledgeUnavailable() {
+    if (!_ttsUnavailable) return;
+    _ttsUnavailable = false;
+    notifyListeners();
+  }
 
   Future<List<ReadAloudVoice>> listVoices() => _engine.listVoices();
 
@@ -51,8 +64,12 @@ class ReadAloudPlayer extends ChangeNotifier {
   }) async {
     final generation = ++_generation;
     _starting = true;
+    _ttsUnavailable = false;
     try {
-      await _engine.stop();
+      // Only interrupt the engine when speech may actually be running. A
+      // blind stop would cold-start the foreground service just to tear it
+      // down again, flashing a notification on first use.
+      if (isPlaying) await _engine.stop();
       if (generation != _generation) return;
       await _engine.setRate(rate);
       if (generation != _generation) return;
@@ -135,6 +152,15 @@ class ReadAloudPlayer extends ChangeNotifier {
     unawaited(_engine.stop());
   }
 
+  void _onTtsUnavailable() {
+    _generation++;
+    _starting = false;
+    _ttsUnavailable = true;
+    _controller.clear();
+    unawaited(_engine.stop());
+    notifyListeners();
+  }
+
   void _onPlaybackStopped() {
     // A media-session pause retains its native utterance and Dart sentence.
     // This lets the notification Resume action stay in sync with highlighting.
@@ -155,6 +181,7 @@ class ReadAloudPlayer extends ChangeNotifier {
     _engine.onPlaybackStopped = null;
     _engine.onPlaybackResumed = null;
     _engine.onSkipRequested = null;
+    _engine.onTtsUnavailable = null;
     _engine.dispose();
     super.dispose();
   }

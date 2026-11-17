@@ -65,8 +65,10 @@ class ReadAloudService : Service() {
                 pending?.let { speak(it) }
                 pending = null
             } else {
+                // No usable TTS engine: tell Flutter so the reader can say
+                // so instead of failing silently, then tear everything down.
                 pending?.getStringExtra(EXTRA_ID)?.let { id ->
-                    event("utteranceError", id)
+                    event("ttsUnavailable", id)
                 }
                 pending = null
                 stopPlayback(notifyFlutter = false)
@@ -82,9 +84,15 @@ class ReadAloudService : Service() {
                 startForeground(NOTIFICATION_ID, notification())
                 if (ready) speak(intent) else pending = intent
             }
-            ACTION_STOP -> stopPlayback(
-                notifyFlutter = intent.getBooleanExtra(EXTRA_NOTIFY, true),
-            )
+            ACTION_STOP -> {
+                // A startForegroundService-launched stop must still call
+                // startForeground before tearing down, even though this
+                // immediately removes the notification again.
+                startForeground(NOTIFICATION_ID, notification())
+                stopPlayback(
+                    notifyFlutter = intent.getBooleanExtra(EXTRA_NOTIFY, true),
+                )
+            }
             ACTION_PAUSE -> pausePlayback(
                 notifyFlutter = intent.getBooleanExtra(EXTRA_NOTIFY, true),
             )
@@ -112,7 +120,9 @@ class ReadAloudService : Service() {
         } else {
             tts?.language = Locale.getDefault()
         }
-        if (!requestAudioFocus()) {
+        // Reuse a live focus request (transient-loss pause) instead of
+        // requesting again; a fresh request would register a second listener.
+        if (focusRequest == null && !requestAudioFocus()) {
             event("utteranceError", id)
             finishPlayback(notifyFlutter = false)
             return
@@ -128,9 +138,20 @@ class ReadAloudService : Service() {
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
             .build()
         val listener = AudioManager.OnAudioFocusChangeListener { change ->
-            if (change == AudioManager.AUDIOFOCUS_LOSS ||
-                change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
-                stopPlayback(notifyFlutter = true)
+            when (change) {
+                AudioManager.AUDIOFOCUS_LOSS ->
+                    stopPlayback(notifyFlutter = true)
+                // A phone call or assistant pause is a pause, not the end of
+                // the session: keep the focus request so AUDIOFOCUS_GAIN can
+                // resume where it stopped.
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT ->
+                    pausePlayback(notifyFlutter = true, keepFocus = true)
+                AudioManager.AUDIOFOCUS_GAIN ->
+                    if (mediaSession.controller.playbackState?.state ==
+                        PlaybackState.STATE_PAUSED
+                    ) {
+                        resumePlayback()
+                    }
             }
         }
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -149,10 +170,12 @@ class ReadAloudService : Service() {
         finishPlayback(notifyFlutter)
     }
 
-    private fun pausePlayback(notifyFlutter: Boolean) {
+    private fun pausePlayback(notifyFlutter: Boolean, keepFocus: Boolean = false) {
         tts?.stop()
-        focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
-        focusRequest = null
+        if (!keepFocus) {
+            focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+            focusRequest = null
+        }
         updatePlaybackState(PlaybackState.STATE_PAUSED)
         notificationManager.notify(NOTIFICATION_ID, notification())
         if (notifyFlutter) event("playbackStopped", "")
@@ -218,24 +241,32 @@ class ReadAloudService : Service() {
                     .joinToString(" · "),
             )
             .setOngoing(true)
+            .apply {
+                // While paused the skip actions would be dead (skipping is
+                // wired to the playing queue), so show only Resume.
+                if (paused) {
+                    addAction(Notification.Action.Builder(
+                        android.R.drawable.ic_media_play, "Resume", control,
+                    ).build())
+                } else {
+                    addAction(Notification.Action.Builder(
+                        android.R.drawable.ic_media_previous, "Previous sentence", previous,
+                    ).build())
+                    addAction(Notification.Action.Builder(
+                        android.R.drawable.ic_media_pause, "Pause", control,
+                    ).build())
+                    addAction(Notification.Action.Builder(
+                        android.R.drawable.ic_media_next, "Next sentence", next,
+                    ).build())
+                }
+            }
             .setStyle(
                 Notification.MediaStyle()
                     .setMediaSession(mediaSession.sessionToken)
-                    .setShowActionsInCompactView(0, 1, 2),
+                    .setShowActionsInCompactView(
+                        *(if (paused) intArrayOf(0) else intArrayOf(0, 1, 2)),
+                    ),
             )
-            .addAction(Notification.Action.Builder(
-                android.R.drawable.ic_media_previous, "Previous sentence", previous,
-            ).build())
-            .addAction(
-                Notification.Action.Builder(
-                    if (paused) android.R.drawable.ic_media_play else android.R.drawable.ic_media_pause,
-                    if (paused) "Resume" else "Pause",
-                    control,
-                ).build(),
-            )
-            .addAction(Notification.Action.Builder(
-                android.R.drawable.ic_media_next, "Next sentence", next,
-            ).build())
             .build()
     }
 

@@ -23,6 +23,11 @@ abstract interface class ReadAloudEngine {
   set onPlaybackResumed(void Function()? callback);
   void Function(int sentences)? get onSkipRequested;
   set onSkipRequested(void Function(int sentences)? callback);
+
+  /// Fired once when the native side finds no usable TTS engine. After this,
+  /// playback attempts clear instead of failing silently.
+  void Function()? get onTtsUnavailable;
+  set onTtsUnavailable(void Function()? callback);
   void dispose();
 }
 
@@ -58,9 +63,8 @@ class ReadAloudPlatform implements ReadAloudEngine {
   void Function()? onPlaybackResumed;
   @override
   void Function(int sentences)? onSkipRequested;
-
-  Future<bool> isAvailable() async =>
-      await _channel.invokeMethod<bool>('isAvailable') ?? false;
+  @override
+  void Function()? onTtsUnavailable;
 
   @override
   Future<bool> speak({
@@ -125,6 +129,8 @@ class ReadAloudPlatform implements ReadAloudEngine {
       case 'skipRequested':
         final sentences = call.arguments as int?;
         if (sentences != null) onSkipRequested?.call(sentences);
+      case 'ttsUnavailable':
+        onTtsUnavailable?.call();
     }
   }
 

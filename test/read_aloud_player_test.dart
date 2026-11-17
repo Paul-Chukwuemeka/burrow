@@ -9,6 +9,7 @@ class _FakeEngine implements ReadAloudEngine {
   final spoken = <({String text, String id})>[];
   final rates = <double>[];
   final pitches = <double>[];
+  var stops = 0;
   @override
   void Function(String utteranceId)? onUtteranceCompleted;
   @override
@@ -19,6 +20,8 @@ class _FakeEngine implements ReadAloudEngine {
   void Function()? onPlaybackResumed;
   @override
   void Function(int sentences)? onSkipRequested;
+  @override
+  void Function()? onTtsUnavailable;
 
   @override
   Future<bool> speak({
@@ -30,7 +33,9 @@ class _FakeEngine implements ReadAloudEngine {
   }
 
   @override
-  Future<void> stop() async {}
+  Future<void> stop() async {
+    stops++;
+  }
 
   @override
   Future<bool> setRate(double rate) async {
@@ -170,6 +175,50 @@ void main() {
     await player.applySettings(rate: 2.0, pitch: 2.0);
 
     expect(player.status, ReadAloudStatus.idle);
+    player.dispose();
+  });
+
+  test('the final utterance stop reaches the engine', () async {
+    final engine = _FakeEngine();
+    final player = ReadAloudPlayer(engine: engine);
+    await player.start('One.', startOffset: 0);
+    final id = engine.spoken.single.id;
+    engine.stops = 0;
+
+    engine.onUtteranceCompleted!(id);
+    await Future<void>.delayed(Duration.zero);
+
+    // The chapter is over: the engine must be told to tear the foreground
+    // service and its notification down, not just flip Dart state.
+    expect(engine.stops, 1);
+    expect(player.status, ReadAloudStatus.completed);
+    player.dispose();
+  });
+
+  test('a start over an idle player never touches the engine stop', () async {
+    final engine = _FakeEngine();
+    final player = ReadAloudPlayer(engine: engine);
+
+    await player.start('One.', startOffset: 0);
+
+    expect(engine.stops, 0);
+    player.dispose();
+  });
+
+  test('a TTS-unavailable report clears the queue and flags the player', () async {
+    final engine = _FakeEngine();
+    final player = ReadAloudPlayer(engine: engine);
+    await player.start('One.', startOffset: 0);
+
+    engine.onTtsUnavailable!();
+    await Future<void>.delayed(Duration.zero);
+
+    expect(player.ttsUnavailable, isTrue);
+    expect(player.status, ReadAloudStatus.idle);
+    expect(engine.stops, 1);
+
+    player.acknowledgeUnavailable();
+    expect(player.ttsUnavailable, isFalse);
     player.dispose();
   });
 }

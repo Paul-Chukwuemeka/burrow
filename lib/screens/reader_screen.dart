@@ -510,6 +510,7 @@ class ReaderScreenState extends State<ReaderScreen>
           : _paginators[ref.$1].pages[ref.$2].start;
       // The native bridge is recreated on each app launch, while the chosen
       // voice is persisted with reader settings. Restore it before speaking.
+      _sleepAtChapterEnd = false;
       await _startReadAloud(
         _doc!.chapters[chapter].body,
         startOffset: offset,
@@ -548,6 +549,7 @@ class ReaderScreenState extends State<ReaderScreen>
         _charsBefore[chapter + 1] <= start) {
       chapter++;
     }
+    _sleepAtChapterEnd = false;
     await _startReadAloud(
       doc.chapters[chapter].body,
       startOffset: start - _charsBefore[chapter],
@@ -556,12 +558,24 @@ class ReaderScreenState extends State<ReaderScreen>
   }
 
   Future<void> _readOnlySelection() async {
-    final text = debugSelectionText;
+    final text = selectionTextForCurrentSelection;
     if (text == null || text.trim().isEmpty) return;
+    _sleepAtChapterEnd = false;
     await _startReadAloud(text, startOffset: 0);
   }
 
   void _onReadAloudChanged() {
+    if (_readAloud.ttsUnavailable) {
+      _readAloud.acknowledgeUnavailable();
+      if (mounted) {
+        BurrowToast.show(
+          context,
+          "Text-to-speech isn't available on this device",
+          centered: true,
+        );
+      }
+      return;
+    }
     _saveReadAloudCheckpoint();
     if (_sleepAtChapterEnd && _readAloud.status == ReadAloudStatus.completed) {
       _sleepAtChapterEnd = false;
@@ -1475,10 +1489,9 @@ class ReaderScreenState extends State<ReaderScreen>
   @visibleForTesting
   ReaderSelection get debugSelection => _selection;
 
-  /// Test-only: the plain text of the current selection, or `null` when there
-  /// is no selection (or no document).
-  @visibleForTesting
-  String? get debugSelectionText {
+  /// The plain text of the current selection, or `null` when there is no
+  /// selection (or no document). Production read-aloud reads from this.
+  String? get selectionTextForCurrentSelection {
     final doc = _doc;
     final start = _selection.start;
     final end = _selection.end;
@@ -1490,6 +1503,10 @@ class ReaderScreenState extends State<ReaderScreen>
       charsBefore: _charsBefore,
     );
   }
+
+  /// Test-only alias of [selectionTextForCurrentSelection].
+  @visibleForTesting
+  String? get debugSelectionText => selectionTextForCurrentSelection;
 
   /// Test-only: suspends the background layout pass so a test can observe the
   /// first-paint state deterministically instead of racing the frame budget.

@@ -95,13 +95,15 @@ class MainActivity : FlutterActivity() {
         ).apply {
             setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "isAvailable" -> result.success(ttsReady)
                     "speak" -> {
                         val text = call.argument<String>("text")
                         val utteranceId = call.argument<String>("utteranceId")
-                        if (!ttsReady || text.isNullOrBlank() || utteranceId.isNullOrBlank()) {
+                        if (text.isNullOrBlank() || utteranceId.isNullOrBlank()) {
                             result.success(false)
                         } else {
+                            // Forward unconditionally: the service owns TTS
+                            // initialization, so a cold start queues the
+                            // utterance in its pending slot instead of here.
                             val command = Intent(this@MainActivity, ReadAloudService::class.java)
                                 .setAction(ReadAloudService.ACTION_SPEAK)
                                 .putExtra(ReadAloudService.EXTRA_TEXT, text)
@@ -118,11 +120,13 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     "stop" -> {
-                        startService(Intent(this@MainActivity, ReadAloudService::class.java)
-                            .setAction(ReadAloudService.ACTION_PAUSE)
-                            // Flutter already moves its player state to stopped. Avoid a
-                            // duplicate callback racing a subsequent Start or Pause.
-                            .putExtra(ReadAloudService.EXTRA_NOTIFY, false))
+                        // Full teardown, not a pause: removes the notification
+                        // and stops the service. Flutter already moved its
+                        // player state to stopped, so no duplicate callback.
+                        val command = Intent(this@MainActivity, ReadAloudService::class.java)
+                            .setAction(ReadAloudService.ACTION_STOP)
+                            .putExtra(ReadAloudService.EXTRA_NOTIFY, false)
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(command) else startService(command)
                         result.success(null)
                     }
                     "setRate" -> {
@@ -163,26 +167,13 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+        // The activity keeps a TTS connection only to list voices and mirror
+        // settings; all speech runs in ReadAloudService, which owns its own
+        // engine and its own utterance listener.
         tts = TextToSpeech(this) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
             if (ttsReady) {
                 tts?.language = Locale.getDefault()
-                tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String) = Unit
-
-                    override fun onDone(utteranceId: String) {
-                        readAloudChannel?.invokeMethod("utteranceCompleted", utteranceId)
-                    }
-
-                    @Deprecated("Deprecated in Java")
-                    override fun onError(utteranceId: String) {
-                        readAloudChannel?.invokeMethod("utteranceError", utteranceId)
-                    }
-
-                    override fun onError(utteranceId: String, errorCode: Int) {
-                        readAloudChannel?.invokeMethod("utteranceError", utteranceId)
-                    }
-                })
             }
         }
         val eventFilter = IntentFilter(ReadAloudService.ACTION_EVENT)

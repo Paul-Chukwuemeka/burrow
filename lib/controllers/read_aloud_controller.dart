@@ -44,7 +44,7 @@ List<SpokenSentence> spokenSentences(String text, {int startOffset = 0}) {
       if (chunkEnd < trimmedEnd) {
         // Prefer a word boundary, but do not strand a very long word.
         var wordEnd = chunkEnd;
-        while (wordEnd > trimmedStart && !text[wordEnd - 1].trim().isEmpty) {
+        while (wordEnd > trimmedStart && text[wordEnd - 1].trim().isNotEmpty) {
           wordEnd--;
         }
         if (wordEnd > trimmedStart) chunkEnd = wordEnd;

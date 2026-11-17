@@ -13,7 +13,6 @@ void main() {
     channel.setMockMethodCallHandler((call) async {
       calls.add(call);
       return switch (call.method) {
-        'isAvailable' => true,
         'listVoices' => [
           {'name': 'en-us-1', 'label': 'English (United States) — Voice 1'},
         ],
@@ -23,7 +22,6 @@ void main() {
     });
     final platform = ReadAloudPlatform();
 
-    expect(await platform.isAvailable(), isTrue);
     expect(await platform.setRate(1.25), isTrue);
     expect(await platform.setPitch(0.9), isTrue);
     expect(await platform.setVoice('en-us-1'), isTrue);
@@ -33,7 +31,6 @@ void main() {
       isTrue,
     );
     expect(calls.map((call) => call.method), [
-      'isAvailable',
       'setRate',
       'setPitch',
       'setVoice',
@@ -83,6 +80,24 @@ void main() {
 
     expect(stopped, isTrue);
     expect(resumed, isTrue);
+    platform.dispose();
+  });
+
+  test('receives the TTS-unavailable event', () async {
+    final platform = ReadAloudPlatform();
+    var unavailable = false;
+    platform.onTtsUnavailable = () => unavailable = true;
+
+    await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+          'burrow/read_aloud',
+          const StandardMethodCodec().encodeMethodCall(
+            const MethodCall('ttsUnavailable'),
+          ),
+          (_) {},
+        );
+
+    expect(unavailable, isTrue);
     platform.dispose();
   });
 }
