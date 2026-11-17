@@ -34,6 +34,7 @@ class ReadAloudService : Service() {
     private var coverArt: Bitmap? = null
     private lateinit var audioManager: AudioManager
     private var focusRequest: AudioFocusRequest? = null
+    private var legacyFocusListener: AudioManager.OnAudioFocusChangeListener? = null
     private lateinit var mediaSession: MediaSession
 
     override fun onCreate() {
@@ -132,6 +133,17 @@ class ReadAloudService : Service() {
         notificationManager.notify(NOTIFICATION_ID, notification())
     }
 
+    private fun abandonFocus() {
+        focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+        focusRequest = null
+        // Pre-O path keeps only the legacy listener; abandon it the same way.
+        legacyFocusListener?.let {
+            @Suppress("DEPRECATION")
+            audioManager.abandonAudioFocus(it)
+        }
+        legacyFocusListener = null
+    }
+
     private fun requestAudioFocus(): Boolean {
         val attributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ASSISTANCE_ACCESSIBILITY)
@@ -161,6 +173,7 @@ class ReadAloudService : Service() {
                 .build()
             audioManager.requestAudioFocus(focusRequest!!) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
         } else {
+            legacyFocusListener = listener
             @Suppress("DEPRECATION")
             audioManager.requestAudioFocus(listener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
         }
@@ -172,10 +185,7 @@ class ReadAloudService : Service() {
 
     private fun pausePlayback(notifyFlutter: Boolean, keepFocus: Boolean = false) {
         tts?.stop()
-        if (!keepFocus) {
-            focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
-            focusRequest = null
-        }
+        if (!keepFocus) abandonFocus()
         updatePlaybackState(PlaybackState.STATE_PAUSED)
         notificationManager.notify(NOTIFICATION_ID, notification())
         if (notifyFlutter) event("playbackStopped", "")
@@ -192,9 +202,11 @@ class ReadAloudService : Service() {
     }
 
     private fun finishPlayback(notifyFlutter: Boolean) {
+        // A stop during TTS initialization must not let the init callback
+        // speak the queued utterance afterwards.
+        pending = null
         tts?.stop()
-        focusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
-        focusRequest = null
+        abandonFocus()
         updatePlaybackState(PlaybackState.STATE_STOPPED)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)

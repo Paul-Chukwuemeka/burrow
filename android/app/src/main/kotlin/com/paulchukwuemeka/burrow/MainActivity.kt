@@ -19,7 +19,6 @@ class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var readAloudChannel: MethodChannel? = null
     private var tts: TextToSpeech? = null
-    private var ttsReady = false
     private var readAloudRate = 1f
     private var readAloudPitch = 1f
     private var readAloudVoice: String? = null
@@ -171,8 +170,7 @@ class MainActivity : FlutterActivity() {
         // settings; all speech runs in ReadAloudService, which owns its own
         // engine and its own utterance listener.
         tts = TextToSpeech(this) { status ->
-            ttsReady = status == TextToSpeech.SUCCESS
-            if (ttsReady) {
+            if (status == TextToSpeech.SUCCESS) {
                 tts?.language = Locale.getDefault()
             }
         }
