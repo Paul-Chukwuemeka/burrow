@@ -15,6 +15,8 @@ class SelectionToolbar extends StatelessWidget {
     required this.onShare,
     required this.onHighlight,
     required this.onNote,
+    this.onReadFromHere,
+    this.onReadSelection,
     required this.theme,
   });
 
@@ -24,6 +26,8 @@ class SelectionToolbar extends StatelessWidget {
   final VoidCallback onShare;
   final VoidCallback onHighlight;
   final VoidCallback onNote;
+  final VoidCallback? onReadFromHere;
+  final VoidCallback? onReadSelection;
   final ReaderTheme theme;
 
   @override
@@ -37,36 +41,66 @@ class SelectionToolbar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (singleWord) ...[
-            _toolbarButton(label: 'Define', onTap: onDefine),
+            _toolbarButton(
+              label: 'Define',
+              icon: Icons.menu_book_outlined,
+              onTap: onDefine,
+            ),
             _toolbarDivider(),
           ],
-          _toolbarButton(label: 'Copy', onTap: onCopy),
+          _toolbarButton(
+            label: 'Copy',
+            icon: Icons.copy_outlined,
+            onTap: onCopy,
+          ),
           _toolbarDivider(),
-          _toolbarButton(label: 'Share', onTap: onShare),
+          _toolbarButton(
+            label: 'Share',
+            icon: Icons.share_outlined,
+            onTap: onShare,
+          ),
           _toolbarDivider(),
-          _toolbarButton(label: 'Highlight', onTap: onHighlight),
+          if (onReadFromHere != null) ...[
+            _toolbarButton(
+              label: 'Read from here',
+              icon: Icons.play_arrow_rounded,
+              onTap: onReadFromHere!,
+            ),
+            _toolbarDivider(),
+          ],
+          if (onReadSelection != null) ...[
+            _toolbarButton(
+              label: 'Read selection',
+              icon: Icons.record_voice_over_outlined,
+              onTap: onReadSelection!,
+            ),
+            _toolbarDivider(),
+          ],
+          _toolbarButton(
+            label: 'Highlight',
+            icon: Icons.highlight_outlined,
+            onTap: onHighlight,
+          ),
           _toolbarDivider(),
-          _toolbarButton(label: 'Note', onTap: onNote),
+          _toolbarButton(
+            label: 'Note',
+            icon: Icons.sticky_note_2_outlined,
+            onTap: onNote,
+          ),
         ],
       ),
     );
   }
 
-  Widget _toolbarButton({required String label, required VoidCallback onTap}) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: theme.text,
-          ),
-        ),
-      ),
+  Widget _toolbarButton({
+    required String label,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return IconButton(
+      tooltip: label,
+      icon: Icon(icon, color: theme.text),
+      onPressed: onTap,
     );
   }
 

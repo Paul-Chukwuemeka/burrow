@@ -17,6 +17,8 @@ import '../controllers/highlight_controller.dart';
 import '../controllers/selection_toolbar.dart';
 import '../controllers/pdf_controller.dart';
 import '../controllers/reader_selection.dart';
+import '../controllers/read_aloud_controller.dart';
+import '../controllers/read_aloud_player.dart';
 import '../controllers/reading_session.dart';
 import '../controllers/search_controller.dart';
 import '../db/database.dart' as db;
@@ -34,6 +36,7 @@ import '../services/epub_css_parser.dart';
 import '../services/highlight_exporter.dart';
 import '../services/library_service.dart';
 import '../services/paginator.dart';
+import '../services/read_aloud_platform.dart';
 import '../utils/comic_issues.dart';
 import '../utils/book_title.dart';
 import '../utils/highlight_locator.dart';
@@ -254,6 +257,14 @@ class ReaderScreenState extends State<ReaderScreen>
   // Search state.
   late final ReaderSearchController _searchCtrl;
 
+  // Read aloud only consumes reflowable chapter bodies (EPUB/TXT).
+  late final ReadAloudPlayer _readAloud;
+  int? _readAloudChapter;
+  bool _advancingReadAloud = false;
+  Timer? _readAloudCheckpointDebounce;
+  Timer? _sleepTimer;
+  bool _sleepAtChapterEnd = false;
+
   // PDF state.
   late final PdfReaderController _pdfCtrl;
 
@@ -274,6 +285,7 @@ class ReaderScreenState extends State<ReaderScreen>
   bool get _showSearch => !_isComic;
   bool get _showToc => !_isComic;
   bool get _showBookmark => !_isComic;
+  bool get _showReadAloud => !_isPdf && !_isComic;
 
   @override
   void initState() {
@@ -315,6 +327,11 @@ class ReaderScreenState extends State<ReaderScreen>
     });
     _searchCtrl = ReaderSearchController(book: _book);
     _searchCtrl.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _readAloud = ReadAloudPlayer(engine: ReadAloudPlatform());
+    _readAloud.addListener(() {
+      _onReadAloudChanged();
       if (mounted) setState(() {});
     });
     _selection.addListener(_onSelectionChanged);
@@ -444,6 +461,10 @@ class ReaderScreenState extends State<ReaderScreen>
       _searchCtrl.onSearchTextChanged,
     );
     _searchCtrl.dispose();
+    _readAloudCheckpointDebounce?.cancel();
+    _sleepTimer?.cancel();
+    unawaited(_readAloud.stop());
+    _readAloud.dispose();
     _selection.removeListener(_onSelectionChanged);
     _selection.dispose();
     _selectionToolbar?.dismiss();
@@ -467,6 +488,241 @@ class ReaderScreenState extends State<ReaderScreen>
     if (state == AppLifecycleState.resumed) {
       BrightnessController.instance.apply(_settings.brightness);
     }
+  }
+
+  Future<void> _toggleReadAloud() async {
+    if (_readAloud.isPlaying) {
+      await _readAloud.stop();
+    } else if (_readAloud.isStopped) {
+      await _readAloud.resume();
+    } else {
+      final ref = _refAt(_flatPage);
+      if (_doc == null || ref == null) return;
+      final hasCheckpoint = _settings.readAloudBookId == _book.id;
+      final chapter = hasCheckpoint
+          ? _settings.readAloudChapter.clamp(0, _doc!.chapters.length - 1)
+          : ref.$1;
+      final offset = hasCheckpoint
+          ? _settings.readAloudOffset.clamp(
+              0,
+              _doc!.chapters[chapter].body.length,
+            )
+          : _paginators[ref.$1].pages[ref.$2].start;
+      // The native bridge is recreated on each app launch, while the chosen
+      // voice is persisted with reader settings. Restore it before speaking.
+      await _startReadAloud(
+        _doc!.chapters[chapter].body,
+        startOffset: offset,
+        chapter: chapter,
+      );
+    }
+  }
+
+  Future<void> _startReadAloud(
+    String text, {
+    required int startOffset,
+    int? chapter,
+  }) async {
+    _readAloudChapter = chapter;
+    await _readAloud.setMediaMetadata(
+      title: _book.title,
+      author: _book.author,
+      chapter: chapter == null ? 'Selection' : 'Chapter ${chapter + 1}',
+      coverPath: _book.coverPath,
+    );
+    await _readAloud.setVoice(_settings.readAloudVoice);
+    await _readAloud.start(
+      text,
+      startOffset: startOffset,
+      rate: _settings.readAloudRate,
+      pitch: _settings.readAloudPitch,
+    );
+  }
+
+  Future<void> _readFromSelection() async {
+    final doc = _doc;
+    final start = _selection.start;
+    if (doc == null || start == null) return;
+    var chapter = 0;
+    while (chapter + 1 < _charsBefore.length &&
+        _charsBefore[chapter + 1] <= start) {
+      chapter++;
+    }
+    await _startReadAloud(
+      doc.chapters[chapter].body,
+      startOffset: start - _charsBefore[chapter],
+      chapter: chapter,
+    );
+  }
+
+  Future<void> _readOnlySelection() async {
+    final text = debugSelectionText;
+    if (text == null || text.trim().isEmpty) return;
+    await _startReadAloud(text, startOffset: 0);
+  }
+
+  void _onReadAloudChanged() {
+    _saveReadAloudCheckpoint();
+    if (_sleepAtChapterEnd && _readAloud.status == ReadAloudStatus.completed) {
+      _sleepAtChapterEnd = false;
+      _stopReadAloud();
+      return;
+    }
+    if (_readAloud.isPlaying) _followReadAloud();
+    if (_readAloud.status == ReadAloudStatus.completed) {
+      unawaited(_advanceReadAloudChapter());
+    }
+  }
+
+  void _saveReadAloudCheckpoint() {
+    final sentence = _readAloud.current;
+    final chapter = _readAloudChapter;
+    if (sentence != null && chapter != null) {
+      _settings
+        ..readAloudBookId = _book.id
+        ..readAloudChapter = chapter
+        ..readAloudOffset = sentence.start;
+    } else if (_readAloud.status == ReadAloudStatus.completed &&
+        chapter != null &&
+        _doc != null &&
+        chapter >= _doc!.chapters.length - 1) {
+      _settings
+        ..readAloudBookId = null
+        ..readAloudChapter = 0
+        ..readAloudOffset = 0;
+    } else {
+      return;
+    }
+    _readAloudCheckpointDebounce?.cancel();
+    _readAloudCheckpointDebounce = Timer(
+      const Duration(milliseconds: 500),
+      () => unawaited(widget.library.saveSettings()),
+    );
+  }
+
+  Future<void> _advanceReadAloudChapter() async {
+    if (_advancingReadAloud) return;
+    final doc = _doc;
+    final chapter = _readAloudChapter;
+    if (doc == null || chapter == null || chapter + 1 >= doc.chapters.length) {
+      return;
+    }
+    _advancingReadAloud = true;
+    try {
+      await _startReadAloud(
+        doc.chapters[chapter + 1].body,
+        startOffset: 0,
+        chapter: chapter + 1,
+      );
+    } finally {
+      _advancingReadAloud = false;
+    }
+  }
+
+  void _followReadAloud() {
+    final chapter = _readAloudChapter;
+    final sentence = _readAloud.current;
+    final controller = _pageController;
+    if (chapter == null || sentence == null || controller == null) return;
+    _ensureChapterReady(chapter);
+    if (!_isChapterReady(chapter)) return;
+    final flat = _flatIndexForPosition(chapter, sentence.start);
+    if (flat == _flatPage) return;
+    _programmaticTarget = flat;
+    controller.jumpToPage(flat);
+    if (mounted) setState(() => _flatPage = flat);
+  }
+
+  void _stopReadAloud() => unawaited(_readAloud.stop());
+
+  void _setSleepTimer(Duration? duration, {bool endOfChapter = false}) {
+    _sleepTimer?.cancel();
+    _sleepAtChapterEnd = endOfChapter;
+    if (duration != null) {
+      _sleepTimer = Timer(duration, _stopReadAloud);
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _showNowReadingSheet() {
+    final theme = _settings.colors;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: theme.background,
+      showDragHandle: true,
+      builder: (context) => ListenableBuilder(
+        listenable: _readAloud,
+        builder: (context, _) {
+          final sentence = _readAloud.current;
+          return SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 4, 24, 28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    height: 150,
+                    child: BookCover(book: _book, borderRadius: 14),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    _book.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: theme.text,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 18,
+                    ),
+                  ),
+                  if (_book.author.isNotEmpty)
+                    Text(_book.author, style: TextStyle(color: theme.muted)),
+                  const SizedBox(height: 16),
+                  Text(
+                    sentence?.text ?? 'Ready to resume',
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: theme.text, height: 1.35),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IconButton(
+                        iconSize: 32,
+                        tooltip: 'Previous sentence',
+                        onPressed: _readAloud.isPlaying
+                            ? () => unawaited(_readAloud.skipBySentence(-1))
+                            : null,
+                        icon: Icon(Icons.skip_previous, color: theme.text),
+                      ),
+                      IconButton.filled(
+                        iconSize: 36,
+                        tooltip: _readAloud.isPlaying ? 'Pause' : 'Resume',
+                        onPressed: _toggleReadAloud,
+                        icon: Icon(
+                          _readAloud.isPlaying ? Icons.pause : Icons.play_arrow,
+                        ),
+                      ),
+                      IconButton(
+                        iconSize: 32,
+                        tooltip: 'Next sentence',
+                        onPressed: _readAloud.isPlaying
+                            ? () => unawaited(_readAloud.skipBySentence(1))
+                            : null,
+                        icon: Icon(Icons.skip_next, color: theme.text),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -1291,6 +1547,17 @@ class ReaderScreenState extends State<ReaderScreen>
     }
     // Apply hardware brightness.
     BrightnessController.instance.apply(_settings.brightness);
+    // Live-apply read-aloud speed/pitch: the Android engine stores them per
+    // utterance, so the change lands when the current sentence completes.
+    // Voice is applied directly by the settings sheet's setReadAloudVoice.
+    if (_readAloudChapter != null) {
+      unawaited(
+        _readAloud.applySettings(
+          rate: _settings.readAloudRate,
+          pitch: _settings.readAloudPitch,
+        ),
+      );
+    }
     // Relayout PDF when scroll direction changes.
     if (_isPdf && _pdfCtrl.pdfController.isReady) {
       _pdfCtrl.pdfController.invalidate();
@@ -1595,6 +1862,8 @@ class ReaderScreenState extends State<ReaderScreen>
     required String text,
     required VoidCallback onHighlight,
     required VoidCallback onNote,
+    VoidCallback? onReadFromHere,
+    VoidCallback? onReadSelection,
   }) {
     _selectionToolbar ??= SelectionToolbarOverlay(
       context: context,
@@ -1612,6 +1881,8 @@ class ReaderScreenState extends State<ReaderScreen>
       text: text,
       onHighlight: onHighlight,
       onNote: onNote,
+      onReadFromHere: onReadFromHere,
+      onReadSelection: onReadSelection,
     );
     setState(() {});
   }
@@ -1646,6 +1917,8 @@ class ReaderScreenState extends State<ReaderScreen>
       text: text,
       onHighlight: () => _saveReflowableHighlight(),
       onNote: _promptHighlightNote,
+      onReadFromHere: () => unawaited(_readFromSelection()),
+      onReadSelection: () => unawaited(_readOnlySelection()),
     );
   }
 
@@ -1776,6 +2049,14 @@ class ReaderScreenState extends State<ReaderScreen>
       }
     }
     return slices;
+  }
+
+  ({int start, int end})? _spokenRangeForPage(int chapter, TextPage page) {
+    final spoken = _readAloud.current;
+    if (spoken == null || chapter != _readAloudChapter) return null;
+    final start = spoken.start.clamp(page.start, page.end);
+    final end = spoken.end.clamp(page.start, page.end);
+    return start < end ? (start: start, end: end) : null;
   }
 
   /// Opens the actions for the highlight covering [offset] on [chapter].
@@ -2765,6 +3046,7 @@ class ReaderScreenState extends State<ReaderScreen>
                   },
                   highlightMatches: highlights,
                   highlightSlices: _highlightSlicesForPage(chapter, page),
+                  spokenRange: _spokenRangeForPage(chapter, page),
                   currentMatch:
                       _searchCtrl.currentResultIndex >= 0 &&
                           _searchCtrl.currentResultIndex <
@@ -3311,6 +3593,77 @@ class ReaderScreenState extends State<ReaderScreen>
                         ),
                         onPressed: _bookmarkCtrl.toggleBookmark,
                       ),
+                    if (_showReadAloud)
+                      IconButton(
+                        icon: Icon(
+                          _readAloud.isPlaying
+                              ? Icons.stop_circle_outlined
+                              : _readAloud.isStopped
+                              ? Icons.play_circle_outline
+                              : Icons.volume_up_outlined,
+                          color: _readAloud.isPlaying
+                              ? theme.accent
+                              : theme.text,
+                        ),
+                        tooltip: _readAloud.isPlaying
+                            ? 'Stop read aloud'
+                            : _readAloud.isStopped
+                            ? 'Resume read aloud'
+                            : _settings.readAloudBookId == _book.id
+                            ? 'Resume audiobook'
+                            : 'Read aloud',
+                        onPressed: _toggleReadAloud,
+                      ),
+                    if (_showReadAloud &&
+                        (_readAloud.isPlaying || _readAloud.isStopped))
+                      IconButton(
+                        icon: Icon(Icons.queue_music, color: theme.text),
+                        tooltip: 'Now reading',
+                        onPressed: _showNowReadingSheet,
+                      ),
+                    if (_showReadAloud &&
+                        (_readAloud.isPlaying || _readAloud.isStopped))
+                      PopupMenuButton<Duration?>(
+                        icon: Icon(
+                          _sleepTimer != null || _sleepAtChapterEnd
+                              ? Icons.timer
+                              : Icons.timer_outlined,
+                          color: theme.text,
+                        ),
+                        tooltip: 'Sleep timer',
+                        onSelected: (duration) => _setSleepTimer(
+                          duration != null && duration.isNegative
+                              ? null
+                              : duration,
+                          endOfChapter: duration?.isNegative ?? false,
+                        ),
+                        itemBuilder: (context) => [
+                          const PopupMenuItem(
+                            value: null,
+                            child: Text('Cancel sleep timer'),
+                          ),
+                          const PopupMenuItem(
+                            value: Duration(minutes: 5),
+                            child: Text('Stop in 5 minutes'),
+                          ),
+                          const PopupMenuItem(
+                            value: Duration(minutes: 10),
+                            child: Text('Stop in 10 minutes'),
+                          ),
+                          const PopupMenuItem(
+                            value: Duration(minutes: 15),
+                            child: Text('Stop in 15 minutes'),
+                          ),
+                          const PopupMenuItem(
+                            value: Duration(minutes: 30),
+                            child: Text('Stop in 30 minutes'),
+                          ),
+                          PopupMenuItem<Duration?>(
+                            value: const Duration(days: -1),
+                            child: const Text('Stop at chapter end'),
+                          ),
+                        ],
+                      ),
                     if (_isComic)
                       IconButton(
                         icon: Icon(
@@ -3358,6 +3711,8 @@ class ReaderScreenState extends State<ReaderScreen>
                         context,
                         settings: _settings,
                         onChanged: _onSettingsChanged,
+                        listReadAloudVoices: _readAloud.listVoices,
+                        setReadAloudVoice: _readAloud.setVoice,
                         format: _book.format,
                         onPdfFitWidth: _isPdf
                             ? () => _pdfCtrl.pdfController.goToPage(
@@ -3747,6 +4102,7 @@ class _PageContent extends StatefulWidget {
     this.highlightMatches,
     this.highlightSlices = const [],
     this.currentMatch,
+    this.spokenRange,
     this.pageMaxHeight = double.infinity,
     this.selectionStart,
     this.selectionEnd,
@@ -3784,6 +4140,7 @@ class _PageContent extends StatefulWidget {
   final List<SearchResult>? highlightMatches;
   final List<HighlightSlice> highlightSlices;
   final SearchResult? currentMatch;
+  final ({int start, int end})? spokenRange;
   final double pageMaxHeight;
   final void Function(int wordStart, int wordEnd)? onWordSelected;
 
@@ -4212,6 +4569,7 @@ class _PageContentState extends State<_PageContent> {
       devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
       matches: widget.highlightMatches ?? const [],
       currentMatch: widget.currentMatch,
+      spokenRange: widget.spokenRange,
       selectedRange: _selectedPageRange(),
       highlightSlices: widget.highlightSlices,
     );

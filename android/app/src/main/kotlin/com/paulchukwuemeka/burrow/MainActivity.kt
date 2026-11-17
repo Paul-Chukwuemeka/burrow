@@ -1,17 +1,40 @@
 package com.paulchukwuemeka.burrow
 
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.net.Uri
 import android.os.Bundle
 import android.os.Parcelable
 import android.provider.OpenableColumns
+import android.speech.tts.TextToSpeech
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.Locale
 
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
+    private var readAloudChannel: MethodChannel? = null
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var readAloudRate = 1f
+    private var readAloudPitch = 1f
+    private var readAloudVoice: String? = null
+    private var readAloudTitle = "Burrow"
+    private var readAloudAuthor = ""
+    private var readAloudChapter = ""
+    private var readAloudCoverPath: String? = null
+    private val readAloudEvents = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val event = intent?.getStringExtra(ReadAloudService.EXTRA_EVENT) ?: return
+            val id = intent.getStringExtra(ReadAloudService.EXTRA_ID) ?: return
+            val argument: Any = if (event == "skipRequested") id.toIntOrNull() ?: return else id
+            readAloudChannel?.invokeMethod(event, argument)
+        }
+    }
 
     /// URI strings already handed to Flutter, so repeated polls (every
     /// resume) never re-import the same share.
@@ -66,6 +89,119 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+        readAloudChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "burrow/read_aloud",
+        ).apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "isAvailable" -> result.success(ttsReady)
+                    "speak" -> {
+                        val text = call.argument<String>("text")
+                        val utteranceId = call.argument<String>("utteranceId")
+                        if (!ttsReady || text.isNullOrBlank() || utteranceId.isNullOrBlank()) {
+                            result.success(false)
+                        } else {
+                            val command = Intent(this@MainActivity, ReadAloudService::class.java)
+                                .setAction(ReadAloudService.ACTION_SPEAK)
+                                .putExtra(ReadAloudService.EXTRA_TEXT, text)
+                                .putExtra(ReadAloudService.EXTRA_ID, utteranceId)
+                                .putExtra(ReadAloudService.EXTRA_RATE, readAloudRate)
+                                .putExtra(ReadAloudService.EXTRA_PITCH, readAloudPitch)
+                                .putExtra(ReadAloudService.EXTRA_VOICE, readAloudVoice)
+                                .putExtra(ReadAloudService.EXTRA_TITLE, readAloudTitle)
+                                .putExtra(ReadAloudService.EXTRA_AUTHOR, readAloudAuthor)
+                                .putExtra(ReadAloudService.EXTRA_CHAPTER, readAloudChapter)
+                                .putExtra(ReadAloudService.EXTRA_COVER_PATH, readAloudCoverPath)
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) startForegroundService(command) else startService(command)
+                            result.success(true)
+                        }
+                    }
+                    "stop" -> {
+                        startService(Intent(this@MainActivity, ReadAloudService::class.java)
+                            .setAction(ReadAloudService.ACTION_PAUSE)
+                            // Flutter already moves its player state to stopped. Avoid a
+                            // duplicate callback racing a subsequent Start or Pause.
+                            .putExtra(ReadAloudService.EXTRA_NOTIFY, false))
+                        result.success(null)
+                    }
+                    "setRate" -> {
+                        val rate = call.argument<Double>("rate")
+                        if (rate != null) readAloudRate = rate.toFloat()
+                        result.success(rate != null)
+                    }
+                    "setPitch" -> {
+                        val pitch = call.argument<Double>("pitch")
+                        if (pitch != null) readAloudPitch = pitch.toFloat()
+                        result.success(pitch != null)
+                    }
+                    "listVoices" -> result.success(
+                        tts?.voices
+                            ?.sortedWith(compareBy({ it.locale.displayName }, { it.name }))
+                            ?.map { voice ->
+                                mapOf(
+                                    "name" to voice.name,
+                                    "label" to "${voice.locale.displayName} — ${voice.name}",
+                                )
+                            }
+                            ?: emptyList<Map<String, String>>(),
+                    )
+                    "setVoice" -> {
+                        val voiceName = call.argument<String>("voiceName")
+                        val valid = voiceName == null || tts?.voices?.any { it.name == voiceName } == true
+                        if (valid) readAloudVoice = voiceName
+                        result.success(valid)
+                    }
+                    "setMediaMetadata" -> {
+                        readAloudTitle = call.argument<String>("title") ?: "Burrow"
+                        readAloudAuthor = call.argument<String>("author") ?: ""
+                        readAloudChapter = call.argument<String>("chapter") ?: ""
+                        readAloudCoverPath = call.argument<String>("coverPath")
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+        tts = TextToSpeech(this) { status ->
+            ttsReady = status == TextToSpeech.SUCCESS
+            if (ttsReady) {
+                tts?.language = Locale.getDefault()
+                tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String) = Unit
+
+                    override fun onDone(utteranceId: String) {
+                        readAloudChannel?.invokeMethod("utteranceCompleted", utteranceId)
+                    }
+
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String) {
+                        readAloudChannel?.invokeMethod("utteranceError", utteranceId)
+                    }
+
+                    override fun onError(utteranceId: String, errorCode: Int) {
+                        readAloudChannel?.invokeMethod("utteranceError", utteranceId)
+                    }
+                })
+            }
+        }
+        val eventFilter = IntentFilter(ReadAloudService.ACTION_EVENT)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(readAloudEvents, eventFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(readAloudEvents, eventFilter)
+        }
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(readAloudEvents)
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
+        readAloudChannel?.setMethodCallHandler(null)
+        readAloudChannel = null
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {

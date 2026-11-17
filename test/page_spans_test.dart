@@ -57,6 +57,32 @@ void main() {
       expect(span.children, isNotNull);
     });
 
+    test(
+      'paints the spoken sentence range without dropping surrounding text',
+      () {
+        final span = wrapSpans(
+          buildPageSpans(
+            text: text,
+            start: 0,
+            end: text.length,
+            base: style,
+            theme: theme,
+            settings: ReaderSettings(),
+            spokenRange: (start: 4, end: 15),
+          ),
+        );
+
+        expect(span.toPlainText(), text);
+        final spoken = leaves(
+          span,
+        ).singleWhere((part) => part.$1 == 'quick brown');
+        expect(
+          spoken.$2?.backgroundColor,
+          theme.accent.withValues(alpha: 0.22),
+        );
+      },
+    );
+
     // Regression: a cascade binds to the whole conditional expression, so
     // `cond ? const [] : List.of(x)..sort()` sorted the const list and threw
     // "Cannot modify an unmodifiable list" while building the page.

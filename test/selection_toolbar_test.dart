@@ -12,6 +12,8 @@ void main() {
     required bool singleWord,
     VoidCallback? onHighlight,
     VoidCallback? onNote,
+    VoidCallback? onReadFromHere,
+    VoidCallback? onReadSelection,
   }) => SelectionToolbar(
     singleWord: singleWord,
     theme: theme,
@@ -20,30 +22,50 @@ void main() {
     onShare: () {},
     onHighlight: onHighlight ?? () {},
     onNote: onNote ?? () {},
+    onReadFromHere: onReadFromHere,
+    onReadSelection: onReadSelection,
   );
 
-  testWidgets('single word shows Define, Copy, Share, Highlight, Note', (
-    tester,
-  ) async {
+  testWidgets('single word shows icon actions with labels', (tester) async {
     await tester.pumpWidget(
       MaterialApp(home: Scaffold(body: toolbar(singleWord: true))),
     );
-    expect(find.text('Define'), findsOneWidget);
-    expect(find.text('Copy'), findsOneWidget);
-    expect(find.text('Share'), findsOneWidget);
-    expect(find.text('Highlight'), findsOneWidget);
-    expect(find.text('Note'), findsOneWidget);
+    for (final label in ['Define', 'Copy', 'Share', 'Highlight', 'Note']) {
+      expect(find.byTooltip(label), findsOneWidget);
+    }
   });
 
   testWidgets('multi word hides Define', (tester) async {
     await tester.pumpWidget(
       MaterialApp(home: Scaffold(body: toolbar(singleWord: false))),
     );
-    expect(find.text('Define'), findsNothing);
-    expect(find.text('Copy'), findsOneWidget);
-    expect(find.text('Share'), findsOneWidget);
-    expect(find.text('Highlight'), findsOneWidget);
-    expect(find.text('Note'), findsOneWidget);
+    expect(find.byTooltip('Define'), findsNothing);
+    for (final label in ['Copy', 'Share', 'Highlight', 'Note']) {
+      expect(find.byTooltip(label), findsOneWidget);
+    }
+  });
+
+  testWidgets('read actions invoke their callbacks when available', (
+    tester,
+  ) async {
+    var fromHere = 0;
+    var selection = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: toolbar(
+            singleWord: false,
+            onReadFromHere: () => fromHere++,
+            onReadSelection: () => selection++,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byTooltip('Read from here'));
+    await tester.tap(find.byTooltip('Read selection'));
+    expect(fromHere, 1);
+    expect(selection, 1);
   });
 
   testWidgets('tapping Highlight calls its callback', (tester) async {
@@ -56,12 +78,12 @@ void main() {
       ),
     );
 
-    await tester.tap(find.text('Highlight'));
+    await tester.tap(find.byTooltip('Highlight'));
 
     expect(tapped, 1);
   });
 
-  testWidgets('all five actions fit and tap at 320 dp', (tester) async {
+  testWidgets('all icon actions fit and tap at 320 dp', (tester) async {
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -80,7 +102,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     for (final label in ['Define', 'Copy', 'Share', 'Highlight', 'Note']) {
-      final rect = tester.getRect(find.text(label));
+      final rect = tester.getRect(find.byTooltip(label));
       expect(rect.left, greaterThanOrEqualTo(0));
       expect(
         rect.right,
@@ -89,7 +111,7 @@ void main() {
       );
     }
 
-    await tester.tap(find.text('Note'));
+    await tester.tap(find.byTooltip('Note'));
     expect(noted, 1);
   });
 
@@ -125,7 +147,7 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.text('Copy'));
+    await tester.tap(find.byTooltip('Copy'));
     await tester.pump();
     await tester.pump();
 

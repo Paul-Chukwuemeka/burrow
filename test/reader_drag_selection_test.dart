@@ -175,7 +175,7 @@ void main() {
     await tester.longPressAt(globalForWord(tester, 'first'));
     await tester.pumpAndSettle();
     expect(state.debugSelectionText, 'first');
-    expect(find.text('Define'), findsOneWidget);
+    expect(find.byTooltip('Define'), findsOneWidget);
   });
 
   testWidgets(
@@ -207,8 +207,8 @@ void main() {
     await g.up();
     await tester.pumpAndSettle();
     expect(state.debugSelectionText, 'first cha');
-    expect(find.text('Define'), findsNothing);
-    expect(find.text('Copy'), findsOneWidget);
+    expect(find.byTooltip('Define'), findsNothing);
+    expect(find.byTooltip('Copy'), findsOneWidget);
   });
 
   testWidgets('dragging before the anchor extends to the exact character', (
@@ -239,14 +239,14 @@ void main() {
     await tester.longPressAt(globalForWord(tester, 'first'));
     await tester.pumpAndSettle();
     expect(state.debugSelectionText, 'first');
-    expect(find.text('Define'), findsOneWidget);
+    expect(find.byTooltip('Define'), findsOneWidget);
 
     // A fresh long-press on the period starts no selection; it must not leave
     // the previous word selected (and its toolbar on screen).
     await tester.longPressAt(globalForWord(tester, '.'));
     await tester.pumpAndSettle();
     expect(state.debugSelection.isActive, isFalse);
-    expect(find.text('Define'), findsNothing);
+    expect(find.byTooltip('Define'), findsNothing);
   });
 
   testWidgets('long-press outside the body selects nothing', (tester) async {
@@ -596,12 +596,12 @@ void main() {
     await tester.longPressAt(globalForWord(tester, 'Footnote'));
     await tester.pumpAndSettle();
     expect(state.debugSelection.isActive, isTrue);
-    expect(find.text('Define'), findsOneWidget);
+    expect(find.byTooltip('Define'), findsOneWidget);
 
     await tester.tapAt(globalForWord(tester, 'Footnote'));
     await tester.pumpAndSettle();
     expect(state.debugSelection.isActive, isFalse);
-    expect(find.text('Define'), findsNothing);
+    expect(find.byTooltip('Define'), findsNothing);
 
     // The tap must have followed the link, not merely cleared the selection
     // (a centre-zone clear would satisfy the assertion above).

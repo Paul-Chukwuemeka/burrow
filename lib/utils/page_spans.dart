@@ -30,6 +30,7 @@ List<InlineSpan> buildPageSpans({
   double devicePixelRatio = 1.0,
   List<SearchResult> matches = const [],
   SearchResult? currentMatch,
+  ({int start, int end})? spokenRange,
   ({int start, int end})? selectedRange,
   List<HighlightSlice> highlightSlices = const [],
 }) {
@@ -38,6 +39,7 @@ List<InlineSpan> buildPageSpans({
       matches.isEmpty &&
       images.isEmpty &&
       links.isEmpty &&
+      spokenRange == null &&
       selectedRange == null &&
       highlightSlices.isEmpty) {
     return [TextSpan(text: slice, style: base)];
@@ -81,6 +83,14 @@ List<InlineSpan> buildPageSpans({
   if (selectedRange != null) {
     final rs = selectedRange.start.clamp(start, end);
     final re = selectedRange.end.clamp(start, end);
+    if (rs < re) {
+      cuts.add(rs);
+      cuts.add(re);
+    }
+  }
+  if (spokenRange != null) {
+    final rs = spokenRange.start.clamp(start, end);
+    final re = spokenRange.end.clamp(start, end);
     if (rs < re) {
       cuts.add(rs);
       cuts.add(re);
@@ -257,6 +267,15 @@ List<InlineSpan> buildPageSpans({
               : null,
         );
         break;
+      }
+    }
+    if (spokenRange != null) {
+      final rs = spokenRange.start.clamp(start, end);
+      final re = spokenRange.end.clamp(start, end);
+      if (segStart >= rs && segEnd <= re) {
+        segStyle = segStyle.copyWith(
+          backgroundColor: theme.accent.withValues(alpha: 0.22),
+        );
       }
     }
     if (selectedRange != null) {

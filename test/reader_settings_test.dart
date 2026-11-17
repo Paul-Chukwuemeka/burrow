@@ -4,6 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('ReaderSettings', () {
+    test('persists the chosen read-aloud voice', () {
+      final settings = ReaderSettings()
+        ..readAloudVoice = 'en-us-x-sfg#female_1';
+      expect(
+        ReaderSettings.fromJson(settings.toJson()).readAloudVoice,
+        'en-us-x-sfg#female_1',
+      );
+    });
     test('default brightness is null (follow system)', () {
       final s = ReaderSettings();
       expect(s.brightness, isNull);
@@ -220,5 +228,17 @@ void main() {
       ReaderSettings.fromJson({'highlightColorIndex': -4}).highlightColorIndex,
       0,
     );
+  });
+
+  test('read-aloud checkpoint round-trips for audiobook resume', () {
+    final settings = ReaderSettings()
+      ..readAloudBookId = 'book-42'
+      ..readAloudChapter = 3
+      ..readAloudOffset = 812;
+    final restored = ReaderSettings.fromJson(settings.toJson());
+
+    expect(restored.readAloudBookId, 'book-42');
+    expect(restored.readAloudChapter, 3);
+    expect(restored.readAloudOffset, 812);
   });
 }

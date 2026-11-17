@@ -208,7 +208,7 @@ void main() {
     final point = _wordPoint(paragraph!, 'Footnote');
     await tester.longPressAt(point);
     await tester.pumpAndSettle();
-    expect(find.text('Define'), findsOneWidget);
+    expect(find.byTooltip('Define'), findsOneWidget);
 
     // Tapping the link while the selection toolbar is up must still follow
     // the link, not fall into a page-flip tap zone.
@@ -224,6 +224,6 @@ void main() {
           .any((t) => t.contains('Third body') || t.contains('at the foot.'));
     }
     expect(jumped, isTrue, reason: 'the link must reach the footnote body');
-    expect(find.text('Define'), findsNothing);
+    expect(find.byTooltip('Define'), findsNothing);
   });
 }

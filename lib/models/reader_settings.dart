@@ -237,6 +237,12 @@ class ReaderSettings {
     this.scanFolder = '',
     this.defaultDictionary,
     this.highlightColorIndex = 0,
+    this.readAloudRate = 1.0,
+    this.readAloudPitch = 1.0,
+    this.readAloudVoice,
+    this.readAloudBookId,
+    this.readAloudChapter = 0,
+    this.readAloudOffset = 0,
   });
 
   double fontSize;
@@ -303,6 +309,17 @@ class ReaderSettings {
 
   /// Index into [kHighlightColors] used by the selection toolbar.
   int highlightColorIndex;
+  double readAloudRate;
+  double readAloudPitch;
+
+  /// Android system TTS voice name. Null follows the device default voice.
+  String? readAloudVoice;
+
+  /// Resumable audiobook checkpoint. Cleared only when playback reaches the
+  /// end of the book; retained across closing/reopening the reader.
+  String? readAloudBookId;
+  int readAloudChapter;
+  int readAloudOffset;
 
   ReaderTheme get colors => ReaderTheme.byMode(readerTheme);
 
@@ -346,6 +363,12 @@ class ReaderSettings {
     'scanFolder': scanFolder,
     'defaultDictionary': defaultDictionary,
     'highlightColorIndex': highlightColorIndex,
+    'readAloudRate': readAloudRate,
+    'readAloudPitch': readAloudPitch,
+    'readAloudVoice': readAloudVoice,
+    'readAloudBookId': readAloudBookId,
+    'readAloudChapter': readAloudChapter,
+    'readAloudOffset': readAloudOffset,
   };
 
   /// Slider ranges the UI offers; persisted values are clamped to them so a
@@ -435,6 +458,20 @@ class ReaderSettings {
     defaultDictionary: json['defaultDictionary'] as String?,
     highlightColorIndex: ((json['highlightColorIndex'] as num?)?.toInt() ?? 0)
         .clamp(0, kHighlightColorCount - 1),
+    readAloudRate: _clampTo(
+      const (0.5, 2.0),
+      (json['readAloudRate'] as num?)?.toDouble() ?? 1.0,
+      1.0,
+    ),
+    readAloudPitch: _clampTo(
+      const (0.5, 2.0),
+      (json['readAloudPitch'] as num?)?.toDouble() ?? 1.0,
+      1.0,
+    ),
+    readAloudVoice: json['readAloudVoice'] as String?,
+    readAloudBookId: json['readAloudBookId'] as String?,
+    readAloudChapter: (json['readAloudChapter'] as num?)?.toInt() ?? 0,
+    readAloudOffset: (json['readAloudOffset'] as num?)?.toInt() ?? 0,
   );
 
   /// Migrate the legacy `serif` bool to the new `fontFamily` string.

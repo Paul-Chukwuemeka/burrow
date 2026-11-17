@@ -45,6 +45,8 @@ class SelectionToolbarOverlay {
     required String text,
     required VoidCallback onHighlight,
     required VoidCallback onNote,
+    VoidCallback? onReadFromHere,
+    VoidCallback? onReadSelection,
   }) {
     _removeEntry();
     _text = text;
@@ -109,6 +111,18 @@ class SelectionToolbarOverlay {
                         dismiss();
                         SharePlus.instance.share(ShareParams(text: _text));
                       },
+                      onReadFromHere: onReadFromHere == null
+                          ? null
+                          : () {
+                              dismiss();
+                              onReadFromHere();
+                            },
+                      onReadSelection: onReadSelection == null
+                          ? null
+                          : () {
+                              dismiss();
+                              onReadSelection();
+                            },
                       onHighlight: () {
                         dismiss();
                         onHighlight();
