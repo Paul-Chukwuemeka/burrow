@@ -32,19 +32,37 @@ void main() {
     );
   }
 
-  testWidgets('card exposes playback controls', (tester) async {
+  testWidgets('pill shows play/pause and chevron options only', (tester) async {
     await tester.pumpWidget(
       MaterialApp(home: Scaffold(body: buildCard(playing: true, calls: []))),
     );
 
     expect(find.byTooltip('Pause'), findsOneWidget);
-    expect(find.byTooltip('Previous sentence'), findsOneWidget);
-    expect(find.byTooltip('Next sentence'), findsOneWidget);
-    expect(find.byTooltip('Now reading'), findsOneWidget);
-    expect(find.byTooltip('Dismiss player'), findsOneWidget);
+    expect(find.byTooltip('Read aloud options'), findsOneWidget);
+    expect(find.byTooltip('Previous sentence'), findsNothing);
+    expect(find.byTooltip('Next sentence'), findsNothing);
+    expect(find.byTooltip('Dismiss player'), findsNothing);
+    expect(find.byTooltip('Now reading'), findsNothing);
   });
 
-  testWidgets('card surface fills the available width', (tester) async {
+  testWidgets('options icon is a pair of chevrons', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: buildCard(playing: true, calls: []))),
+    );
+
+    final button = tester.widget<PopupMenuButton<void>>(
+      find.byTooltip('Read aloud options').evaluate().isNotEmpty
+          ? find.byType(PopupMenuButton<void>)
+          : find.byType(PopupMenuButton<void>),
+    );
+    final icon = button.icon as Row;
+    final icons = icon.children.whereType<Icon>().toList();
+    expect(icons.length, 2);
+    expect(icons[0].icon, Icons.chevron_left);
+    expect(icons[1].icon, Icons.chevron_right);
+  });
+
+  testWidgets('pill is short', (tester) async {
     await tester.binding.setSurfaceSize(const Size(412, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
@@ -52,67 +70,10 @@ void main() {
     );
 
     final surface = find.byKey(const Key('read-aloud-card-surface'));
-    expect(surface, findsOneWidget);
-    expect(tester.getSize(surface).width, 412);
+    expect(tester.getSize(surface).width, lessThan(140));
   });
 
-  testWidgets('card splits playback and settings into two rows', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: buildCard(playing: true, calls: []))),
-    );
-
-    expect(find.byKey(const Key('read-aloud-playback-row')), findsOneWidget);
-    expect(find.byKey(const Key('read-aloud-settings-row')), findsOneWidget);
-
-    final playback = tester.widget<Row>(
-      find.byKey(const Key('read-aloud-playback-row')),
-    );
-    final settings = tester.widget<Row>(
-      find.byKey(const Key('read-aloud-settings-row')),
-    );
-    expect(playback.children.length, 5);
-    expect(settings.children.length, 4);
-  });
-
-  testWidgets('dismiss stops narration', (tester) async {
-    final calls = <String>[];
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(body: buildCard(playing: true, calls: calls)),
-      ),
-    );
-
-    await tester.tap(find.byTooltip('Dismiss player'));
-    expect(calls, ['dismiss']);
-  });
-
-  testWidgets('play button toggles between play and pause', (tester) async {
-    final calls = <String>[];
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(body: buildCard(playing: true, calls: calls)),
-      ),
-    );
-
-    await tester.tap(find.byTooltip('Pause'));
-    expect(calls, ['toggle']);
-  });
-
-  testWidgets('skip buttons step sentences', (tester) async {
-    final calls = <String>[];
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(body: buildCard(playing: true, calls: calls)),
-      ),
-    );
-
-    await tester.tap(find.byTooltip('Previous sentence'));
-    await tester.tap(find.byTooltip('Next sentence'));
-    expect(calls, ['previous', 'next']);
-  });
-
-  testWidgets('speed, pitch, voice and sleep timer are dropdowns',
-      (tester) async {
+  testWidgets('options menu holds all other actions', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -127,13 +88,63 @@ void main() {
       ),
     );
 
-    expect(find.byTooltip('Speed 1.0×'), findsOneWidget);
-    expect(find.byTooltip('Pitch 1.0×'), findsOneWidget);
-    expect(find.byTooltip('Voice'), findsOneWidget);
-    expect(find.byTooltip('Sleep timer'), findsOneWidget);
+    await tester.tap(find.byTooltip('Read aloud options'));
+    await tester.pumpAndSettle();
+    expect(find.text('Previous sentence'), findsOneWidget);
+    expect(find.text('Next sentence'), findsOneWidget);
+    expect(find.text('Now reading'), findsOneWidget);
+    expect(find.text('Speed 1.0×'), findsOneWidget);
+    expect(find.text('Pitch 1.0×'), findsOneWidget);
+    expect(find.text('Voice'), findsOneWidget);
+    expect(find.text('Sleep timer'), findsOneWidget);
+    expect(find.text('Dismiss player'), findsOneWidget);
   });
 
-  testWidgets('dropdown selections report new values', (tester) async {
+  testWidgets('menu actions call their callbacks', (tester) async {
+    final calls = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: buildCard(playing: true, calls: calls)),
+      ),
+    );
+
+    await tester.tap(find.byTooltip('Read aloud options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Previous sentence'));
+    await tester.pumpAndSettle();
+    expect(calls, ['previous']);
+
+    await tester.tap(find.byTooltip('Read aloud options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next sentence'));
+    await tester.pumpAndSettle();
+    expect(calls.last, 'next');
+
+    await tester.tap(find.byTooltip('Read aloud options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Now reading'));
+    await tester.pumpAndSettle();
+    expect(calls.last, 'sheet');
+
+    await tester.tap(find.byTooltip('Read aloud options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dismiss player'));
+    expect(calls.last, 'dismiss');
+  });
+
+  testWidgets('play button toggles between play and pause', (tester) async {
+    final calls = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: buildCard(playing: true, calls: calls)),
+      ),
+    );
+
+    await tester.tap(find.byTooltip('Pause'));
+    expect(calls, ['toggle']);
+  });
+
+  testWidgets('menu selections report new values', (tester) async {
     await tester.binding.setSurfaceSize(const Size(800, 1200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final calls = <String>[];
@@ -151,19 +162,33 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byTooltip('Speed 1.0×'));
+    await tester.tap(find.byTooltip('Read aloud options'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(PopupMenuItem<double>, '1.5×').first);
+    await tester.tap(find.text('Speed 1.0×'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(PopupMenuItem<double>, '1.5×'));
     await tester.pumpAndSettle();
     expect(calls, ['rate:1.5']);
+    if (find.text('Voice').evaluate().isNotEmpty) {
+      await tester.tapAt(const Offset(10, 400));
+      await tester.pumpAndSettle();
+    }
 
-    await tester.tap(find.byTooltip('Voice'));
+    await tester.tap(find.byTooltip('Read aloud options'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('English US'));
+    await tester.tap(find.text('Voice'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('English US').last);
     await tester.pumpAndSettle();
     expect(calls.last, 'voice:en-us-1');
+    if (find.text('Sleep timer').evaluate().isNotEmpty) {
+      await tester.tapAt(const Offset(10, 400));
+      await tester.pumpAndSettle();
+    }
 
-    await tester.tap(find.byTooltip('Sleep timer'));
+    await tester.tap(find.byTooltip('Read aloud options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sleep timer'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Stop in 10 minutes'));
     expect(calls.last, startsWith('sleep:0:10:00'));
