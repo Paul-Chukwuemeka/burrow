@@ -60,12 +60,34 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a tap does not seek', (tester) async {
+  testWidgets('tapping the track seeks to that position', (tester) async {
     final values = <int>[];
     await tester.pumpWidget(pumpScrubber(100, values.add));
-    await tester.tap(find.byType(PageScrubber));
+    final rect = tester.getRect(find.byType(PageScrubber));
+    await tester.tapAt(Offset(rect.left + rect.width * 0.75, rect.center.dy));
     await tester.pump();
-    expect(values, isEmpty);
+    expect(values, [75]);
+  });
+
+  testWidgets('tapping clamps to the caller domain minimum', (tester) async {
+    final values = <int>[];
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: PageScrubber(
+            value: 5,
+            max: 20,
+            min: 1,
+            theme: ReaderTheme.sepia,
+            onChanged: values.add,
+          ),
+        ),
+      ),
+    ));
+    final rect = tester.getRect(find.byType(PageScrubber));
+    await tester.tapAt(Offset(rect.left, rect.center.dy));
+    await tester.pump();
+    expect(values, [1]);
   });
 
   testWidgets('drag shows the supplied preview label and clears it on release',
