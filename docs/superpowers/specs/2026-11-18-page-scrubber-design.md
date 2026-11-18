@@ -57,9 +57,28 @@ My calls (not agreed explicitly — change if wrong):
   pill grows slightly and gains a shadow while dragging.
 - The existing tappable label stays tappable for "Go to page". For EPUB it reads
   `Chapter N of M · <title>`; for PDF/comics it keeps its current text. A new
-  right-hand readout shows `Book X%` above the track.
+  right-hand readout shows `Book X%` above the track in every mode, so the old
+  percent in the PDF/comic label is removed to avoid saying it twice.
 - Below the track, EPUB reads `Page A of B` on the left and `Y% of chapter` on
-  the right; PDF/comics keep their existing single `X / Y` or percent label.
+  the right. PDF/comics leave that row empty: their page count stays in the
+  tappable label above the track, so no number is said twice.
+- On comics in a series, issue buttons already occupy the label row's right
+  end, so `Book X%` moves to a slim dedicated row immediately above the track.
+  In every other mode it sits at the right end of the label row.
+
+## Interaction contract (resolved after builder check)
+
+- **Drag is preview; release commits.** While the pointer moves, the pill,
+  band, tooltip and readouts update locally, but the reader's jump code is not
+  called. On pointer-up the new widget calls the existing `onChanged` callback
+  **once** with the same value domain as the old `Slider` (EPUB: 0-based flat
+  page; PDF/comic: 1-based page). This preserves the readiness-retarget logic
+  in the callback and stops it fighting the finger mid-drag.
+- **Shown target equals landed target.** When the hovered chapter is not ready,
+  the tooltip shows the retargeted chapter-start page, not the raw hovered
+  page. The band still highlights the hovered chapter's span.
+- A tap without a drag does not seek; the label tap remains the way to type a
+  page number.
 
 ## Constraints and existing code
 
