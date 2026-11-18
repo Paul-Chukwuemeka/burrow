@@ -3873,9 +3873,9 @@ class ReaderScreenState extends State<ReaderScreen>
             color: theme.chrome,
             padding: EdgeInsets.fromLTRB(
               16,
-              6,
+              18,
               16,
-              MediaQuery.paddingOf(context).bottom + 7,
+              MediaQuery.paddingOf(context).bottom + 15,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -3947,8 +3947,9 @@ class ReaderScreenState extends State<ReaderScreen>
                       ),
                     ],
                   ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 8),
                 PageScrubber(
+                  height: 40,
                   value: sliderValue,
                   max: sliderMax,
                   theme: theme,

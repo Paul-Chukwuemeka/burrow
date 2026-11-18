@@ -20,7 +20,13 @@ class PageScrubber extends StatefulWidget {
     this.previewLabel,
     this.semanticLabel,
     this.semanticValueLabel,
+    this.height = 24,
   });
+
+  /// Height of the scrubber's touch target. The track is painted centred in
+  /// this box, so callers can make the bottom chrome taller without changing
+  /// the track geometry.
+  final double height;
 
   final int value;
   final int max;
@@ -104,7 +110,7 @@ class _PageScrubberState extends State<PageScrubber> {
       onIncrease: () => _commit(increased),
       onDecrease: () => _commit(decreased),
       child: SizedBox(
-        height: 24,
+        height: widget.height,
         child: GestureDetector(
           key: _key,
           behavior: HitTestBehavior.opaque,
