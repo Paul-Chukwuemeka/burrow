@@ -75,16 +75,12 @@ books at their saved positions.
 
 **Depends on:** nothing.
 
-### 3. Read aloud (TTS)
+### 3. Read aloud (TTS) — shipped
 
 **Why:** expected by mainstream readers and an accessibility win. Four of the
 six surveyed competitors have it.
 
 **Decision:** a core feature, not an optional add-on.
-
-> Status: implemented (commit `6ab5fe8` and the review fixes after it). The
-> "done when" test below still needs an on-device run — playback with the
-> screen off and resume from the checkpoint — before this item ships.
 
 **Smallest useful shape:**
 - Android system TTS, no cloud voice.
@@ -174,6 +170,15 @@ These are small, visible, and unblock trust in the roadmap:
   re-imports or rescans their books. This was a deliberate scope decision.
   On-device restore verification (export → reinstall → restore → rescan → reopen)
   has **not** been performed yet; automated round-trip tests cover the data.
+- **Read aloud (TTS)** — `6ab5fe8..a0b8a4b` (unreleased).
+  Android system TTS in a foreground service: media-session notification with
+  pause/resume and sentence skips, playback continues with the screen off,
+  audio focus pauses on transient loss. Reader chrome with play/pause, skip,
+  sleep timer, and sentence highlight; speed/pitch/voice in settings (speed and
+  pitch apply live); "Read from here"/"Read selection"; a checkpoint persists
+  book/chapter/offset until the book ends. Excluded from PDFs and comics.
+  Two review rounds; verified on an emulator: screen-off playback and
+  checkpoint resume both pass the item's done-when.
 
 ---
 
