@@ -603,7 +603,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
 
-      expect(find.byType(PageScrubber), findsOneWidget);
+      expect(find.byType(PageScrubber), findsNWidgets(2));
       expect(find.textContaining('% of chapter'), findsNothing);
       expect(find.textContaining('Page 1 of '), findsNothing);
       expect(find.textContaining('Book '), findsOneWidget);
@@ -612,6 +612,31 @@ void main() {
       final label = state.debugScrubberPreviewLabel(state.debugFlatStart[1]);
       expect(label, contains('Ch 2'));
       expect(label, contains('p. '));
+    });
+
+    testWidgets('tapping the brightness track sets brightness', (tester) async {
+      await openReader(tester);
+      final state = _readerState(tester);
+      state.widget.library.settings.brightness = 0.5;
+      state.debugApplySettingsChange();
+      await tester.pump();
+
+      final size = tester.getSize(find.byType(PageView));
+      await tester.tapAt(Offset(size.width * 0.5, size.height * 0.5));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      // The brightness scrubber is in the top chrome, before the page one.
+      final brightness = find.byType(PageScrubber).first;
+      final rect = tester.getRect(brightness);
+      await tester.tapAt(Offset(rect.left + rect.width * 0.75, rect.center.dy));
+      await tester.pump();
+
+      expect(
+        state.widget.library.settings.brightness,
+        greaterThan(0.6),
+        reason: 'tapping near the right end should raise brightness',
+      );
     });
 
     testWidgets('reader layout ignores the app-wide text size scale', (

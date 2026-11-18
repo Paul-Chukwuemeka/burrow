@@ -197,7 +197,9 @@ void main() {
 
     // Jump to the last page by dragging the chrome page slider to its far
     // end (drag, not tap: the Slider in tests responds to drags).
-    final slider = find.byType(PageScrubber).first;
+    final slider = find.byWidgetPredicate(
+      (w) => w is PageScrubber && w.semanticLabel == 'Page scrubber',
+    );
     final rect = tester.getRect(slider);
     final gesture = await tester.startGesture(rect.center);
     await tester.pump();
@@ -220,7 +222,9 @@ void main() {
     final books = await addSeries();
     await _pumpComic(tester, library, books.last);
 
-    final slider = find.byType(PageScrubber).first;
+    final slider = find.byWidgetPredicate(
+      (w) => w is PageScrubber && w.semanticLabel == 'Page scrubber',
+    );
     final rect = tester.getRect(slider);
     final gesture = await tester.startGesture(rect.center);
     await tester.pump();
