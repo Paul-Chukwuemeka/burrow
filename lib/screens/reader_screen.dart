@@ -3403,62 +3403,28 @@ class ReaderScreenState extends State<ReaderScreen>
   }
 
   void _showGoToPageDialog() {
-    final theme = _settings.colors;
-    final controller = TextEditingController();
     final maxPage = _isPdf
         ? _pdfCtrl.pdfPageCount
         : (_isComic ? _comicCtrl.comicPageCount : _flatPageCount);
-    void goToPage(BuildContext dialogContext) {
-      final page = int.tryParse(controller.text);
-      if (page != null && page >= 1 && page <= maxPage) {
-        Navigator.of(dialogContext).pop();
-        if (_isPdf) {
-          _jumpToPdfPage(page);
-        } else if (_isComic) {
-          _comicCtrl.jumpToPage(
-            page - 1,
-            verticalViewportHeight: MediaQuery.sizeOf(context).height,
-          );
-        } else {
-          _pageController?.jumpToPage(page - 1);
-        }
-      }
-    }
-
-    showDialog(
+    showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: theme.background,
-        title: Text('Go to page', style: TextStyle(color: theme.text)),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          autofocus: true,
-          style: TextStyle(color: theme.text),
-          decoration: InputDecoration(
-            hintText: '1–$maxPage',
-            hintStyle: TextStyle(color: theme.muted),
-            enabledBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: theme.muted),
-            ),
-            focusedBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: theme.accent),
-            ),
-          ),
-          onSubmitted: (_) => goToPage(ctx),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text('Cancel', style: TextStyle(color: theme.muted)),
-          ),
-          TextButton(
-            onPressed: () => goToPage(ctx),
-            child: Text('Go', style: TextStyle(color: theme.accent)),
-          ),
-        ],
+      builder: (_) => _GoToPageDialog(
+        theme: _settings.colors,
+        maxPage: maxPage,
+        onSubmit: (page) {
+          if (_isPdf) {
+            _jumpToPdfPage(page);
+          } else if (_isComic) {
+            _comicCtrl.jumpToPage(
+              page - 1,
+              verticalViewportHeight: MediaQuery.sizeOf(context).height,
+            );
+          } else {
+            _pageController?.jumpToPage(page - 1);
+          }
+        },
       ),
-    ).then((_) => controller.dispose());
+    );
   }
 
   // ------------------------------ Chrome -------------------------------------
@@ -4878,6 +4844,81 @@ class _CoverIntroOverlayState extends State<_CoverIntroOverlay>
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "Go to page" dialog.
+///
+/// The controller is owned by this widget's state rather than by the caller:
+/// disposing it when the `showDialog` future completes (the start of the pop)
+/// leaves a still-mounted `TextField` watching a disposed controller, which
+/// crashes on any rebuild during the pop animation or a hot reload.
+class _GoToPageDialog extends StatefulWidget {
+  const _GoToPageDialog({
+    required this.theme,
+    required this.maxPage,
+    required this.onSubmit,
+  });
+
+  final ReaderTheme theme;
+  final int maxPage;
+  final ValueChanged<int> onSubmit;
+
+  @override
+  State<_GoToPageDialog> createState() => _GoToPageDialogState();
+}
+
+class _GoToPageDialogState extends State<_GoToPageDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final page = int.tryParse(_controller.text);
+    if (page != null && page >= 1 && page <= widget.maxPage) {
+      Navigator.of(context).pop();
+      widget.onSubmit(page);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = widget.theme;
+    return AlertDialog(
+      backgroundColor: theme.background,
+      title: Text('Go to page', style: TextStyle(color: theme.text)),
+      content: TextField(
+        controller: _controller,
+        keyboardType: TextInputType.number,
+        autofocus: true,
+        style: TextStyle(color: theme.text),
+        decoration: InputDecoration(
+          hintText: '1–${widget.maxPage}',
+          hintStyle: TextStyle(color: theme.muted),
+          enabledBorder: UnderlineInputBorder(
+            borderSide: BorderSide(color: theme.muted),
+          ),
+          focusedBorder: UnderlineInputBorder(
+            borderSide: BorderSide(color: theme.accent),
+          ),
+        ),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text('Cancel', style: TextStyle(color: theme.muted)),
+        ),
+        TextButton(
+          onPressed: _submit,
+          child: Text('Go', style: TextStyle(color: theme.accent)),
+        ),
+      ],
     );
   }
 }
