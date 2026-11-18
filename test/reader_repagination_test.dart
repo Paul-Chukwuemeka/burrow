@@ -606,7 +606,13 @@ void main() {
       expect(find.byType(PageScrubber), findsNWidgets(2));
       expect(find.textContaining('% of chapter'), findsNothing);
       expect(find.textContaining('Page 1 of '), findsNothing);
-      expect(find.textContaining('Book '), findsOneWidget);
+      expect(find.textContaining('Book '), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Text && RegExp(r'^\d+%$').hasMatch(w.data ?? ''),
+        ),
+        findsWidgets,
+      );
 
       final state = _readerState(tester);
       final label = state.debugScrubberPreviewLabel(state.debugFlatStart[1]);
@@ -629,6 +635,12 @@ void main() {
       // The brightness scrubber is in the top chrome, before the page one.
       final brightness = find.byType(PageScrubber).first;
       final rect = tester.getRect(brightness);
+      final icon = tester.getRect(find.byIcon(Icons.brightness_low));
+      expect(
+        rect.left - icon.right,
+        greaterThanOrEqualTo(8),
+        reason: 'the scrubber should not sit flush against the brightness icon',
+      );
       await tester.tapAt(Offset(rect.left + rect.width * 0.75, rect.center.dy));
       await tester.pump();
 
