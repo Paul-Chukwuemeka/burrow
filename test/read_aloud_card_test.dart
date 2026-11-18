@@ -44,6 +44,24 @@ void main() {
     expect(find.byTooltip('Dismiss player'), findsOneWidget);
   });
 
+  testWidgets('card splits playback and settings into two rows', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: buildCard(playing: true, calls: []))),
+    );
+
+    expect(find.byKey(const Key('read-aloud-playback-row')), findsOneWidget);
+    expect(find.byKey(const Key('read-aloud-settings-row')), findsOneWidget);
+
+    final playback = tester.widget<Row>(
+      find.byKey(const Key('read-aloud-playback-row')),
+    );
+    final settings = tester.widget<Row>(
+      find.byKey(const Key('read-aloud-settings-row')),
+    );
+    expect(playback.children.length, 5);
+    expect(settings.children.length, 4);
+  });
+
   testWidgets('dismiss stops narration', (tester) async {
     final calls = <String>[];
     await tester.pumpWidget(
