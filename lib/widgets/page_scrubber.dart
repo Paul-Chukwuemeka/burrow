@@ -173,7 +173,7 @@ class _ScrubberPainter extends CustomPainter {
     double xFor(int v) => max <= 0 ? 0.0 : (v / max) * size.width;
     final centerY = size.height / 2;
 
-    final track = Rect.fromLTWH(0, centerY - 2, size.width, 4);
+    final track = Rect.fromLTWH(0, centerY - 1.5, size.width, 3);
     canvas.drawRRect(
       RRect.fromRectAndRadius(track, const Radius.circular(2)),
       Paint()..color = muted.withValues(alpha: 0.3),
@@ -183,7 +183,7 @@ class _ScrubberPainter extends CustomPainter {
     if (fillWidth > 0) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(0, centerY - 2, fillWidth, 4),
+          Rect.fromLTWH(0, centerY - 1.5, fillWidth, 3),
           const Radius.circular(2),
         ),
         Paint()..color = accent,
@@ -196,9 +196,9 @@ class _ScrubberPainter extends CustomPainter {
       final end = xFor(band.end);
       final bandRect = Rect.fromLTWH(
         start,
-        centerY - 4.5,
+        centerY - 3.5,
         (end - start).clamp(2.0, size.width),
-        9,
+        7,
       );
       final rounded = RRect.fromRectAndRadius(bandRect, const Radius.circular(3));
       canvas.drawRRect(rounded, Paint()..color = accent.withValues(alpha: 0.16));
@@ -213,7 +213,7 @@ class _ScrubberPainter extends CustomPainter {
 
     for (final start in geometry.visibleTicks()) {
       canvas.drawRect(
-        Rect.fromLTWH(xFor(start) - 1, centerY - 5, 2, 10),
+        Rect.fromLTWH(xFor(start) - 1, centerY - 4, 2, 8),
         Paint()..color = tickColor,
       );
     }
