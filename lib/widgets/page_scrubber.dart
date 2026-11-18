@@ -14,7 +14,7 @@ class PageScrubber extends StatefulWidget {
     required this.value,
     required this.max,
     required this.theme,
-    required this.onChanged,
+    this.onChanged,
     this.min = 0,
     this.chapterStarts = const <int>[],
     this.previewLabel,
@@ -25,7 +25,7 @@ class PageScrubber extends StatefulWidget {
   final int value;
   final int max;
   final ReaderTheme theme;
-  final ValueChanged<int> onChanged;
+  final ValueChanged<int>? onChanged;
   final int min;
   final List<int> chapterStarts;
   final String Function(int value)? previewLabel;
@@ -53,7 +53,7 @@ class _PageScrubberState extends State<PageScrubber> {
       widget.semanticValueLabel?.call(value) ?? '${value + 1}';
 
   void _commit(int value) {
-    if (value != widget.value) widget.onChanged(value);
+    if (value != widget.value) widget.onChanged?.call(value);
   }
 
   void _updateFromGlobal(Offset globalPosition, {bool fromDragStart = false}) {
@@ -104,7 +104,7 @@ class _PageScrubberState extends State<PageScrubber> {
           onHorizontalDragEnd: (_) {
             final preview = _previewValue;
             if (_hasMoved && preview != null && preview != widget.value) {
-              widget.onChanged(preview);
+              widget.onChanged?.call(preview);
             }
             _hasMoved = false;
             if (mounted) setState(() => _previewValue = null);
@@ -149,7 +149,7 @@ class _PageScrubberState extends State<PageScrubber> {
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
-                            widget.previewLabel!(_previewValue!),
+                            widget.previewLabel?.call(_previewValue!) ?? '',
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 9,

@@ -38,6 +38,28 @@ void main() {
     expect(values, [75]);
   });
 
+  testWidgets('missing callbacks never throw during a drag', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: PageScrubber(
+            value: 0,
+            max: 100,
+            theme: ReaderTheme.sepia,
+            onChanged: null,
+          ),
+        ),
+      ),
+    ));
+    final rect = tester.getRect(find.byType(PageScrubber));
+    final gesture = await tester.startGesture(rect.center);
+    await gesture.moveBy(Offset(rect.width * 0.25, 0));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a tap does not seek', (tester) async {
     final values = <int>[];
     await tester.pumpWidget(pumpScrubber(100, values.add));
