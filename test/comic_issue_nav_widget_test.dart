@@ -7,6 +7,7 @@ import 'package:burrow/models/book.dart';
 import 'package:burrow/screens/reader_screen.dart';
 import 'package:burrow/services/brightness_controller.dart';
 import 'package:burrow/services/library_service.dart';
+import 'package:burrow/widgets/page_scrubber.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -196,14 +197,14 @@ void main() {
 
     // Jump to the last page by dragging the chrome page slider to its far
     // end (drag, not tap: the Slider in tests responds to drags).
-    final slider = find.byType(Slider).last;
+    final slider = find.byType(PageScrubber).first;
     final rect = tester.getRect(slider);
     final gesture = await tester.startGesture(rect.center);
     await tester.pump();
     await gesture.moveBy(Offset(rect.width / 2 * 1.9, 0));
     await tester.pump();
     await gesture.up();
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
 
     // The popup names the next issue...
     expect(find.textContaining('Batman 002'), findsOneWidget);
@@ -219,14 +220,14 @@ void main() {
     final books = await addSeries();
     await _pumpComic(tester, library, books.last);
 
-    final slider = find.byType(Slider).last;
+    final slider = find.byType(PageScrubber).first;
     final rect = tester.getRect(slider);
     final gesture = await tester.startGesture(rect.center);
     await tester.pump();
     await gesture.moveBy(Offset(rect.width / 2 * 1.9, 0));
     await tester.pump();
     await gesture.up();
-    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
 
     expect(find.byType(ReaderScreen), findsOneWidget);
     expect(tester.state<ReaderScreenState>(find.byType(ReaderScreen))
