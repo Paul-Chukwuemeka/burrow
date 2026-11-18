@@ -2514,7 +2514,7 @@ class ReaderScreenState extends State<ReaderScreen>
             ),
             scrubberBookPercent: _pdfCtrl.pdfPageCount == 0
                 ? '-/-'
-                : 'Book ${((_pdfCtrl.pdfPage / _pdfCtrl.pdfPageCount) * 100).round()}%',
+                : '${((_pdfCtrl.pdfPage / _pdfCtrl.pdfPageCount) * 100).round()}%',
             scrubberSemanticLabel: 'Page scrubber',
             scrubberMin: 1,
             scrubberSemanticValueLabel: (v) =>
@@ -2696,7 +2696,7 @@ class ReaderScreenState extends State<ReaderScreen>
             ),
             scrubberBookPercent: _comicCtrl.comicPageCount == 0
                 ? '-/-'
-                : 'Book ${(((_comicCtrl.comicPage + 1) / _comicCtrl.comicPageCount) * 100).round()}%',
+                : '${(((_comicCtrl.comicPage + 1) / _comicCtrl.comicPageCount) * 100).round()}%',
             scrubberSemanticLabel: 'Page scrubber',
             scrubberMin: 1,
             scrubberSemanticValueLabel: (v) =>
@@ -2789,7 +2789,7 @@ class ReaderScreenState extends State<ReaderScreen>
             ),
             scrubberBookPercent: _comicCtrl.comicPageCount == 0
                 ? '-/-'
-                : 'Book ${(((_comicCtrl.comicPage + 1) / _comicCtrl.comicPageCount) * 100).round()}%',
+                : '${(((_comicCtrl.comicPage + 1) / _comicCtrl.comicPageCount) * 100).round()}%',
             scrubberSemanticLabel: 'Page scrubber',
             scrubberMin: 1,
             scrubberSemanticValueLabel: (v) =>
@@ -3107,7 +3107,7 @@ class ReaderScreenState extends State<ReaderScreen>
                 scrubberChapterStarts: _flatStart,
                 scrubberBookPercent: _flatPageCount == 0
                     ? '-/-'
-                    : 'Book ${((_flatPage + 1) / _flatPageCount * 100).round()}%',
+                    : '${((_flatPage + 1) / _flatPageCount * 100).round()}%',
                 scrubberPreviewLabel: _scrubberPreviewLabel,
                 scrubberSemanticLabel: 'Page scrubber',
                 scrubberSemanticValueLabel: (v) =>
