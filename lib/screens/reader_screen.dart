@@ -1480,8 +1480,6 @@ class ReaderScreenState extends State<ReaderScreen>
   int get debugReadyCount => _paginationReady.where((r) => r).length;
   @visibleForTesting
   List<int> get debugFlatStart => _flatStart;
-  @visibleForTesting
-  String debugScrubberPreviewLabel(int value) => _scrubberPreviewLabel(value);
 
   /// Per-page measured line heights of [chapter]'s live paginator (parallel to
   /// its pages). Test-only diagnostic for image-measurement mismatches.
@@ -3108,7 +3106,6 @@ class ReaderScreenState extends State<ReaderScreen>
                 scrubberBookPercent: _flatPageCount == 0
                     ? '-/-'
                     : '${((_flatPage + 1) / _flatPageCount * 100).round()}%',
-                scrubberPreviewLabel: _scrubberPreviewLabel,
                 scrubberSemanticLabel: 'Page scrubber',
                 scrubberSemanticValueLabel: (v) =>
                     'Page ${v + 1} of $_flatPageCount',
@@ -3383,25 +3380,6 @@ class ReaderScreenState extends State<ReaderScreen>
     return '${_flatPage + 1} / $_flatPageCount';
   }
 
-  String _scrubberPreviewLabel(int flatValue) {
-    final doc = _doc;
-    final ref = _refAt(flatValue);
-    if (ref == null || doc == null || ref.$1 >= doc.chapters.length) {
-      return 'Page ${flatValue + 1}';
-    }
-    final chapter = ref.$1;
-    final target = scrubberTargetFor(
-      flatValue,
-      chapterReady: _isChapterReady(chapter),
-      chapterStart: _flatStart[chapter],
-    );
-    final title = doc.chapters[chapter].title;
-    final shortTitle = title.length > 24
-        ? '${title.substring(0, 23)}…'
-        : title;
-    return 'Ch ${chapter + 1} · $shortTitle · p. ${target + 1}';
-  }
-
   void _showGoToPageDialog() {
     final maxPage = _isPdf
         ? _pdfCtrl.pdfPageCount
@@ -3572,7 +3550,6 @@ class ReaderScreenState extends State<ReaderScreen>
     required ValueChanged<int> onSliderChanged,
     List<int> scrubberChapterStarts = const <int>[],
     String? scrubberBookPercent,
-    String Function(int value)? scrubberPreviewLabel,
     String? scrubberSemanticLabel,
     int scrubberMin = 0,
     String Function(int value)? scrubberSemanticValueLabel,
@@ -3824,8 +3801,6 @@ class ReaderScreenState extends State<ReaderScreen>
                                   });
                                   _onSettingsChanged();
                                 },
-                          previewLabel: (step) =>
-                              '${(_brightnessForStep(step) * 100).round()}%',
                           semanticLabel: 'Brightness',
                           semanticValueLabel: (step) =>
                               '${(_brightnessForStep(step) * 100).round()}% brightness',
@@ -3939,7 +3914,6 @@ class ReaderScreenState extends State<ReaderScreen>
                   theme: theme,
                   onChanged: onSliderChanged,
                   chapterStarts: scrubberChapterStarts,
-                  previewLabel: scrubberPreviewLabel,
                   semanticLabel: scrubberSemanticLabel,
                   min: scrubberMin,
                   semanticValueLabel: scrubberSemanticValueLabel,
