@@ -3889,7 +3889,7 @@ class ReaderScreenState extends State<ReaderScreen>
                   ),
                 ),
                 SizedBox(
-                  height: 42,
+                  height: 53,
                   child: SliderTheme(
                     data: SliderThemeData(
                       activeTrackColor: theme.accent,
