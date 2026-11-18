@@ -71,6 +71,20 @@ class ReadAloudCard extends StatelessWidget {
           IconButton(
             constraints: _buttonConstraints,
             padding: EdgeInsets.zero,
+            tooltip: 'Dismiss player',
+            icon: Icon(Icons.close, color: iconColor, size: 20),
+            onPressed: onDismiss,
+          ),
+          IconButton(
+            constraints: _buttonConstraints,
+            padding: EdgeInsets.zero,
+            tooltip: 'Previous sentence',
+            icon: Icon(Icons.skip_previous, color: iconColor),
+            onPressed: playing ? onPrevious : null,
+          ),
+          IconButton(
+            constraints: _buttonConstraints,
+            padding: EdgeInsets.zero,
             tooltip: playing ? 'Pause' : 'Play',
             icon: Icon(
               playing ? Icons.pause : Icons.play_arrow,
@@ -78,27 +92,18 @@ class ReadAloudCard extends StatelessWidget {
             ),
             onPressed: onTogglePlay,
           ),
+          IconButton(
+            constraints: _buttonConstraints,
+            padding: EdgeInsets.zero,
+            tooltip: 'Next sentence',
+            icon: Icon(Icons.skip_next, color: iconColor),
+            onPressed: playing ? onNext : null,
+          ),
           PopupMenuButton<void>(
             tooltip: 'Read aloud options',
             color: theme.chrome,
-            icon: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.chevron_left, color: iconColor),
-                Icon(Icons.chevron_right, color: iconColor),
-              ],
-            ),
+            icon: Icon(Icons.more_horiz, color: iconColor),
             itemBuilder: (_) => [
-              _action(
-                label: 'Previous sentence',
-                onTap: playing ? onPrevious : null,
-                theme: theme,
-              ),
-              _action(
-                label: 'Next sentence',
-                onTap: playing ? onNext : null,
-                theme: theme,
-              ),
               _action(
                 label: 'Now reading',
                 onTap: onNowReading,
@@ -188,11 +193,6 @@ class ReadAloudCard extends StatelessWidget {
                 ],
                 // A negative duration is the "stop at chapter end" sentinel.
                 onSelected: onSleepTimerChanged,
-              ),
-              _action(
-                label: 'Dismiss player',
-                onTap: onDismiss,
-                theme: theme,
               ),
             ],
           ),

@@ -32,34 +32,32 @@ void main() {
     );
   }
 
-  testWidgets('pill shows play/pause and chevron options only', (tester) async {
+  testWidgets('pill shows cancel, rewind, play/pause, forward and options',
+      (tester) async {
     await tester.pumpWidget(
       MaterialApp(home: Scaffold(body: buildCard(playing: true, calls: []))),
     );
 
+    expect(find.byTooltip('Dismiss player'), findsOneWidget);
+    expect(find.byTooltip('Previous sentence'), findsOneWidget);
     expect(find.byTooltip('Pause'), findsOneWidget);
+    expect(find.byTooltip('Next sentence'), findsOneWidget);
     expect(find.byTooltip('Read aloud options'), findsOneWidget);
-    expect(find.byTooltip('Previous sentence'), findsNothing);
-    expect(find.byTooltip('Next sentence'), findsNothing);
-    expect(find.byTooltip('Dismiss player'), findsNothing);
     expect(find.byTooltip('Now reading'), findsNothing);
   });
 
-  testWidgets('options icon is a pair of chevrons', (tester) async {
+  testWidgets('forward and reverse use skip icons', (tester) async {
     await tester.pumpWidget(
       MaterialApp(home: Scaffold(body: buildCard(playing: true, calls: []))),
     );
 
-    final button = tester.widget<PopupMenuButton<void>>(
-      find.byTooltip('Read aloud options').evaluate().isNotEmpty
-          ? find.byType(PopupMenuButton<void>)
-          : find.byType(PopupMenuButton<void>),
-    );
-    final icon = button.icon as Row;
-    final icons = icon.children.whereType<Icon>().toList();
-    expect(icons.length, 2);
-    expect(icons[0].icon, Icons.chevron_left);
-    expect(icons[1].icon, Icons.chevron_right);
+    Icon previousIcon(Finder finder) => tester
+        .widget<Icon>(
+          find.descendant(of: finder, matching: find.byType(Icon)).first,
+        );
+    expect(previousIcon(find.byTooltip('Previous sentence')).icon,
+        Icons.skip_previous);
+    expect(previousIcon(find.byTooltip('Next sentence')).icon, Icons.skip_next);
   });
 
   testWidgets('pill is short', (tester) async {
@@ -70,7 +68,7 @@ void main() {
     );
 
     final surface = find.byKey(const Key('read-aloud-card-surface'));
-    expect(tester.getSize(surface).width, lessThan(140));
+    expect(tester.getSize(surface).width, lessThan(260));
   });
 
   testWidgets('options menu holds all other actions', (tester) async {
@@ -90,14 +88,11 @@ void main() {
 
     await tester.tap(find.byTooltip('Read aloud options'));
     await tester.pumpAndSettle();
-    expect(find.text('Previous sentence'), findsOneWidget);
-    expect(find.text('Next sentence'), findsOneWidget);
     expect(find.text('Now reading'), findsOneWidget);
     expect(find.text('Speed 1.0×'), findsOneWidget);
     expect(find.text('Pitch 1.0×'), findsOneWidget);
     expect(find.text('Voice'), findsOneWidget);
     expect(find.text('Sleep timer'), findsOneWidget);
-    expect(find.text('Dismiss player'), findsOneWidget);
   });
 
   testWidgets('menu actions call their callbacks', (tester) async {
@@ -110,29 +105,13 @@ void main() {
 
     await tester.tap(find.byTooltip('Read aloud options'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Previous sentence'));
-    await tester.pumpAndSettle();
-    expect(calls, ['previous']);
-
-    await tester.tap(find.byTooltip('Read aloud options'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Next sentence'));
-    await tester.pumpAndSettle();
-    expect(calls.last, 'next');
-
-    await tester.tap(find.byTooltip('Read aloud options'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Now reading'));
     await tester.pumpAndSettle();
     expect(calls.last, 'sheet');
 
-    await tester.tap(find.byTooltip('Read aloud options'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Dismiss player'));
-    expect(calls.last, 'dismiss');
   });
 
-  testWidgets('play button toggles between play and pause', (tester) async {
+  testWidgets('pill buttons call their callbacks', (tester) async {
     final calls = <String>[];
     await tester.pumpWidget(
       MaterialApp(
@@ -140,8 +119,11 @@ void main() {
       ),
     );
 
+    await tester.tap(find.byTooltip('Dismiss player'));
+    await tester.tap(find.byTooltip('Previous sentence'));
     await tester.tap(find.byTooltip('Pause'));
-    expect(calls, ['toggle']);
+    await tester.tap(find.byTooltip('Next sentence'));
+    expect(calls, ['dismiss', 'previous', 'toggle', 'next']);
   });
 
   testWidgets('menu selections report new values', (tester) async {
