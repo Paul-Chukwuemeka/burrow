@@ -3819,9 +3819,9 @@ class ReaderScreenState extends State<ReaderScreen>
             color: theme.chrome,
             padding: EdgeInsets.fromLTRB(
               16,
-              8,
+              6,
               16,
-              MediaQuery.paddingOf(context).bottom + 8,
+              MediaQuery.paddingOf(context).bottom + 7,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -3833,13 +3833,13 @@ class ReaderScreenState extends State<ReaderScreen>
                 GestureDetector(
                   onTap: _showGoToPageDialog,
                   child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Expanded(
+                      Flexible(
                         child: Text(
                           '$centerLabel$issuesLabel',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
@@ -3847,53 +3847,60 @@ class ReaderScreenState extends State<ReaderScreen>
                           ),
                         ),
                       ),
-                      // Issue navigation lives just above the slider, on the
-                      // right. Disabled at either end of the series.
-                      if (inSeries) ...[
-                        IconButton(
-                          icon: Icon(
-                            Icons.skip_previous_rounded,
-                            color: theme.text,
-                            size: 22,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Issue navigation lives just above the slider, on
+                          // the right. Disabled at either end of the series.
+                          if (inSeries) ...[
+                            IconButton(
+                              icon: Icon(
+                                Icons.skip_previous_rounded,
+                                color: theme.text,
+                                size: 22,
+                              ),
+                              tooltip: 'Previous issue',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: prevIssue == null
+                                  ? null
+                                  : () => _goToIssue(prevIssue),
+                            ),
+                            IconButton(
+                              icon: Icon(
+                                Icons.skip_next_rounded,
+                                color: theme.text,
+                                size: 22,
+                              ),
+                              tooltip: 'Next issue',
+                              visualDensity: VisualDensity.compact,
+                              onPressed: nextIssue == null
+                                  ? null
+                                  : () => _goToIssue(nextIssue),
+                            ),
+                          ],
+                          const SizedBox(width: 8),
+                          Text(
+                            sliderLabel,
+                            style: TextStyle(fontSize: 11, color: theme.muted),
                           ),
-                          tooltip: 'Previous issue',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: prevIssue == null
-                              ? null
-                              : () => _goToIssue(prevIssue),
-                        ),
-                        IconButton(
-                          icon: Icon(
-                            Icons.skip_next_rounded,
-                            color: theme.text,
-                            size: 22,
-                          ),
-                          tooltip: 'Next issue',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: nextIssue == null
-                              ? null
-                              : () => _goToIssue(nextIssue),
-                        ),
-                      ],
+                        ],
+                      ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  sliderLabel,
-                  style: TextStyle(fontSize: 12, color: theme.muted),
-                ),
-                const SizedBox(height: 2),
-                SliderTheme(
-                  data: SliderThemeData(
-                    activeTrackColor: theme.accent,
-                    thumbColor: theme.accent,
-                    inactiveTrackColor: theme.muted.withValues(alpha: 0.3),
-                  ),
-                  child: Slider(
-                    value: sliderValue.toDouble(),
-                    max: sliderMax.toDouble(),
-                    onChanged: (v) => onSliderChanged(v.round()),
+                SizedBox(
+                  height: 42,
+                  child: SliderTheme(
+                    data: SliderThemeData(
+                      activeTrackColor: theme.accent,
+                      thumbColor: theme.accent,
+                      inactiveTrackColor: theme.muted.withValues(alpha: 0.3),
+                    ),
+                    child: Slider(
+                      value: sliderValue.toDouble(),
+                      max: sliderMax.toDouble(),
+                      onChanged: (v) => onSliderChanged(v.round()),
+                    ),
                   ),
                 ),
               ],
