@@ -3580,14 +3580,7 @@ class ReaderScreenState extends State<ReaderScreen>
                       icon: Icon(Icons.arrow_back, color: theme.text),
                       onPressed: () => Navigator.of(context).pop(),
                     ),
-                    Expanded(
-                      child: Text(
-                        _book.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: theme.text),
-                      ),
-                    ),
+                    const Spacer(),
                     if (_showToc)
                       IconButton(
                         icon: Icon(Icons.toc, color: theme.text),
@@ -3746,6 +3739,15 @@ class ReaderScreenState extends State<ReaderScreen>
                       ),
                     ),
                   ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  child: Text(
+                    _book.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: theme.text),
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
