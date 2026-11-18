@@ -47,6 +47,7 @@ import '../utils/text_selection.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/comic_image.dart';
 import '../widgets/highlight_actions_sheet.dart';
+import '../widgets/page_scrubber.dart';
 import '../widgets/settings_sheet.dart';
 import '../widgets/toc_sheet.dart';
 import '../widgets/toast.dart';
@@ -1476,6 +1477,10 @@ class ReaderScreenState extends State<ReaderScreen>
   bool get debugAllReady => _allPaginatorsReady;
   @visibleForTesting
   int get debugReadyCount => _paginationReady.where((r) => r).length;
+  @visibleForTesting
+  List<int> get debugFlatStart => _flatStart;
+  @visibleForTesting
+  String debugScrubberPreviewLabel(int value) => _scrubberPreviewLabel(value);
 
   /// Per-page measured line heights of [chapter]'s live paginator (parallel to
   /// its pages). Test-only diagnostic for image-measurement mismatches.
@@ -2506,9 +2511,11 @@ class ReaderScreenState extends State<ReaderScreen>
               1,
               _pdfCtrl.pdfPageCount > 0 ? _pdfCtrl.pdfPageCount : 1,
             ),
-            sliderLabel: _pdfCtrl.pdfPageCount == 0
+            scrubberBookPercent: _pdfCtrl.pdfPageCount == 0
                 ? '-/-'
-                : '${((_pdfCtrl.pdfPage / _pdfCtrl.pdfPageCount) * 100).round()}%',
+                : 'Book ${((_pdfCtrl.pdfPage / _pdfCtrl.pdfPageCount) * 100).round()}%',
+            scrubberSemanticLabel:
+                'Page ${_pdfCtrl.pdfPage} of ${_pdfCtrl.pdfPageCount}',
             onSliderChanged: (v) {
               if (_pdfCtrl.pdfController.isReady) {
                 _pdfCtrl.pdfController.goToPage(pageNumber: v);
@@ -2684,9 +2691,11 @@ class ReaderScreenState extends State<ReaderScreen>
               1,
               _comicCtrl.comicPageCount > 0 ? _comicCtrl.comicPageCount : 1,
             ),
-            sliderLabel: _comicCtrl.comicPageCount == 0
+            scrubberBookPercent: _comicCtrl.comicPageCount == 0
                 ? '-/-'
-                : '${(((_comicCtrl.comicPage + 1) / _comicCtrl.comicPageCount) * 100).round()}%',
+                : 'Book ${(((_comicCtrl.comicPage + 1) / _comicCtrl.comicPageCount) * 100).round()}%',
+            scrubberSemanticLabel:
+                'Page ${_comicCtrl.comicPage + 1} of ${_comicCtrl.comicPageCount}',
             onSliderChanged: (v) {
               _comicCtrl.jumpToPage(v - 1);
             },
@@ -2773,9 +2782,11 @@ class ReaderScreenState extends State<ReaderScreen>
               1,
               _comicCtrl.comicPageCount > 0 ? _comicCtrl.comicPageCount : 1,
             ),
-            sliderLabel: _comicCtrl.comicPageCount == 0
+            scrubberBookPercent: _comicCtrl.comicPageCount == 0
                 ? '-/-'
-                : '${(((_comicCtrl.comicPage + 1) / _comicCtrl.comicPageCount) * 100).round()}%',
+                : 'Book ${(((_comicCtrl.comicPage + 1) / _comicCtrl.comicPageCount) * 100).round()}%',
+            scrubberSemanticLabel:
+                'Page ${_comicCtrl.comicPage + 1} of ${_comicCtrl.comicPageCount}',
             onSliderChanged: (v) {
               _comicCtrl.jumpToPage(v - 1);
             },
@@ -3086,7 +3097,15 @@ class ReaderScreenState extends State<ReaderScreen>
                 centerLabel: _pageLabel(),
                 sliderMax: (itemCount - 1).clamp(0, 1 << 30),
                 sliderValue: _flatPage.clamp(0, itemCount - 1),
-                sliderLabel: _progressPercent(),
+                sliderLabel: 'Page ${_flatPage + 1} of $_flatPageCount',
+                scrubberChapterStarts: _flatStart,
+                scrubberBookPercent: _flatPageCount == 0
+                    ? '-/-'
+                    : 'Book ${((_flatPage + 1) / _flatPageCount * 100).round()}%',
+                scrubberChapterPercent: _chapterPercentLabel(),
+                scrubberPreviewLabel: _scrubberPreviewLabel,
+                scrubberSemanticLabel:
+                    'Page ${_flatPage + 1} of $_flatPageCount',
                 onSliderChanged: (v) {
                   if (v == _flatPage) return;
                   var target = v;
@@ -3353,6 +3372,29 @@ class ReaderScreenState extends State<ReaderScreen>
     return '${_flatPage + 1} / $_flatPageCount';
   }
 
+  String? _chapterPercentLabel() {
+    final ref = _refAt(_flatPage);
+    if (ref == null || ref.$1 >= _paginators.length) return null;
+    final pages = _paginators[ref.$1].pages.length;
+    if (pages <= 0) return null;
+    return '${(((ref.$2 + 1) / pages) * 100).round()}% of chapter';
+  }
+
+  String _scrubberPreviewLabel(int flatValue) {
+    final doc = _doc;
+    final ref = _refAt(flatValue);
+    if (ref == null || doc == null || ref.$1 >= doc.chapters.length) {
+      return 'Page ${flatValue + 1}';
+    }
+    final chapter = ref.$1;
+    final target = _isChapterReady(chapter) ? flatValue : _flatStart[chapter];
+    final title = doc.chapters[chapter].title;
+    final shortTitle = title.length > 24
+        ? '${title.substring(0, 23)}…'
+        : title;
+    return 'Ch ${chapter + 1} · $shortTitle · p. ${target + 1}';
+  }
+
   void _showGoToPageDialog() {
     final theme = _settings.colors;
     final controller = TextEditingController();
@@ -3539,8 +3581,13 @@ class ReaderScreenState extends State<ReaderScreen>
     required String centerLabel,
     required int sliderMax,
     required int sliderValue,
-    required String sliderLabel,
+    String? sliderLabel,
     required ValueChanged<int> onSliderChanged,
+    List<int> scrubberChapterStarts = const <int>[],
+    String? scrubberBookPercent,
+    String? scrubberChapterPercent,
+    String Function(int value)? scrubberPreviewLabel,
+    String? scrubberSemanticLabel,
   }) {
     final theme = _settings.colors;
     // Issue navigation only exists for comics that belong to a series. The
@@ -3847,6 +3894,11 @@ class ReaderScreenState extends State<ReaderScreen>
                           ),
                         ),
                       ),
+                      if (!inSeries && scrubberBookPercent != null)
+                        Text(
+                          scrubberBookPercent,
+                          style: TextStyle(fontSize: 12, color: theme.muted),
+                        ),
                       // Issue navigation lives just above the slider, on the
                       // right. Disabled at either end of the series.
                       if (inSeries) ...[
@@ -3878,23 +3930,40 @@ class ReaderScreenState extends State<ReaderScreen>
                     ],
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  sliderLabel,
-                  style: TextStyle(fontSize: 12, color: theme.muted),
-                ),
+                if (inSeries && scrubberBookPercent != null)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Text(
+                        scrubberBookPercent,
+                        style: TextStyle(fontSize: 12, color: theme.muted),
+                      ),
+                    ],
+                  ),
                 const SizedBox(height: 2),
-                SliderTheme(
-                  data: SliderThemeData(
-                    activeTrackColor: theme.accent,
-                    thumbColor: theme.accent,
-                    inactiveTrackColor: theme.muted.withValues(alpha: 0.3),
-                  ),
-                  child: Slider(
-                    value: sliderValue.toDouble(),
-                    max: sliderMax.toDouble(),
-                    onChanged: (v) => onSliderChanged(v.round()),
-                  ),
+                PageScrubber(
+                  value: sliderValue,
+                  max: sliderMax,
+                  theme: theme,
+                  onChanged: onSliderChanged,
+                  chapterStarts: scrubberChapterStarts,
+                  previewLabel: scrubberPreviewLabel,
+                  semanticLabel: scrubberSemanticLabel,
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        sliderLabel ?? '',
+                        style: TextStyle(fontSize: 12, color: theme.muted),
+                      ),
+                    ),
+                    if (scrubberChapterPercent != null)
+                      Text(
+                        scrubberChapterPercent,
+                        style: TextStyle(fontSize: 12, color: theme.muted),
+                      ),
+                  ],
                 ),
               ],
             ),
