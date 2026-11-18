@@ -72,9 +72,10 @@ void main() {
       expect(find.text('Chapter Two'), findsOneWidget);
       expect(find.text('Chapter Three'), findsOneWidget);
 
-      // Tab bar is shown.
+      // Empty Bookmarks and Notes tabs are hidden; Contents always remains.
       expect(find.text('Contents'), findsOneWidget);
-      expect(find.text('Bookmarks'), findsOneWidget);
+      expect(find.text('Bookmarks'), findsNothing);
+      expect(find.textContaining('Notes'), findsNothing);
     });
 
     testWidgets('tapping a chapter fires onJump with correct index', (
@@ -431,10 +432,36 @@ void main() {
       expect(find.text('No highlights yet.'), findsOneWidget);
     });
 
-    testWidgets('empty state renders', (tester) async {
-      await open(tester, tab(highlights: const []));
+    testWidgets('hides the Notes tab when there are no highlights at open', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => TocSheet.show(
+                  context,
+                  settings: ReaderSettings(),
+                  chapters: const [Chapter('Chapter One', 'body')],
+                  paginators: _makePaginators([2]),
+                  currentIndex: 0,
+                  onJump: (_) {},
+                  bookmarks: const [],
+                  onDeleteBookmark: (_) {},
+                  highlightTab: tab(highlights: const []),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
 
-      expect(find.text('No highlights yet.'), findsOneWidget);
+      expect(find.text('Contents'), findsOneWidget);
+      expect(find.textContaining('Notes'), findsNothing);
     });
   });
 
