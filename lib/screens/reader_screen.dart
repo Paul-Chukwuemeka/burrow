@@ -48,10 +48,15 @@ import '../widgets/book_cover.dart';
 import '../widgets/comic_image.dart';
 import '../widgets/highlight_actions_sheet.dart';
 import '../widgets/page_scrubber.dart';
+import '../widgets/read_aloud_card.dart';
 import '../widgets/scrubber_geometry.dart';
 import '../widgets/settings_sheet.dart';
 import '../widgets/toc_sheet.dart';
 import '../widgets/toast.dart';
+
+/// Height of the top chrome bar above its safe-area inset. The player card
+/// uses this to sit below the bar when the chrome is open.
+const kTopChromeBarHeight = 124.0;
 
 /// Order in which the background pass should lay out chapters: the reader's
 /// chapter first, then forward to the end, then backward to the start.
@@ -73,10 +78,15 @@ class ReaderScreen extends StatefulWidget {
     required this.book,
     required this.library,
     this.heroTag,
+    this.readAloudEngine,
   });
 
   final Book book;
   final LibraryService library;
+
+  /// Optional speech engine. Tests inject a fake; the app uses the Android
+  /// platform engine.
+  final ReadAloudEngine? readAloudEngine;
 
   /// Hero tag matching the library cover that launched this screen; drives
   /// the shared-element cover morph. Null when opened without one (e.g. from
@@ -262,6 +272,13 @@ class ReaderScreenState extends State<ReaderScreen>
   // Read aloud only consumes reflowable chapter bodies (EPUB/TXT).
   late final ReadAloudPlayer _readAloud;
   int? _readAloudChapter;
+
+  /// The player card is visible only while read aloud is active or paused and
+  /// the reader has not dismissed it. Dismiss stops narration and sets this.
+  bool _readAloudCardDismissed = false;
+
+  /// Loaded once for the voice dropdown on the player card.
+  List<ReadAloudVoice> _readAloudVoices = const [];
   bool _advancingReadAloud = false;
   Timer? _readAloudCheckpointDebounce;
   Timer? _sleepTimer;
@@ -331,11 +348,15 @@ class ReaderScreenState extends State<ReaderScreen>
     _searchCtrl.addListener(() {
       if (mounted) setState(() {});
     });
-    _readAloud = ReadAloudPlayer(engine: ReadAloudPlatform());
-    _readAloud.addListener(() {
-      _onReadAloudChanged();
-      if (mounted) setState(() {});
-    });
+    _readAloud = ReadAloudPlayer(
+      engine: widget.readAloudEngine ?? ReadAloudPlatform(),
+    );
+    unawaited(
+      _readAloud.listVoices().then((voices) {
+        if (mounted) setState(() => _readAloudVoices = voices);
+      }).catchError((_) {}),
+    );
+    _readAloud.addListener(_onReadAloudNotified);
     _selection.addListener(_onSelectionChanged);
     _bookmarkCtrl.addListener(() {
       if (mounted) setState(() {});
@@ -465,6 +486,7 @@ class ReaderScreenState extends State<ReaderScreen>
     _searchCtrl.dispose();
     _readAloudCheckpointDebounce?.cancel();
     _sleepTimer?.cancel();
+    _readAloud.removeListener(_onReadAloudNotified);
     unawaited(_readAloud.stop());
     _readAloud.dispose();
     _selection.removeListener(_onSelectionChanged);
@@ -526,6 +548,7 @@ class ReaderScreenState extends State<ReaderScreen>
     required int startOffset,
     int? chapter,
   }) async {
+    _readAloudCardDismissed = false;
     _readAloudChapter = chapter;
     await _readAloud.setMediaMetadata(
       title: _book.title,
@@ -564,6 +587,11 @@ class ReaderScreenState extends State<ReaderScreen>
     if (text == null || text.trim().isEmpty) return;
     _sleepAtChapterEnd = false;
     await _startReadAloud(text, startOffset: 0);
+  }
+
+  void _onReadAloudNotified() {
+    _onReadAloudChanged();
+    if (mounted) setState(() {});
   }
 
   void _onReadAloudChanged() {
@@ -701,36 +729,6 @@ class ReaderScreenState extends State<ReaderScreen>
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                     style: TextStyle(color: theme.text, height: 1.35),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      IconButton(
-                        iconSize: 32,
-                        tooltip: 'Previous sentence',
-                        onPressed: _readAloud.isPlaying
-                            ? () => unawaited(_readAloud.skipBySentence(-1))
-                            : null,
-                        icon: Icon(Icons.skip_previous, color: theme.text),
-                      ),
-                      IconButton.filled(
-                        iconSize: 36,
-                        tooltip: _readAloud.isPlaying ? 'Pause' : 'Resume',
-                        onPressed: _toggleReadAloud,
-                        icon: Icon(
-                          _readAloud.isPlaying ? Icons.pause : Icons.play_arrow,
-                        ),
-                      ),
-                      IconButton(
-                        iconSize: 32,
-                        tooltip: 'Next sentence',
-                        onPressed: _readAloud.isPlaying
-                            ? () => unawaited(_readAloud.skipBySentence(1))
-                            : null,
-                        icon: Icon(Icons.skip_next, color: theme.text),
-                      ),
-                    ],
                   ),
                 ],
               ),
@@ -1445,6 +1443,17 @@ class ReaderScreenState extends State<ReaderScreen>
   /// after the caller has mutated `library.settings`.
   @visibleForTesting
   void debugApplySettingsChange() => _onSettingsChanged();
+
+  /// Test-only: starts read aloud on a short fixed sentence.
+  @visibleForTesting
+  Future<void> debugStartReadAloud() =>
+      _readAloud.start('One. Two.', startOffset: 0);
+
+  @visibleForTesting
+  bool get debugChromeVisible => _chromeVisible;
+
+  @visibleForTesting
+  double get debugTopChromeHeight => kTopChromeBarHeight;
 
   /// Test-only: whether the document has finished parsing.
   @visibleForTesting
@@ -2302,6 +2311,8 @@ class ReaderScreenState extends State<ReaderScreen>
         child: Stack(
           children: [
             body,
+            if (_showReadAloudCard)
+              _buildReadAloudCardOverlay(theme),
             if (widget.heroTag != null)
               Hero(
                 tag: widget.heroTag!,
@@ -2311,6 +2322,64 @@ class ReaderScreenState extends State<ReaderScreen>
         ),
       ),
     );
+  }
+
+  bool get _showReadAloudCard =>
+      _showReadAloud &&
+      !_readAloudCardDismissed &&
+      (_readAloud.isPlaying || _readAloud.isStopped);
+
+  /// Pins the player to the top of the reader. When chrome is open the card
+  /// sits below the top chrome bar so it never covers those controls.
+  Widget _buildReadAloudCardOverlay(ReaderTheme theme) {
+    final topInset = MediaQuery.paddingOf(context).top;
+    return AnimatedPositioned(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
+      top: topInset + (_chromeVisible ? kTopChromeBarHeight : 8),
+      left: 0,
+      right: 0,
+      child: ReadAloudCard(
+        theme: theme,
+        playing: _readAloud.isPlaying,
+        rate: _settings.readAloudRate,
+        pitch: _settings.readAloudPitch,
+        voice: _settings.readAloudVoice,
+        voices: _readAloudVoices,
+        onTogglePlay: _toggleReadAloud,
+        onPrevious: () => unawaited(_readAloud.skipBySentence(-1)),
+        onNext: () => unawaited(_readAloud.skipBySentence(1)),
+        onDismiss: _dismissReadAloudCard,
+        onNowReading: _showNowReadingSheet,
+        onRateChanged: (rate) {
+          setState(() => _settings.readAloudRate = rate);
+          _onSettingsChanged();
+        },
+        onPitchChanged: (pitch) {
+          setState(() => _settings.readAloudPitch = pitch);
+          _onSettingsChanged();
+        },
+        onVoiceChanged: _setReadAloudVoice,
+        onSleepTimerChanged: (duration) => _setSleepTimer(
+          duration != null && duration.isNegative ? null : duration,
+          endOfChapter: duration?.isNegative ?? false,
+        ),
+      ),
+    );
+  }
+
+  void _dismissReadAloudCard() {
+    setState(() => _readAloudCardDismissed = true);
+    _sleepTimer?.cancel();
+    _sleepAtChapterEnd = false;
+    unawaited(_readAloud.stop());
+  }
+
+  Future<void> _setReadAloudVoice(String? name) async {
+    final applied = await _readAloud.setVoice(name);
+    if (!applied || !mounted) return;
+    setState(() => _settings.readAloudVoice = name);
+    _onSettingsChanged();
   }
 
   // ------------------------------- PDF ---------------------------------------
@@ -3615,77 +3684,6 @@ class ReaderScreenState extends State<ReaderScreen>
                         ),
                         onPressed: _bookmarkCtrl.toggleBookmark,
                       ),
-                    if (_showReadAloud)
-                      IconButton(
-                        icon: Icon(
-                          _readAloud.isPlaying
-                              ? Icons.stop_circle_outlined
-                              : _readAloud.isStopped
-                              ? Icons.play_circle_outline
-                              : Icons.volume_up_outlined,
-                          color: _readAloud.isPlaying
-                              ? theme.accent
-                              : theme.text,
-                        ),
-                        tooltip: _readAloud.isPlaying
-                            ? 'Stop read aloud'
-                            : _readAloud.isStopped
-                            ? 'Resume read aloud'
-                            : _settings.readAloudBookId == _book.id
-                            ? 'Resume audiobook'
-                            : 'Read aloud',
-                        onPressed: _toggleReadAloud,
-                      ),
-                    if (_showReadAloud &&
-                        (_readAloud.isPlaying || _readAloud.isStopped))
-                      IconButton(
-                        icon: Icon(Icons.queue_music, color: theme.text),
-                        tooltip: 'Now reading',
-                        onPressed: _showNowReadingSheet,
-                      ),
-                    if (_showReadAloud &&
-                        (_readAloud.isPlaying || _readAloud.isStopped))
-                      PopupMenuButton<Duration?>(
-                        icon: Icon(
-                          _sleepTimer != null || _sleepAtChapterEnd
-                              ? Icons.timer
-                              : Icons.timer_outlined,
-                          color: theme.text,
-                        ),
-                        tooltip: 'Sleep timer',
-                        onSelected: (duration) => _setSleepTimer(
-                          duration != null && duration.isNegative
-                              ? null
-                              : duration,
-                          endOfChapter: duration?.isNegative ?? false,
-                        ),
-                        itemBuilder: (context) => [
-                          const PopupMenuItem(
-                            value: null,
-                            child: Text('Cancel sleep timer'),
-                          ),
-                          const PopupMenuItem(
-                            value: Duration(minutes: 5),
-                            child: Text('Stop in 5 minutes'),
-                          ),
-                          const PopupMenuItem(
-                            value: Duration(minutes: 10),
-                            child: Text('Stop in 10 minutes'),
-                          ),
-                          const PopupMenuItem(
-                            value: Duration(minutes: 15),
-                            child: Text('Stop in 15 minutes'),
-                          ),
-                          const PopupMenuItem(
-                            value: Duration(minutes: 30),
-                            child: Text('Stop in 30 minutes'),
-                          ),
-                          PopupMenuItem<Duration?>(
-                            value: const Duration(days: -1),
-                            child: const Text('Stop at chapter end'),
-                          ),
-                        ],
-                      ),
                     if (_isComic)
                       IconButton(
                         icon: Icon(
@@ -3733,8 +3731,6 @@ class ReaderScreenState extends State<ReaderScreen>
                         context,
                         settings: _settings,
                         onChanged: _onSettingsChanged,
-                        listReadAloudVoices: _readAloud.listVoices,
-                        setReadAloudVoice: _readAloud.setVoice,
                         format: _book.format,
                         onPdfFitWidth: _isPdf
                             ? () => _pdfCtrl.pdfController.goToPage(

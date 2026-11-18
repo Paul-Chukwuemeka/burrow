@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import '../models/book.dart';
 import '../models/reader_settings.dart';
-import '../services/read_aloud_platform.dart';
 
 /// Bottom sheet for reading preferences. Mutates the passed [settings] object
 /// and calls [onChanged] when a tweak is *settled* so the reader can
@@ -29,8 +28,6 @@ abstract final class SettingsSheet {
     BookFormat format = BookFormat.epub,
     VoidCallback? onPdfFitWidth,
     VoidCallback? onPdfFitPage,
-    Future<List<ReadAloudVoice>> Function()? listReadAloudVoices,
-    Future<bool> Function(String? voiceName)? setReadAloudVoice,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -42,8 +39,6 @@ abstract final class SettingsSheet {
         format: format,
         onPdfFitWidth: onPdfFitWidth,
         onPdfFitPage: onPdfFitPage,
-        listReadAloudVoices: listReadAloudVoices,
-        setReadAloudVoice: setReadAloudVoice,
       ),
     );
   }
@@ -56,16 +51,12 @@ class _ThemedSheet extends StatefulWidget {
     this.format = BookFormat.epub,
     this.onPdfFitWidth,
     this.onPdfFitPage,
-    this.listReadAloudVoices,
-    this.setReadAloudVoice,
   });
   final ReaderSettings settings;
   final VoidCallback onChanged;
   final BookFormat format;
   final VoidCallback? onPdfFitWidth;
   final VoidCallback? onPdfFitPage;
-  final Future<List<ReadAloudVoice>> Function()? listReadAloudVoices;
-  final Future<bool> Function(String? voiceName)? setReadAloudVoice;
 
   @override
   State<_ThemedSheet> createState() => _ThemedSheetState();
@@ -73,7 +64,6 @@ class _ThemedSheet extends StatefulWidget {
 
 class _ThemedSheetState extends State<_ThemedSheet> {
   Timer? _debounce;
-  Future<List<ReadAloudVoice>>? _readAloudVoices;
 
   ReaderSettings get settings => widget.settings;
 
@@ -81,12 +71,6 @@ class _ThemedSheetState extends State<_ThemedSheet> {
   void dispose() {
     _debounce?.cancel();
     super.dispose();
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _readAloudVoices = widget.listReadAloudVoices?.call();
   }
 
   /// Notify now, cancelling any pending debounce.
@@ -163,109 +147,6 @@ class _ThemedSheetState extends State<_ThemedSheet> {
         theme: theme,
         onChanged: (v) => _update(() => settings.volumeKeyTurns = v),
       ),
-    ],
-  );
-
-  Widget _buildReadAloudControls(ReaderTheme theme) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const SizedBox(height: 12),
-      Text('Read aloud', style: TextStyle(fontSize: 14, color: theme.text)),
-      Row(
-        children: [
-          Icon(Icons.speed, color: theme.muted, size: 20),
-          const SizedBox(width: 12),
-          Text('Speed', style: TextStyle(color: theme.text)),
-          Expanded(
-            child: Slider(
-              value: settings.readAloudRate,
-              min: 0.5,
-              max: 2.0,
-              divisions: 15,
-              onChanged: (value) =>
-                  _preview(() => settings.readAloudRate = value),
-              onChangeEnd: (_) => _commit(),
-            ),
-          ),
-          Text(
-            '${settings.readAloudRate.toStringAsFixed(1)}×',
-            style: TextStyle(color: theme.muted),
-          ),
-        ],
-      ),
-      Row(
-        children: [
-          Icon(Icons.tune, color: theme.muted, size: 20),
-          const SizedBox(width: 12),
-          Text('Pitch', style: TextStyle(color: theme.text)),
-          Expanded(
-            child: Slider(
-              value: settings.readAloudPitch,
-              min: 0.5,
-              max: 2.0,
-              divisions: 15,
-              onChanged: (value) =>
-                  _preview(() => settings.readAloudPitch = value),
-              onChangeEnd: (_) => _commit(),
-            ),
-          ),
-          Text(
-            '${settings.readAloudPitch.toStringAsFixed(1)}×',
-            style: TextStyle(color: theme.muted),
-          ),
-        ],
-      ),
-      if (_readAloudVoices != null)
-        FutureBuilder<List<ReadAloudVoice>>(
-          future: _readAloudVoices,
-          builder: (context, snapshot) {
-            final voices = snapshot.data ?? const <ReadAloudVoice>[];
-            if (voices.isEmpty) return const SizedBox.shrink();
-            final selected =
-                voices.any((v) => v.name == settings.readAloudVoice)
-                ? settings.readAloudVoice
-                : null;
-            return Row(
-              children: [
-                Icon(Icons.record_voice_over, color: theme.muted, size: 20),
-                const SizedBox(width: 12),
-                Text('Voice', style: TextStyle(color: theme.text)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: DropdownButton<String?>(
-                    isExpanded: true,
-                    value: selected,
-                    hint: const Text('System default'),
-                    items: [
-                      const DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text('System default'),
-                      ),
-                      ...voices.map(
-                        (voice) => DropdownMenuItem<String?>(
-                          value: voice.name,
-                          child: Text(
-                            voice.label,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ),
-                    ],
-                    onChanged: widget.setReadAloudVoice == null
-                        ? null
-                        : (voiceName) async {
-                            final applied = await widget.setReadAloudVoice!(
-                              voiceName,
-                            );
-                            if (!applied || !mounted) return;
-                            _update(() => settings.readAloudVoice = voiceName);
-                          },
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
     ],
   );
 
@@ -514,7 +395,6 @@ class _ThemedSheetState extends State<_ThemedSheet> {
       ),
       // ── CSS style overrides ───────────────────────────────────────
       _buildCssOverrides(theme),
-      _buildReadAloudControls(theme),
       _buildMisc(theme),
     ],
   );
