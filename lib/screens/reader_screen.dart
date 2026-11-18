@@ -3584,6 +3584,21 @@ class ReaderScreenState extends State<ReaderScreen>
     );
   }
 
+  static const _brightnessSteps = 19;
+
+  double _brightnessForStep(int step) =>
+      kMinBrightness + (step / _brightnessSteps) * (1 - kMinBrightness);
+
+  int _stepForBrightness(double brightness) {
+    final clamped = brightness.clamp(kMinBrightness, 1.0);
+    final step = (((clamped - kMinBrightness) / (1 - kMinBrightness)) *
+            _brightnessSteps)
+        .round();
+    if (step < 0) return 0;
+    if (step > _brightnessSteps) return _brightnessSteps;
+    return step;
+  }
+
   Widget _chrome({
     required String centerLabel,
     required int sliderMax,
@@ -3822,30 +3837,30 @@ class ReaderScreenState extends State<ReaderScreen>
                         ),
                       ),
                       Expanded(
-                        child: SliderTheme(
-                          data: SliderThemeData(
-                            activeTrackColor: theme.accent,
-                            thumbColor: theme.accent,
-                            inactiveTrackColor: theme.muted.withValues(
-                              alpha: 0.3,
-                            ),
-                          ),
-                          child: Slider(
-                            value: (_settings.brightness ?? 1.0).clamp(
+                        child: PageScrubber(
+                          value: _stepForBrightness(
+                            (_settings.brightness ?? 1.0).clamp(
                               kMinBrightness,
                               1.0,
                             ),
-                            min: kMinBrightness,
-                            max: 1.0,
-                            divisions: 19,
-                            onChanged: _settings.brightness == null
-                                ? null
-                                : (v) => setState(() {
-                                    _settings.brightness = v;
-                                    BrightnessController.instance.apply(v);
-                                  }),
-                            onChangeEnd: (_) => _onSettingsChanged(),
                           ),
+                          max: _brightnessSteps,
+                          theme: theme,
+                          onChanged: _settings.brightness == null
+                              ? null
+                              : (step) {
+                                  final level = _brightnessForStep(step);
+                                  setState(() {
+                                    _settings.brightness = level;
+                                    BrightnessController.instance.apply(level);
+                                  });
+                                  _onSettingsChanged();
+                                },
+                          previewLabel: (step) =>
+                              '${(_brightnessForStep(step) * 100).round()}%',
+                          semanticLabel: 'Brightness',
+                          semanticValueLabel: (step) =>
+                              '${(_brightnessForStep(step) * 100).round()}% brightness',
                         ),
                       ),
                       SizedBox(
