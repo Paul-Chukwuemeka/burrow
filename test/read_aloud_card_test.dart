@@ -44,6 +44,18 @@ void main() {
     expect(find.byTooltip('Dismiss player'), findsOneWidget);
   });
 
+  testWidgets('card surface fills the available width', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(412, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: buildCard(playing: true, calls: []))),
+    );
+
+    final surface = find.byKey(const Key('read-aloud-card-surface'));
+    expect(surface, findsOneWidget);
+    expect(tester.getSize(surface).width, 412);
+  });
+
   testWidgets('card splits playback and settings into two rows', (tester) async {
     await tester.pumpWidget(
       MaterialApp(home: Scaffold(body: buildCard(playing: true, calls: []))),
