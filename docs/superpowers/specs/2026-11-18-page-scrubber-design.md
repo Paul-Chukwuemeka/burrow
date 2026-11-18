@@ -11,6 +11,25 @@ looks like a stock control rather than part of the reader. Replace it with a
 purpose-built scrubber that shows both levels of progress at once, with chapter
 boundaries visible on the track itself.
 
+## Prior art
+
+- **Kindle:** bottom slider with dots for chapter markers, grey fill for
+  progress, and a small triangle marking the start of the current reading
+  session; page/location count and percent alongside.
+- **Apple Books:** draggable bottom slider that navigates by page or chapter, a
+  position indicator in scrolling mode, "page X of Y", and percent in Contents.
+- **KOReader:** two bars — a thin chapter-progress bar at the top that shrinks
+  toward the centre and a book-progress bar below, with chapter ticks, a
+  session marker and time left.
+- **Kobo:** header and footer display both chapter and book progress; progress
+  bar with chapter markers and a next-chapter control.
+- **CrossPort:** scrubber names the chapter as you drag, with undo for jumps and
+  a toggle between percent and other units.
+- **Takeaway:** no reader shows only one number. The strongest designs pair an
+  overall book track with chapter-level detail through a second bar, ticks, a
+  highlighted band, or a live drag label. This design uses ticks plus a band on
+  a single slim track.
+
 ## Goals
 
 - Show whole-book progress and current-chapter progress simultaneously, without
