@@ -53,6 +53,8 @@ class ReadAloudCard extends StatelessWidget {
     final iconColor = theme.text;
     return Center(
       child: Container(
+        key: const Key('read-aloud-card-surface'),
+        width: MediaQuery.sizeOf(context).width - 16,
         margin: const EdgeInsets.symmetric(horizontal: 8),
         padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
         decoration: BoxDecoration(
