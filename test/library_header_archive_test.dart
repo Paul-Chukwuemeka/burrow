@@ -41,6 +41,39 @@ void main() {
     expect(archiveTapped, 1);
   });
 
+  testWidgets('filter button only appears on the Books tab', (tester) async {
+    Future<void> pumpTab(LibraryTab tab) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DefaultTabController(
+            length: 3,
+            child: Scaffold(
+              body: CustomScrollView(
+                slivers: [
+                  BurrowHeader(
+                    tab: tab,
+                    onTabChanged: (_) {},
+                    onFilterTap: () {},
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await pumpTab(LibraryTab.books);
+    expect(find.byIcon(Icons.tune_rounded), findsOneWidget);
+
+    await pumpTab(LibraryTab.authors);
+    expect(find.byIcon(Icons.tune_rounded), findsNothing);
+
+    await pumpTab(LibraryTab.collections);
+    expect(find.byIcon(Icons.tune_rounded), findsNothing);
+  });
+
   testWidgets('header omits counts when the archive is empty', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

@@ -51,7 +51,9 @@ class BurrowHeader extends StatelessWidget {
             onPressed: onSearch,
             tooltip: 'Search',
           ),
-        if (onFilterTap != null)
+        // Book filters only affect the Books list, so they are hidden on
+        // Authors and Collections where opening the sheet does nothing.
+        if (onFilterTap != null && tab == LibraryTab.books)
           FilterIconButton(activeCount: activeFilterCount, onTap: onFilterTap!),
         if (onStats != null)
           IconButton(
