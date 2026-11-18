@@ -7,6 +7,7 @@ import 'package:burrow/screens/reader_screen.dart';
 import 'package:burrow/services/brightness_controller.dart';
 import 'package:burrow/services/library_service.dart';
 import 'package:burrow/src/rust/frb_generated.dart';
+import 'package:burrow/widgets/page_scrubber.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -592,6 +593,24 @@ void main() {
       await _settlePagination(tester);
       expect(_readerState(tester).debugAllReady, isTrue);
       expect(_pageCount(tester), greaterThan(before));
+    });
+
+    testWidgets('reader chrome shows book and chapter progress on the scrubber',
+        (tester) async {
+      await openReader(tester);
+      final size = tester.getSize(find.byType(PageView));
+      await tester.tapAt(Offset(size.width * 0.5, size.height * 0.5));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(find.byType(PageScrubber), findsOneWidget);
+      expect(find.textContaining('% of chapter'), findsOneWidget);
+      expect(find.textContaining('Book '), findsOneWidget);
+
+      final state = _readerState(tester);
+      final label = state.debugScrubberPreviewLabel(state.debugFlatStart[1]);
+      expect(label, contains('Ch 2'));
+      expect(label, contains('p. '));
     });
 
     testWidgets('reader layout ignores the app-wide text size scale', (
