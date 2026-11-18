@@ -282,9 +282,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final before = localEngine.stops;
-    await tester.tap(find.byTooltip('Read aloud options'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Dismiss player'));
+    await tester.tap(find.byTooltip('Dismiss player'));
     await tester.pumpAndSettle();
 
     expect(localEngine.stops, greaterThan(before));
