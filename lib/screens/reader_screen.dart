@@ -3742,11 +3742,15 @@ class ReaderScreenState extends State<ReaderScreen>
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                  child: Text(
-                    _book.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: theme.text),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Text(
+                      _book.title,
+                      textAlign: TextAlign.left,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: theme.text),
+                    ),
                   ),
                 ),
                 Padding(
