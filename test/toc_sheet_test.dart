@@ -215,6 +215,75 @@ void main() {
       expect(find.text('Untitled chapter 1'), findsNothing);
       expect(find.text('Real Title'), findsOneWidget);
     });
+
+    testWidgets('tapping the dimmed backdrop dismisses the sheet', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => TocSheet.show(
+                  context,
+                  settings: ReaderSettings(),
+                  chapters: const [Chapter('Chapter One', 'body')],
+                  paginators: _makePaginators([2]),
+                  currentIndex: 0,
+                  onJump: (_) {},
+                  bookmarks: const [],
+                  onDeleteBookmark: (_) {},
+                  highlightTab: _emptyTab(),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.text('Contents'), findsOneWidget);
+
+      // Above the sheet: the shaded area covers the top of the screen.
+      await tester.tapAt(const Offset(200, 20));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Contents'), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+    });
+
+    testWidgets('tapping inside the sheet does not dismiss it', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => TocSheet.show(
+                  context,
+                  settings: ReaderSettings(),
+                  chapters: const [Chapter('Chapter One', 'body')],
+                  paginators: _makePaginators([2]),
+                  currentIndex: 0,
+                  onJump: (_) {},
+                  bookmarks: const [],
+                  onDeleteBookmark: (_) {},
+                  highlightTab: _emptyTab(),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Contents'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Chapter One'), findsOneWidget);
+    });
   });
 
   group('Notes tab', () {
