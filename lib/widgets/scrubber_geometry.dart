@@ -1,3 +1,13 @@
+/// Resolves the page a scrubber gesture will land on. A chapter that has not
+/// been laid out yet has no placeholder to land on, so the jump is retargeted
+/// to the chapter's first real page. Both the drag tooltip and the jump
+/// callback use this, so the shown page and the landed page agree.
+int scrubberTargetFor(
+  int value, {
+  required bool chapterReady,
+  required int chapterStart,
+}) => chapterReady ? value : chapterStart;
+
 /// Pure value math for the reader's page scrubber.
 ///
 /// Values are in the caller's domain: EPUB uses a 0-based flat page index,

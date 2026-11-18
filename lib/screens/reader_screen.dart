@@ -48,6 +48,7 @@ import '../widgets/book_cover.dart';
 import '../widgets/comic_image.dart';
 import '../widgets/highlight_actions_sheet.dart';
 import '../widgets/page_scrubber.dart';
+import '../widgets/scrubber_geometry.dart';
 import '../widgets/settings_sheet.dart';
 import '../widgets/toc_sheet.dart';
 import '../widgets/toast.dart';
@@ -2514,8 +2515,10 @@ class ReaderScreenState extends State<ReaderScreen>
             scrubberBookPercent: _pdfCtrl.pdfPageCount == 0
                 ? '-/-'
                 : 'Book ${((_pdfCtrl.pdfPage / _pdfCtrl.pdfPageCount) * 100).round()}%',
-            scrubberSemanticLabel:
-                'Page ${_pdfCtrl.pdfPage} of ${_pdfCtrl.pdfPageCount}',
+            scrubberSemanticLabel: 'Page scrubber',
+            scrubberMin: 1,
+            scrubberSemanticValueLabel: (v) =>
+                'Page $v of ${_pdfCtrl.pdfPageCount}',
             onSliderChanged: (v) {
               if (_pdfCtrl.pdfController.isReady) {
                 _pdfCtrl.pdfController.goToPage(pageNumber: v);
@@ -2694,8 +2697,10 @@ class ReaderScreenState extends State<ReaderScreen>
             scrubberBookPercent: _comicCtrl.comicPageCount == 0
                 ? '-/-'
                 : 'Book ${(((_comicCtrl.comicPage + 1) / _comicCtrl.comicPageCount) * 100).round()}%',
-            scrubberSemanticLabel:
-                'Page ${_comicCtrl.comicPage + 1} of ${_comicCtrl.comicPageCount}',
+            scrubberSemanticLabel: 'Page scrubber',
+            scrubberMin: 1,
+            scrubberSemanticValueLabel: (v) =>
+                'Page $v of ${_comicCtrl.comicPageCount}',
             onSliderChanged: (v) {
               _comicCtrl.jumpToPage(v - 1);
             },
@@ -2785,8 +2790,10 @@ class ReaderScreenState extends State<ReaderScreen>
             scrubberBookPercent: _comicCtrl.comicPageCount == 0
                 ? '-/-'
                 : 'Book ${(((_comicCtrl.comicPage + 1) / _comicCtrl.comicPageCount) * 100).round()}%',
-            scrubberSemanticLabel:
-                'Page ${_comicCtrl.comicPage + 1} of ${_comicCtrl.comicPageCount}',
+            scrubberSemanticLabel: 'Page scrubber',
+            scrubberMin: 1,
+            scrubberSemanticValueLabel: (v) =>
+                'Page $v of ${_comicCtrl.comicPageCount}',
             onSliderChanged: (v) {
               _comicCtrl.jumpToPage(v - 1);
             },
@@ -3104,16 +3111,22 @@ class ReaderScreenState extends State<ReaderScreen>
                     : 'Book ${((_flatPage + 1) / _flatPageCount * 100).round()}%',
                 scrubberChapterPercent: _chapterPercentLabel(),
                 scrubberPreviewLabel: _scrubberPreviewLabel,
-                scrubberSemanticLabel:
-                    'Page ${_flatPage + 1} of $_flatPageCount',
+                scrubberSemanticLabel: 'Page scrubber',
+                scrubberSemanticValueLabel: (v) =>
+                    'Page ${v + 1} of $_flatPageCount',
                 onSliderChanged: (v) {
                   if (v == _flatPage) return;
                   var target = v;
                   final ref = _refAt(v);
-                  if (ref != null && !_isChapterReady(ref.$1)) {
-                    _ensureChapterReady(ref.$1);
-                    // The placeholder page is gone; land on the chapter start.
-                    target = _flatStart[ref.$1];
+                  if (ref != null) {
+                    // The tooltip and the jump resolve through the same helper,
+                    // so the page shown while dragging is where we land.
+                    target = scrubberTargetFor(
+                      v,
+                      chapterReady: _isChapterReady(ref.$1),
+                      chapterStart: _flatStart[ref.$1],
+                    );
+                    if (target != v) _ensureChapterReady(ref.$1);
                   }
                   controller.jumpToPage(target);
                 },
@@ -3387,7 +3400,11 @@ class ReaderScreenState extends State<ReaderScreen>
       return 'Page ${flatValue + 1}';
     }
     final chapter = ref.$1;
-    final target = _isChapterReady(chapter) ? flatValue : _flatStart[chapter];
+    final target = scrubberTargetFor(
+      flatValue,
+      chapterReady: _isChapterReady(chapter),
+      chapterStart: _flatStart[chapter],
+    );
     final title = doc.chapters[chapter].title;
     final shortTitle = title.length > 24
         ? '${title.substring(0, 23)}…'
@@ -3588,6 +3605,8 @@ class ReaderScreenState extends State<ReaderScreen>
     String? scrubberChapterPercent,
     String Function(int value)? scrubberPreviewLabel,
     String? scrubberSemanticLabel,
+    int scrubberMin = 0,
+    String Function(int value)? scrubberSemanticValueLabel,
   }) {
     final theme = _settings.colors;
     // Issue navigation only exists for comics that belong to a series. The
@@ -3949,6 +3968,8 @@ class ReaderScreenState extends State<ReaderScreen>
                   chapterStarts: scrubberChapterStarts,
                   previewLabel: scrubberPreviewLabel,
                   semanticLabel: scrubberSemanticLabel,
+                  min: scrubberMin,
+                  semanticValueLabel: scrubberSemanticValueLabel,
                 ),
                 Row(
                   children: [

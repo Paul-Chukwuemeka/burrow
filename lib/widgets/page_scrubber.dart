@@ -15,18 +15,22 @@ class PageScrubber extends StatefulWidget {
     required this.max,
     required this.theme,
     required this.onChanged,
+    this.min = 0,
     this.chapterStarts = const <int>[],
     this.previewLabel,
     this.semanticLabel,
+    this.semanticValueLabel,
   });
 
   final int value;
   final int max;
   final ReaderTheme theme;
   final ValueChanged<int> onChanged;
+  final int min;
   final List<int> chapterStarts;
   final String Function(int value)? previewLabel;
   final String? semanticLabel;
+  final String Function(int value)? semanticValueLabel;
 
   @override
   State<PageScrubber> createState() => _PageScrubberState();
@@ -38,6 +42,19 @@ class _PageScrubberState extends State<PageScrubber> {
   bool _hasMoved = false;
 
   int get _displayValue => _previewValue ?? widget.value;
+
+  int _clampToDomain(int value) {
+    if (value < widget.min) return widget.min;
+    if (value > widget.max) return widget.max;
+    return value;
+  }
+
+  String _valueLabel(int value) =>
+      widget.semanticValueLabel?.call(value) ?? '${value + 1}';
+
+  void _commit(int value) {
+    if (value != widget.value) widget.onChanged(value);
+  }
 
   void _updateFromGlobal(Offset globalPosition, {bool fromDragStart = false}) {
     final box = _key.currentContext?.findRenderObject() as RenderBox?;
@@ -63,10 +80,16 @@ class _PageScrubberState extends State<PageScrubber> {
     final theme = widget.theme;
     final value = _displayValue;
     final dragging = _previewValue != null;
+    final increased = _clampToDomain(value + 1);
+    final decreased = _clampToDomain(value - 1);
     return Semantics(
       slider: true,
       label: widget.semanticLabel ?? 'Page scrubber',
-      value: '${value + 1}',
+      value: _valueLabel(value),
+      increasedValue: _valueLabel(increased),
+      decreasedValue: _valueLabel(decreased),
+      onIncrease: () => _commit(increased),
+      onDecrease: () => _commit(decreased),
       child: SizedBox(
         height: 24,
         child: GestureDetector(
@@ -86,44 +109,57 @@ class _PageScrubberState extends State<PageScrubber> {
             _hasMoved = false;
             if (mounted) setState(() => _previewValue = null);
           },
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              CustomPaint(
-                size: Size.infinite,
-                painter: _ScrubberPainter(
-                  value: value,
-                  max: widget.max,
-                  chapterStarts: widget.chapterStarts,
-                  accent: theme.accent,
-                  muted: theme.muted,
-                  background: theme.background,
-                  dragging: dragging,
-                ),
-              ),
-              if (dragging && widget.previewLabel != null)
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.black87,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        widget.previewLabel!(_previewValue!),
-                        style: const TextStyle(color: Colors.white, fontSize: 9),
-                      ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final fraction = widget.max <= 0
+                  ? 0.0
+                  : (value / widget.max).toDouble();
+              final bubbleLeft = (fraction * constraints.maxWidth)
+                  .clamp(0.0, constraints.maxWidth)
+                  .toDouble();
+              return Stack(
+                alignment: Alignment.center,
+                children: [
+                  CustomPaint(
+                    size: Size.infinite,
+                    painter: _ScrubberPainter(
+                      value: value,
+                      max: widget.max,
+                      chapterStarts: widget.chapterStarts,
+                      accent: theme.accent,
+                      muted: theme.muted,
+                      background: theme.background,
+                      dragging: dragging,
                     ),
                   ),
-                ),
-            ],
+                  if (dragging && widget.previewLabel != null)
+                    Positioned(
+                      left: bubbleLeft,
+                      top: 0,
+                      child: FractionalTranslation(
+                        translation: const Offset(-0.5, 0),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black87,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            widget.previewLabel!(_previewValue!),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         ),
       ),

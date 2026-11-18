@@ -41,6 +41,11 @@ void main() {
     expect(band.end, greaterThanOrEqualTo(band.start));
   });
 
+  test('scrubberTargetFor resolves unready chapters to their start', () {
+    expect(scrubberTargetFor(17, chapterReady: false, chapterStart: 10), 10);
+    expect(scrubberTargetFor(17, chapterReady: true, chapterStart: 10), 17);
+  });
+
   test('visibleTicks skips the first start and hides all ticks above 20 chapters', () {
     expect(
       ScrubberGeometry(max: 40, chapterStarts: [0, 10, 25]).visibleTicks(),
