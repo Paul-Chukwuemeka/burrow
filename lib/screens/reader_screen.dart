@@ -3803,6 +3803,7 @@ class ReaderScreenState extends State<ReaderScreen>
                           size: 20,
                         ),
                       ),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: PageScrubber(
                           value: _stepForBrightness(
@@ -3830,6 +3831,7 @@ class ReaderScreenState extends State<ReaderScreen>
                               '${(_brightnessForStep(step) * 100).round()}% brightness',
                         ),
                       ),
+                      const SizedBox(width: 8),
                       SizedBox(
                         width: 44,
                         child: GestureDetector(
