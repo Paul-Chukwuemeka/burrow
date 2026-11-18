@@ -52,8 +52,5 @@ class ScrubberGeometry {
     return (start: start, end: next < start ? start : next);
   }
 
-  List<int> visibleTicks() {
-    if (chapterStarts.length > 20) return const <int>[];
-    return chapterStarts.skip(1).toList();
-  }
+  List<int> visibleTicks() => chapterStarts.skip(1).toList();
 }

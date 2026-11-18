@@ -129,6 +129,7 @@ class _PageScrubberState extends State<PageScrubber> {
                       accent: theme.accent,
                       muted: theme.muted,
                       background: theme.background,
+                      tickColor: theme.text.withValues(alpha: 0.55),
                       dragging: dragging,
                     ),
                   ),
@@ -175,6 +176,7 @@ class _ScrubberPainter extends CustomPainter {
     required this.accent,
     required this.muted,
     required this.background,
+    required this.tickColor,
     required this.dragging,
   });
 
@@ -184,6 +186,7 @@ class _ScrubberPainter extends CustomPainter {
   final Color accent;
   final Color muted;
   final Color background;
+  final Color tickColor;
   final bool dragging;
 
   @override
@@ -232,8 +235,8 @@ class _ScrubberPainter extends CustomPainter {
 
     for (final start in geometry.visibleTicks()) {
       canvas.drawRect(
-        Rect.fromLTWH(xFor(start) - 1, centerY - 4.5, 2, 9),
-        Paint()..color = muted,
+        Rect.fromLTWH(xFor(start) - 1, centerY - 5, 2, 10),
+        Paint()..color = tickColor,
       );
     }
 
@@ -272,5 +275,6 @@ class _ScrubberPainter extends CustomPainter {
       oldDelegate.dragging != dragging ||
       oldDelegate.accent != accent ||
       oldDelegate.muted != muted ||
-      oldDelegate.background != background;
+      oldDelegate.background != background ||
+      oldDelegate.tickColor != tickColor;
 }

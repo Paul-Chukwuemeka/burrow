@@ -3104,12 +3104,10 @@ class ReaderScreenState extends State<ReaderScreen>
                 centerLabel: _pageLabel(),
                 sliderMax: (itemCount - 1).clamp(0, 1 << 30),
                 sliderValue: _flatPage.clamp(0, itemCount - 1),
-                sliderLabel: 'Page ${_flatPage + 1} of $_flatPageCount',
                 scrubberChapterStarts: _flatStart,
                 scrubberBookPercent: _flatPageCount == 0
                     ? '-/-'
                     : 'Book ${((_flatPage + 1) / _flatPageCount * 100).round()}%',
-                scrubberChapterPercent: _chapterPercentLabel(),
                 scrubberPreviewLabel: _scrubberPreviewLabel,
                 scrubberSemanticLabel: 'Page scrubber',
                 scrubberSemanticValueLabel: (v) =>
@@ -3385,14 +3383,6 @@ class ReaderScreenState extends State<ReaderScreen>
     return '${_flatPage + 1} / $_flatPageCount';
   }
 
-  String? _chapterPercentLabel() {
-    final ref = _refAt(_flatPage);
-    if (ref == null || ref.$1 >= _paginators.length) return null;
-    final pages = _paginators[ref.$1].pages.length;
-    if (pages <= 0) return null;
-    return '${(((ref.$2 + 1) / pages) * 100).round()}% of chapter';
-  }
-
   String _scrubberPreviewLabel(int flatValue) {
     final doc = _doc;
     final ref = _refAt(flatValue);
@@ -3598,11 +3588,9 @@ class ReaderScreenState extends State<ReaderScreen>
     required String centerLabel,
     required int sliderMax,
     required int sliderValue,
-    String? sliderLabel,
     required ValueChanged<int> onSliderChanged,
     List<int> scrubberChapterStarts = const <int>[],
     String? scrubberBookPercent,
-    String? scrubberChapterPercent,
     String Function(int value)? scrubberPreviewLabel,
     String? scrubberSemanticLabel,
     int scrubberMin = 0,
@@ -3970,21 +3958,6 @@ class ReaderScreenState extends State<ReaderScreen>
                   semanticLabel: scrubberSemanticLabel,
                   min: scrubberMin,
                   semanticValueLabel: scrubberSemanticValueLabel,
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        sliderLabel ?? '',
-                        style: TextStyle(fontSize: 12, color: theme.muted),
-                      ),
-                    ),
-                    if (scrubberChapterPercent != null)
-                      Text(
-                        scrubberChapterPercent,
-                        style: TextStyle(fontSize: 12, color: theme.muted),
-                      ),
-                  ],
                 ),
               ],
             ),

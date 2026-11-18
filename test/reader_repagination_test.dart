@@ -595,7 +595,7 @@ void main() {
       expect(_pageCount(tester), greaterThan(before));
     });
 
-    testWidgets('reader chrome shows book and chapter progress on the scrubber',
+    testWidgets('reader chrome shows book progress without a bottom text row',
         (tester) async {
       await openReader(tester);
       final size = tester.getSize(find.byType(PageView));
@@ -604,7 +604,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
 
       expect(find.byType(PageScrubber), findsOneWidget);
-      expect(find.textContaining('% of chapter'), findsOneWidget);
+      expect(find.textContaining('% of chapter'), findsNothing);
+      expect(find.textContaining('Page 1 of '), findsNothing);
       expect(find.textContaining('Book '), findsOneWidget);
 
       final state = _readerState(tester);
