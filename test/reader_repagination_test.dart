@@ -614,10 +614,16 @@ void main() {
         findsWidgets,
       );
 
-      final state = _readerState(tester);
-      final label = state.debugScrubberPreviewLabel(state.debugFlatStart[1]);
-      expect(label, contains('Ch 2'));
-      expect(label, contains('p. '));
+      final pageScrubber = find.byWidgetPredicate(
+        (w) => w is PageScrubber && w.semanticLabel == 'Page scrubber',
+      );
+      final rect = tester.getRect(pageScrubber);
+      final gesture = await tester.startGesture(rect.center);
+      await gesture.moveBy(Offset(rect.width * 0.25, 0));
+      await tester.pump();
+      expect(find.textContaining('p. '), findsNothing);
+      await gesture.up();
+      await tester.pump();
     });
 
     testWidgets('tapping the brightness track sets brightness', (tester) async {

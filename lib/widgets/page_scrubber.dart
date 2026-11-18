@@ -17,7 +17,6 @@ class PageScrubber extends StatefulWidget {
     this.onChanged,
     this.min = 0,
     this.chapterStarts = const <int>[],
-    this.previewLabel,
     this.semanticLabel,
     this.semanticValueLabel,
     this.height = 24,
@@ -34,7 +33,6 @@ class PageScrubber extends StatefulWidget {
   final ValueChanged<int>? onChanged;
   final int min;
   final List<int> chapterStarts;
-  final String Function(int value)? previewLabel;
   final String? semanticLabel;
   final String Function(int value)? semanticValueLabel;
 
@@ -124,58 +122,23 @@ class _PageScrubberState extends State<PageScrubber> {
             if (mounted) setState(() => _previewValue = null);
             if (preview != null) _commit(preview);
           },
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final fraction = widget.max <= 0
-                  ? 0.0
-                  : (value / widget.max).toDouble();
-              final bubbleLeft = (fraction * constraints.maxWidth)
-                  .clamp(0.0, constraints.maxWidth)
-                  .toDouble();
-              return Stack(
-                alignment: Alignment.center,
-                children: [
-                  CustomPaint(
-                    size: Size.infinite,
-                    painter: _ScrubberPainter(
-                      value: value,
-                      max: widget.max,
-                      chapterStarts: widget.chapterStarts,
-                      accent: theme.accent,
-                      muted: theme.muted,
-                      background: theme.background,
-                      tickColor: theme.text.withValues(alpha: 0.55),
-                      dragging: dragging,
-                    ),
-                  ),
-                  if (dragging && widget.previewLabel != null)
-                    Positioned(
-                      left: bubbleLeft,
-                      top: 0,
-                      child: FractionalTranslation(
-                        translation: const Offset(-0.5, 0),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black87,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            widget.previewLabel?.call(_previewValue!) ?? '',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 9,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              CustomPaint(
+                size: Size.infinite,
+                painter: _ScrubberPainter(
+                  value: value,
+                  max: widget.max,
+                  chapterStarts: widget.chapterStarts,
+                  accent: theme.accent,
+                  muted: theme.muted,
+                  background: theme.background,
+                  tickColor: theme.text.withValues(alpha: 0.55),
+                  dragging: dragging,
+                ),
+              ),
+            ],
           ),
         ),
       ),

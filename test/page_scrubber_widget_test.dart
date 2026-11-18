@@ -5,7 +5,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Widget pumpScrubber(int max, ValueChanged<int> onChanged,
-    {List<int> starts = const [], String Function(int)? previewLabel}) {
+    {List<int> starts = const []}) {
   return MaterialApp(
     home: Scaffold(
       body: Center(
@@ -15,7 +15,6 @@ Widget pumpScrubber(int max, ValueChanged<int> onChanged,
           theme: ReaderTheme.sepia,
           onChanged: onChanged,
           chapterStarts: starts,
-          previewLabel: previewLabel,
           semanticLabel: 'Page 1 of ${max + 1}',
         ),
       ),
@@ -90,36 +89,9 @@ void main() {
     expect(values, [1]);
   });
 
-  testWidgets('drag shows the supplied preview label and clears it on release',
-      (tester) async {
-    await tester.pumpWidget(pumpScrubber(100, (_) {},
-        previewLabel: (v) => 'Ch 2 · p. $v'));
-    final rect = tester.getRect(find.byType(PageScrubber));
-    final gesture = await tester.startGesture(rect.center);
-    await gesture.moveBy(Offset(rect.width * 0.25, 0));
-    await tester.pump();
-    expect(find.textContaining('Ch 2 · p.'), findsOneWidget);
-    await gesture.up();
-    await tester.pump();
-    expect(find.textContaining('Ch 2 · p.'), findsNothing);
-  });
-
   testWidgets('exposes a slider semantics node', (tester) async {
     await tester.pumpWidget(pumpScrubber(100, (_) {}));
     expect(find.bySemanticsLabel('Page 1 of 101'), findsOneWidget);
-  });
-
-  testWidgets('tooltip follows the pill during drag', (tester) async {
-    await tester.pumpWidget(pumpScrubber(100, (_) {},
-        previewLabel: (v) => 'Ch 2 · p. $v'));
-    final rect = tester.getRect(find.byType(PageScrubber));
-    final gesture = await tester.startGesture(rect.center);
-    await gesture.moveBy(Offset(rect.width * 0.25, 0));
-    await tester.pump();
-    final tooltip = tester.getRect(find.textContaining('Ch 2 · p.'));
-    expect(tooltip.center.dx, closeTo(rect.left + rect.width * 0.75, 16));
-    await gesture.up();
-    await tester.pump();
   });
 
   testWidgets('semantics uses the caller value format and range actions',
