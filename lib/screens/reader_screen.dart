@@ -3825,6 +3825,7 @@ class ReaderScreenState extends State<ReaderScreen>
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                   child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       GestureDetector(
                         onTap: _toggleBrightnessMode,
