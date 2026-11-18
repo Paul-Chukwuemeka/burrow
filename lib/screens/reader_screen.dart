@@ -662,7 +662,7 @@ class ReaderScreenState extends State<ReaderScreen>
     final theme = _settings.colors;
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: theme.background,
+      backgroundColor: theme.chrome,
       showDragHandle: true,
       builder: (context) => ListenableBuilder(
         listenable: _readAloud,
@@ -3486,7 +3486,7 @@ class ReaderScreenState extends State<ReaderScreen>
       right: 16,
       bottom: 24,
       child: Material(
-        color: theme.background.withValues(alpha: 0.97),
+        color: theme.chrome,
         borderRadius: BorderRadius.circular(12),
         elevation: 6,
         child: InkWell(
@@ -3569,7 +3569,7 @@ class ReaderScreenState extends State<ReaderScreen>
       child: Column(
         children: [
           Container(
-            color: theme.background.withValues(alpha: 0.97),
+            color: theme.chrome,
             padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -3816,7 +3816,7 @@ class ReaderScreenState extends State<ReaderScreen>
           ),
           const Spacer(),
           Container(
-            color: theme.background.withValues(alpha: 0.97),
+            color: theme.chrome,
             padding: EdgeInsets.fromLTRB(
               16,
               8,

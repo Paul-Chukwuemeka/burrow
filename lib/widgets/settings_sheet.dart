@@ -289,7 +289,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
                 isExpanded: true,
                 isDense: true,
                 borderRadius: BorderRadius.circular(12),
-                dropdownColor: theme.background,
+                dropdownColor: theme.chrome,
                 selectedItemBuilder: (context) {
                   return [
                     for (final font in kReaderFonts)
@@ -762,7 +762,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
 
     return Container(
       decoration: BoxDecoration(
-        color: theme.background,
+        color: theme.chrome,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),

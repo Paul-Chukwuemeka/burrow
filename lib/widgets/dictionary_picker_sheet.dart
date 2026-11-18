@@ -58,7 +58,7 @@ class _PickerContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final outer = Theme.of(context);
     return Material(
-      color: theme.background,
+      color: theme.chrome,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),

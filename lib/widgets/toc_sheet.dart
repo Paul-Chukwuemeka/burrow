@@ -184,7 +184,7 @@ class _TocSheetContentState extends State<_TocSheetContent>
         builder: (context, scrollController) {
           return Container(
             decoration: BoxDecoration(
-              color: theme.background,
+              color: theme.chrome,
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(20),
               ),
@@ -270,7 +270,7 @@ class _TocSheetContentState extends State<_TocSheetContent>
       builder: (context, scrollController) {
         return Container(
           decoration: BoxDecoration(
-            color: theme.background,
+            color: theme.chrome,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
           ),
           child: Column(

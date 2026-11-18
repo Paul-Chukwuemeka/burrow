@@ -88,6 +88,20 @@ void main() {
       expect(r.readerTheme, ReaderThemeMode.oled);
     });
 
+    test('every reader theme has chrome distinct from the page background', () {
+      for (final mode in ReaderThemeMode.values) {
+        final theme = ReaderTheme.byMode(mode);
+        final delta = (theme.chrome.computeLuminance() -
+                theme.background.computeLuminance())
+            .abs();
+        expect(
+          delta,
+          greaterThan(0.004),
+          reason: '$mode chrome must not blend into the reading surface',
+        );
+      }
+    });
+
     test('migrates legacy dimmer: 1.0 becomes null', () {
       final r = ReaderSettings.fromJson({'dimmer': 1.0});
       expect(r.brightness, isNull);
