@@ -54,9 +54,9 @@ import '../widgets/settings_sheet.dart';
 import '../widgets/toc_sheet.dart';
 import '../widgets/toast.dart';
 
-/// Height of the top chrome bar above its safe-area inset. The player card
-/// uses this to sit below the bar when the chrome is open.
-const kTopChromeBarHeight = 124.0;
+/// Height of the bottom chrome bar above its safe-area inset. The player pill
+/// sits above the bar when the chrome is open.
+const kBottomChromeBarHeight = 80.0;
 
 /// Order in which the background pass should lay out chapters: the reader's
 /// chapter first, then forward to the end, then backward to the start.
@@ -1456,9 +1456,6 @@ class ReaderScreenState extends State<ReaderScreen>
   @visibleForTesting
   bool get debugChromeVisible => _chromeVisible;
 
-  @visibleForTesting
-  double get debugTopChromeHeight => kTopChromeBarHeight;
-
   /// Test-only: whether the document has finished parsing.
   @visibleForTesting
   bool get debugHasDocument => _doc != null;
@@ -2333,16 +2330,15 @@ class ReaderScreenState extends State<ReaderScreen>
       !_readAloudCardDismissed &&
       (_readAloud.isPlaying || _readAloud.isStopped);
 
-  /// Pins the player to the top of the reader. When chrome is open the card
-  /// sits below the top chrome bar so it never covers those controls.
+  /// Pins the player to the bottom left of the reader. When chrome is open the
+  /// pill sits above the bottom chrome bar so it never covers those controls.
   Widget _buildReadAloudCardOverlay(ReaderTheme theme) {
-    final topInset = MediaQuery.paddingOf(context).top;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return AnimatedPositioned(
       duration: const Duration(milliseconds: 180),
       curve: Curves.easeOut,
-      top: topInset + (_chromeVisible ? kTopChromeBarHeight : 8),
+      bottom: bottomInset + (_chromeVisible ? kBottomChromeBarHeight : 8),
       left: 0,
-      right: 0,
       child: ReadAloudCard(
         theme: theme,
         playing: _readAloud.isPlaying,

@@ -114,7 +114,7 @@ void main() {
     if (tmp.existsSync()) tmp.deleteSync(recursive: true);
   });
 
-  testWidgets('card appears while read aloud plays and moves below chrome',
+  testWidgets('card appears at bottom left and moves above bottom chrome',
       (tester) async {
     tester.view.devicePixelRatio = 1.0;
     tester.view.physicalSize = const Size(412, 915);
@@ -150,7 +150,8 @@ void main() {
     await tester.pump();
 
     expect(find.byType(ReadAloudCard), findsOneWidget);
-    final closedTop = tester.getTopLeft(find.byType(ReadAloudCard)).dy;
+    final closedBottom = tester.getBottomLeft(find.byType(ReadAloudCard)).dy;
+    expect(tester.getTopLeft(find.byType(ReadAloudCard)).dx, lessThan(20));
 
     await tester.tapAt(const Offset(206, 450));
     await tester.pump();
@@ -158,10 +159,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
-    final openTop = tester.getTopLeft(find.byType(ReadAloudCard)).dy;
-    final chromeBottom = tester.getBottomLeft(find.text('Book')).dy;
-    expect(openTop, greaterThan(closedTop));
-    expect(openTop, greaterThanOrEqualTo(chromeBottom - 80));
+    final openBottom = tester.getBottomLeft(find.byType(ReadAloudCard)).dy;
+    expect(openBottom, lessThan(closedBottom));
   });
 
   testWidgets('chrome play button starts read aloud when card is hidden',
@@ -283,7 +282,9 @@ void main() {
     await tester.pumpAndSettle();
 
     final before = localEngine.stops;
-    await tester.tap(find.byTooltip('Dismiss player'));
+    await tester.tap(find.byTooltip('Read aloud options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dismiss player'));
     await tester.pumpAndSettle();
 
     expect(localEngine.stops, greaterThan(before));

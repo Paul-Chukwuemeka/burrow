@@ -2,11 +2,10 @@ import 'package:burrow/models/reader_settings.dart';
 import 'package:burrow/services/read_aloud_platform.dart';
 import 'package:flutter/material.dart';
 
-/// Squircle media card shown at the top of the reader while read aloud is
-/// playing or paused.
-///
-/// The first row holds playback controls. The second row holds speed, pitch,
-/// voice and sleep timer dropdowns so the card stays compact.
+/// Short pill shown at the bottom left of the reader while read aloud is
+/// playing or paused. Play/pause and an options button stay visible; every
+/// other action lives in one menu with submenus for speed, pitch, voice and
+/// sleep timer.
 class ReadAloudCard extends StatelessWidget {
   const ReadAloudCard({
     super.key,
@@ -46,194 +45,193 @@ class ReadAloudCard extends StatelessWidget {
 
   static const _speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
   static const _buttonConstraints =
-      BoxConstraints.tightFor(width: 36, height: 40);
+      BoxConstraints.tightFor(width: 40, height: 40);
 
   @override
   Widget build(BuildContext context) {
     final iconColor = theme.text;
-    return Center(
-      child: Container(
-        key: const Key('read-aloud-card-surface'),
-        width: MediaQuery.sizeOf(context).width - 16,
-        margin: const EdgeInsets.symmetric(horizontal: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-        decoration: BoxDecoration(
-          color: theme.chrome,
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.18),
-              blurRadius: 12,
-              offset: const Offset(0, 3),
+    return Container(
+      key: const Key('read-aloud-card-surface'),
+      margin: const EdgeInsets.only(left: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+      decoration: BoxDecoration(
+        color: theme.chrome,
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.18),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            constraints: _buttonConstraints,
+            padding: EdgeInsets.zero,
+            tooltip: playing ? 'Pause' : 'Play',
+            icon: Icon(
+              playing ? Icons.pause : Icons.play_arrow,
+              color: theme.accent,
             ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              key: const Key('read-aloud-playback-row'),
+            onPressed: onTogglePlay,
+          ),
+          PopupMenuButton<void>(
+            tooltip: 'Read aloud options',
+            color: theme.chrome,
+            icon: Row(
               mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                IconButton(
-                  constraints: _buttonConstraints,
-                  padding: EdgeInsets.zero,
-                  tooltip: 'Dismiss player',
-                  icon: Icon(Icons.close, color: iconColor, size: 20),
-                  onPressed: onDismiss,
-                ),
-                IconButton(
-                  constraints: _buttonConstraints,
-                  padding: EdgeInsets.zero,
-                  tooltip: 'Previous sentence',
-                  icon: Icon(Icons.skip_previous, color: iconColor),
-                  onPressed: playing ? onPrevious : null,
-                ),
-                IconButton(
-                  constraints: _buttonConstraints,
-                  padding: EdgeInsets.zero,
-                  tooltip: playing ? 'Pause' : 'Play',
-                  icon: Icon(
-                    playing ? Icons.pause : Icons.play_arrow,
-                    color: theme.accent,
-                  ),
-                  onPressed: onTogglePlay,
-                ),
-                IconButton(
-                  constraints: _buttonConstraints,
-                  padding: EdgeInsets.zero,
-                  tooltip: 'Next sentence',
-                  icon: Icon(Icons.skip_next, color: iconColor),
-                  onPressed: playing ? onNext : null,
-                ),
-                IconButton(
-                  constraints: _buttonConstraints,
-                  padding: EdgeInsets.zero,
-                  tooltip: 'Now reading',
-                  icon: Icon(Icons.queue_music, color: iconColor),
-                  onPressed: onNowReading,
-                ),
+                Icon(Icons.chevron_left, color: iconColor),
+                Icon(Icons.chevron_right, color: iconColor),
               ],
             ),
-            Row(
-              key: const Key('read-aloud-settings-row'),
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _menu<double>(
-                  tooltip: 'Speed ${rate.toStringAsFixed(1)}×',
-                  icon: Icons.speed,
-                  iconColor: iconColor,
-                  items: [
-                    for (final value in _speeds)
-                      PopupMenuItem<double>(
-                        value: value,
-                        child: Text(
-                          '${value.toStringAsFixed(1)}×',
-                          style: TextStyle(color: theme.text),
-                        ),
-                      ),
-                  ],
-                  onSelected: onRateChanged,
-                ),
-                _menu<double>(
-                  tooltip: 'Pitch ${pitch.toStringAsFixed(1)}×',
-                  icon: Icons.tune,
-                  iconColor: iconColor,
-                  items: [
-                    for (final value in _speeds)
-                      PopupMenuItem<double>(
-                        value: value,
-                        child: Text(
-                          '${value.toStringAsFixed(1)}×',
-                          style: TextStyle(color: theme.text),
-                        ),
-                      ),
-                  ],
-                  onSelected: onPitchChanged,
-                ),
-                _menu<String?>(
-                  tooltip: 'Voice',
-                  icon: Icons.record_voice_over,
-                  iconColor: iconColor,
-                  items: [
-                    PopupMenuItem<String?>(
-                      value: null,
+            itemBuilder: (_) => [
+              _action(
+                label: 'Previous sentence',
+                onTap: playing ? onPrevious : null,
+                theme: theme,
+              ),
+              _action(
+                label: 'Next sentence',
+                onTap: playing ? onNext : null,
+                theme: theme,
+              ),
+              _action(
+                label: 'Now reading',
+                onTap: onNowReading,
+                theme: theme,
+              ),
+              _submenu<double>(
+                label: 'Speed ${rate.toStringAsFixed(1)}×',
+                theme: theme,
+                items: [
+                  for (final value in _speeds)
+                    PopupMenuItem<double>(
+                      value: value,
                       child: Text(
-                        'System default',
+                        '${value.toStringAsFixed(1)}×',
                         style: TextStyle(color: theme.text),
                       ),
                     ),
-                    ...voices.map(
-                      (v) => PopupMenuItem<String?>(
-                        value: v.name,
-                        child: Text(
-                          v.label,
-                          style: TextStyle(color: theme.text),
-                        ),
+                ],
+                onSelected: onRateChanged,
+              ),
+              _submenu<double>(
+                label: 'Pitch ${pitch.toStringAsFixed(1)}×',
+                theme: theme,
+                items: [
+                  for (final value in _speeds)
+                    PopupMenuItem<double>(
+                      value: value,
+                      child: Text(
+                        '${value.toStringAsFixed(1)}×',
+                        style: TextStyle(color: theme.text),
                       ),
                     ),
-                  ],
-                  onSelected: onVoiceChanged,
-                ),
-                _menu<Duration?>(
-                  tooltip: 'Sleep timer',
-                  icon: Icons.timer_outlined,
-                  iconColor: iconColor,
-                  items: const [
-                    PopupMenuItem<Duration?>(
-                      value: null,
-                      child: Text('Cancel sleep timer'),
+                ],
+                onSelected: onPitchChanged,
+              ),
+              _submenu<String?>(
+                label: 'Voice',
+                theme: theme,
+                items: [
+                  PopupMenuItem<String?>(
+                    value: null,
+                    child: Text(
+                      'System default',
+                      style: TextStyle(color: theme.text),
                     ),
-                    PopupMenuItem<Duration?>(
-                      value: Duration(minutes: 5),
-                      child: Text('Stop in 5 minutes'),
+                  ),
+                  ...voices.map(
+                    (v) => PopupMenuItem<String?>(
+                      value: v.name,
+                      child: Text(
+                        v.label,
+                        style: TextStyle(color: theme.text),
+                      ),
                     ),
-                    PopupMenuItem<Duration?>(
-                      value: Duration(minutes: 10),
-                      child: Text('Stop in 10 minutes'),
-                    ),
-                    PopupMenuItem<Duration?>(
-                      value: Duration(minutes: 15),
-                      child: Text('Stop in 15 minutes'),
-                    ),
-                    PopupMenuItem<Duration?>(
-                      value: Duration(minutes: 30),
-                      child: Text('Stop in 30 minutes'),
-                    ),
-                    PopupMenuItem<Duration?>(
-                      value: Duration(days: -1),
-                      child: Text('Stop at chapter end'),
-                    ),
-                  ],
-                  // A negative duration is the "stop at chapter end" sentinel.
-                  onSelected: onSleepTimerChanged,
-                ),
-              ],
-            ),
-          ],
-        ),
+                  ),
+                ],
+                onSelected: onVoiceChanged,
+              ),
+              _submenu<Duration?>(
+                label: 'Sleep timer',
+                theme: theme,
+                items: const [
+                  PopupMenuItem<Duration?>(
+                    value: null,
+                    child: Text('Cancel sleep timer'),
+                  ),
+                  PopupMenuItem<Duration?>(
+                    value: Duration(minutes: 5),
+                    child: Text('Stop in 5 minutes'),
+                  ),
+                  PopupMenuItem<Duration?>(
+                    value: Duration(minutes: 10),
+                    child: Text('Stop in 10 minutes'),
+                  ),
+                  PopupMenuItem<Duration?>(
+                    value: Duration(minutes: 15),
+                    child: Text('Stop in 15 minutes'),
+                  ),
+                  PopupMenuItem<Duration?>(
+                    value: Duration(minutes: 30),
+                    child: Text('Stop in 30 minutes'),
+                  ),
+                  PopupMenuItem<Duration?>(
+                    value: Duration(days: -1),
+                    child: Text('Stop at chapter end'),
+                  ),
+                ],
+                // A negative duration is the "stop at chapter end" sentinel.
+                onSelected: onSleepTimerChanged,
+              ),
+              _action(
+                label: 'Dismiss player',
+                onTap: onDismiss,
+                theme: theme,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  Widget _menu<T>({
-    required String tooltip,
-    required IconData icon,
-    required Color iconColor,
+  PopupMenuItem<void> _action({
+    required String label,
+    required VoidCallback? onTap,
+    required ReaderTheme theme,
+  }) {
+    return PopupMenuItem<void>(
+      enabled: onTap != null,
+      onTap: onTap,
+      child: Text(label, style: TextStyle(color: theme.text)),
+    );
+  }
+
+  PopupMenuItem<void> _submenu<T>({
+    required String label,
+    required ReaderTheme theme,
     required List<PopupMenuEntry<T>> items,
     required ValueChanged<T> onSelected,
   }) {
-    return PopupMenuButton<T>(
-      tooltip: tooltip,
-      color: theme.chrome,
-      onSelected: onSelected,
-      itemBuilder: (context) => items,
-      child: SizedBox(
-        width: 36,
-        height: 40,
-        child: Center(child: Icon(icon, color: iconColor)),
+    return PopupMenuItem<void>(
+      child: PopupMenuButton<T>(
+        padding: EdgeInsets.zero,
+        color: theme.chrome,
+        onSelected: onSelected,
+        itemBuilder: (context) => items,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(label, style: TextStyle(color: theme.text)),
+            Icon(Icons.arrow_right, color: theme.text),
+          ],
+        ),
       ),
     );
   }
