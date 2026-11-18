@@ -164,6 +164,54 @@ void main() {
     expect(openTop, greaterThanOrEqualTo(chromeBottom - 80));
   });
 
+  testWidgets('chrome play button starts read aloud when card is hidden',
+      (tester) async {
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(412, 915);
+    addTearDown(tester.view.reset);
+    addTearDown(() => tester.pumpWidget(const SizedBox()));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ReaderScreen(
+          book: book,
+          library: library,
+          readAloudEngine: engine,
+        ),
+      ),
+    );
+    for (var i = 0; i < 100; i++) {
+      if (tester
+          .state<ReaderScreenState>(find.byType(ReaderScreen))
+          .debugHasDocument) {
+        break;
+      }
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    final state = tester.state<ReaderScreenState>(find.byType(ReaderScreen));
+    for (var i = 0; i < 200; i++) {
+      if (state.debugAllReady && state.debugHasController) break;
+      await tester.pump();
+    }
+    await tester.tapAt(const Offset(206, 450));
+    await tester.pump();
+    await tester.tapAt(const Offset(206, 450));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(find.byType(ReadAloudCard), findsNothing);
+    expect(find.byTooltip('Read aloud'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Read aloud'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ReadAloudCard), findsOneWidget);
+    expect(find.byTooltip('Read aloud'), findsNothing);
+  });
+
   testWidgets('card stays visible when narration is paused', (tester) async {
     tester.view.devicePixelRatio = 1.0;
     tester.view.physicalSize = const Size(412, 915);

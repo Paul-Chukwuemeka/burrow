@@ -517,30 +517,34 @@ class ReaderScreenState extends State<ReaderScreen>
   Future<void> _toggleReadAloud() async {
     if (_readAloud.isPlaying) {
       await _readAloud.stop();
-    } else if (_readAloud.isStopped) {
-      await _readAloud.resume();
-    } else {
-      final ref = _refAt(_flatPage);
-      if (_doc == null || ref == null) return;
-      final hasCheckpoint = _settings.readAloudBookId == _book.id;
-      final chapter = hasCheckpoint
-          ? _settings.readAloudChapter.clamp(0, _doc!.chapters.length - 1)
-          : ref.$1;
-      final offset = hasCheckpoint
-          ? _settings.readAloudOffset.clamp(
-              0,
-              _doc!.chapters[chapter].body.length,
-            )
-          : _paginators[ref.$1].pages[ref.$2].start;
-      // The native bridge is recreated on each app launch, while the chosen
-      // voice is persisted with reader settings. Restore it before speaking.
-      _sleepAtChapterEnd = false;
-      await _startReadAloud(
-        _doc!.chapters[chapter].body,
-        startOffset: offset,
-        chapter: chapter,
-      );
+      return;
     }
+    // Starting or resuming from the chrome brings the player card back.
+    if (mounted) setState(() => _readAloudCardDismissed = false);
+    if (_readAloud.isStopped) {
+      await _readAloud.resume();
+      return;
+    }
+    final ref = _refAt(_flatPage);
+    if (_doc == null || ref == null) return;
+    final hasCheckpoint = _settings.readAloudBookId == _book.id;
+    final chapter = hasCheckpoint
+        ? _settings.readAloudChapter.clamp(0, _doc!.chapters.length - 1)
+        : ref.$1;
+    final offset = hasCheckpoint
+        ? _settings.readAloudOffset.clamp(
+            0,
+            _doc!.chapters[chapter].body.length,
+          )
+        : _paginators[ref.$1].pages[ref.$2].start;
+    // The native bridge is recreated on each app launch, while the chosen
+    // voice is persisted with reader settings. Restore it before speaking.
+    _sleepAtChapterEnd = false;
+    await _startReadAloud(
+      _doc!.chapters[chapter].body,
+      startOffset: offset,
+      chapter: chapter,
+    );
   }
 
   Future<void> _startReadAloud(
@@ -3662,6 +3666,12 @@ class ReaderScreenState extends State<ReaderScreen>
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                     const Spacer(),
+                    if (_showReadAloud && !_showReadAloudCard)
+                      IconButton(
+                        icon: Icon(Icons.play_arrow, color: theme.text),
+                        tooltip: 'Read aloud',
+                        onPressed: _toggleReadAloud,
+                      ),
                     if (_showToc)
                       IconButton(
                         icon: Icon(Icons.toc, color: theme.text),
