@@ -39,9 +39,15 @@ class PageScrubber extends StatefulWidget {
 class _PageScrubberState extends State<PageScrubber> {
   final GlobalKey _key = GlobalKey();
   int? _previewValue;
-  bool _hasMoved = false;
+  int? _lastCommitted;
 
   int get _displayValue => _previewValue ?? widget.value;
+
+  @override
+  void didUpdateWidget(covariant PageScrubber oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value) _lastCommitted = null;
+  }
 
   int _clampToDomain(int value) {
     if (value < widget.min) return widget.min;
@@ -53,26 +59,33 @@ class _PageScrubberState extends State<PageScrubber> {
       widget.semanticValueLabel?.call(value) ?? '${value + 1}';
 
   void _commit(int value) {
+    // A tap and the drag recognizer can both deliver pointer-up; commit once.
+    if (_lastCommitted == value) return;
+    _lastCommitted = value;
     if (value != widget.value) widget.onChanged?.call(value);
   }
 
-  void _updateFromGlobal(Offset globalPosition, {bool fromDragStart = false}) {
+  int? _valueFromGlobal(Offset globalPosition) {
     final box = _key.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return;
+    if (box == null || !box.hasSize) return null;
     final local = box.globalToLocal(globalPosition);
     final geometry = ScrubberGeometry(
       max: widget.max,
       chapterStarts: widget.chapterStarts,
     );
-    final next = geometry.valueAtOffset(local.dx, box.size.width);
-    if (next != _previewValue) {
-      if (fromDragStart) {
-        _hasMoved = false;
-      } else {
-        _hasMoved = true;
-      }
-      setState(() => _previewValue = next);
-    }
+    return _clampToDomain(geometry.valueAtOffset(local.dx, box.size.width));
+  }
+
+  void _commitAt(Offset globalPosition) {
+    final value = _valueFromGlobal(globalPosition);
+    if (mounted) setState(() => _previewValue = null);
+    if (value != null) _commit(value);
+  }
+
+  void _updateFromGlobal(Offset globalPosition) {
+    final next = _valueFromGlobal(globalPosition);
+    if (next == null || next == _previewValue) return;
+    setState(() => _previewValue = next);
   }
 
   @override
@@ -95,19 +108,15 @@ class _PageScrubberState extends State<PageScrubber> {
         child: GestureDetector(
           key: _key,
           behavior: HitTestBehavior.opaque,
-          onHorizontalDragStart: (details) => _updateFromGlobal(
-                details.globalPosition,
-                fromDragStart: true,
-              ),
+          onTapUp: (details) => _commitAt(details.globalPosition),
+          onHorizontalDragStart: (details) =>
+              _updateFromGlobal(details.globalPosition),
           onHorizontalDragUpdate: (details) =>
               _updateFromGlobal(details.globalPosition),
           onHorizontalDragEnd: (_) {
             final preview = _previewValue;
-            if (_hasMoved && preview != null && preview != widget.value) {
-              widget.onChanged?.call(preview);
-            }
-            _hasMoved = false;
             if (mounted) setState(() => _previewValue = null);
+            if (preview != null) _commit(preview);
           },
           child: LayoutBuilder(
             builder: (context, constraints) {
