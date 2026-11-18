@@ -55,6 +55,7 @@ class AppTheme {
 class ReaderTheme {
   const ReaderTheme({
     required this.background,
+    required this.chrome,
     required this.text,
     required this.muted,
     required this.accent,
@@ -63,6 +64,14 @@ class ReaderTheme {
   });
 
   final Color background;
+
+  /// Surface color for the reader chrome (top/bottom bars) and bottom sheets.
+  ///
+  /// This is a gentle wash of the theme's [accent], deliberately a step away
+  /// from [background] so those surfaces read as distinct UI instead of
+  /// blending into the page being read.
+  final Color chrome;
+
   final Color text;
   final Color muted;
   final Color accent;
@@ -79,6 +88,7 @@ class ReaderTheme {
 
   static const ReaderTheme light = ReaderTheme(
     background: Color(0xFFFAFAF7),
+    chrome: Color(0xFFE9EFE9),
     text: Color(0xFF1A1A1A),
     muted: Color(0xFF8A8A85),
     accent: Color(0xFF2E6E4E),
@@ -88,6 +98,7 @@ class ReaderTheme {
 
   static const ReaderTheme sepia = ReaderTheme(
     background: Color(0xFFF4E8D1),
+    chrome: Color(0xFFEDDFC8),
     text: Color(0xFF3B2F20),
     muted: Color(0xFF96825F),
     accent: Color(0xFF9C5B2B),
@@ -97,6 +108,7 @@ class ReaderTheme {
 
   static const ReaderTheme dark = ReaderTheme(
     background: Color(0xFF121212),
+    chrome: Color(0xFF1D2420),
     text: Color(0xFFCFCFC8),
     muted: Color(0xFF6E6E68),
     accent: Color(0xFF7FB894),
@@ -106,6 +118,7 @@ class ReaderTheme {
 
   static const ReaderTheme oled = ReaderTheme(
     background: Color(0xFF000000),
+    chrome: Color(0xFF0C120E),
     text: Color(0xFFE6E6E1),
     muted: Color(0xFF6E6E6A),
     accent: Color(0xFF7FB894),
@@ -115,6 +128,7 @@ class ReaderTheme {
 
   static const ReaderTheme dusk = ReaderTheme(
     background: Color(0xFF1A1A2E),
+    chrome: Color(0xFF232B38),
     text: Color(0xFFC8C8D4),
     muted: Color(0xFF6E6E80),
     accent: Color(0xFF7FB894),

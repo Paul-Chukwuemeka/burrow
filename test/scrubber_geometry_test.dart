@@ -46,12 +46,15 @@ void main() {
     expect(scrubberTargetFor(17, chapterReady: true, chapterStart: 10), 17);
   });
 
-  test('visibleTicks skips the first start and hides all ticks above 20 chapters', () {
+  test('visibleTicks skips the first start and keeps ticks for long books', () {
     expect(
       ScrubberGeometry(max: 40, chapterStarts: [0, 10, 25]).visibleTicks(),
       [10, 25],
     );
     final many = List<int>.generate(21, (i) => i * 2);
-    expect(ScrubberGeometry(max: 100, chapterStarts: many).visibleTicks(), isEmpty);
+    expect(
+      ScrubberGeometry(max: 100, chapterStarts: many).visibleTicks(),
+      many.skip(1).toList(),
+    );
   });
 }

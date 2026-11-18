@@ -152,10 +152,24 @@ class _TocSheetContentState extends State<_TocSheetContent>
   late final TabController _tabController;
   late final ValueNotifier<int> _notesCount;
 
+  // Decided when the sheet opens. A count that drops to zero while the sheet
+  // is open (deleting the last note) keeps its tab so Undo stays reachable;
+  // the tab disappears the next time the sheet is opened.
+  late final bool _showBookmarks;
+  late final bool _showNotes;
+
+  /// Bounds of the visible sheet, used to tell backdrop taps from sheet taps.
+  final _sheetKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _showBookmarks = widget.bookmarks.isNotEmpty;
+    _showNotes = widget.highlightTab.highlights.isNotEmpty;
+    _tabController = TabController(
+      length: 1 + (_showBookmarks ? 1 : 0) + (_showNotes ? 1 : 0),
+      vsync: this,
+    );
     _notesCount = ValueNotifier(widget.highlightTab.highlights.length);
   }
 
@@ -171,63 +185,107 @@ class _TocSheetContentState extends State<_TocSheetContent>
     builder: (context, count, _) => Tab(text: 'Notes $count'),
   );
 
+  /// Tabs in the same order as their TabBarView children. The first tab
+  /// (Outline/Contents) is always present; empty Bookmarks/Notes are omitted
+  /// for this sheet's lifetime.
+  List<Widget> _tabs(String firstLabel) {
+    final tabs = <Widget>[Tab(text: firstLabel)];
+    if (_showBookmarks) tabs.add(const Tab(text: 'Bookmarks'));
+    if (_showNotes) tabs.add(_notesTab());
+    return tabs;
+  }
+
+  /// Splice these into the sheet's own Column: Expanded needs the bounded
+  /// height the sheet gives its direct children, not a nested Column.
+  List<Widget> _tabbed(
+    ReaderTheme theme,
+    List<Widget> tabs,
+    List<Widget> views,
+  ) => [
+    TabBar(
+      controller: _tabController,
+      labelColor: theme.accent,
+      unselectedLabelColor: theme.muted,
+      indicatorColor: theme.accent,
+      tabs: tabs,
+    ),
+    const Divider(height: 1),
+    Expanded(
+      child: TabBarView(controller: _tabController, children: views),
+    ),
+  ];
+
+  /// The modal sheet's transparent Material spans the whole screen and eats
+  /// taps meant for the barrier. A translucent target over the full area
+  /// checks each tap against the visible sheet's bounds and dismisses only
+  /// taps that land on the shaded backdrop.
+  Widget _withBackdrop(Widget sheet) => Stack(
+    fit: StackFit.expand,
+    alignment: Alignment.bottomCenter,
+    children: [
+      Positioned.fill(
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTapUp: (details) {
+            final renderObject = _sheetKey.currentContext?.findRenderObject();
+            if (renderObject is! RenderBox) return;
+            final rect =
+                renderObject.localToGlobal(Offset.zero) & renderObject.size;
+            if (!rect.contains(details.globalPosition)) {
+              Navigator.of(context).pop();
+            }
+          },
+        ),
+      ),
+      sheet,
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = widget.settings.colors;
 
     // PDF mode: show outline + bookmarks.
     if (widget.isPdf) {
-      return DraggableScrollableSheet(
-        initialChildSize: 0.6,
-        minChildSize: 0.3,
-        maxChildSize: 0.9,
-        builder: (context, scrollController) {
-          return Container(
-            decoration: BoxDecoration(
-              color: theme.background,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(20),
+      return _withBackdrop(
+        DraggableScrollableSheet(
+          initialChildSize: 0.6,
+          minChildSize: 0.3,
+          maxChildSize: 0.9,
+          builder: (context, scrollController) {
+            return Container(
+              key: _sheetKey,
+              decoration: BoxDecoration(
+                color: theme.chrome,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(20),
+                ),
               ),
-            ),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 12, bottom: 8),
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: theme.muted.withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(2),
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12, bottom: 8),
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: theme.muted.withValues(alpha: 0.5),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
-                ),
-                TabBar(
-                  controller: _tabController,
-                  labelColor: theme.accent,
-                  unselectedLabelColor: theme.muted,
-                  indicatorColor: theme.accent,
-                  tabs: [
-                    const Tab(text: 'Outline'),
-                    const Tab(text: 'Bookmarks'),
-                    _notesTab(),
-                  ],
-                ),
-                const Divider(height: 1),
-                Expanded(
-                  child: TabBarView(
-                    controller: _tabController,
-                    children: [
-                      _PdfOutlineList(
-                        outline: widget.outline,
-                        currentPage: widget.currentPage,
-                        theme: theme,
-                        scrollController: scrollController,
-                        onJump: (pageNumber) {
-                          Navigator.of(context).pop();
-                          widget.onJumpPdf?.call(pageNumber);
-                        },
-                      ),
+                  ..._tabbed(theme, _tabs('Outline'), [
+                    _PdfOutlineList(
+                      outline: widget.outline,
+                      currentPage: widget.currentPage,
+                      theme: theme,
+                      scrollController: scrollController,
+                      onJump: (pageNumber) {
+                        Navigator.of(context).pop();
+                        widget.onJumpPdf?.call(pageNumber);
+                      },
+                    ),
+                    if (_showBookmarks)
                       _BookmarksList(
                         bookmarks: widget.bookmarks,
                         chapters: const [],
@@ -239,19 +297,19 @@ class _TocSheetContentState extends State<_TocSheetContent>
                         },
                         onDelete: widget.onDeleteBookmark,
                       ),
+                    if (_showNotes)
                       _HighlightsList(
                         tab: widget.highlightTab,
                         count: _notesCount,
                         theme: theme,
                         scrollController: scrollController,
                       ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
+                  ]),
+                ],
+              ),
+            );
+          },
+        ),
       );
     }
 
@@ -263,62 +321,51 @@ class _TocSheetContentState extends State<_TocSheetContent>
       }
     }
 
-    return DraggableScrollableSheet(
-      initialChildSize: 0.6,
-      minChildSize: 0.3,
-      maxChildSize: 0.9,
-      builder: (context, scrollController) {
-        return Container(
-          decoration: BoxDecoration(
-            color: theme.background,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          child: Column(
-            children: [
-              // Drag handle.
-              Padding(
-                padding: const EdgeInsets.only(top: 12, bottom: 8),
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: theme.muted.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(2),
+    return _withBackdrop(
+      DraggableScrollableSheet(
+        initialChildSize: 0.6,
+        minChildSize: 0.3,
+        maxChildSize: 0.9,
+        builder: (context, scrollController) {
+          return Container(
+            key: _sheetKey,
+            decoration: BoxDecoration(
+              color: theme.chrome,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(20),
+              ),
+            ),
+            child: Column(
+              children: [
+                // Drag handle.
+                Padding(
+                  padding: const EdgeInsets.only(top: 12, bottom: 8),
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: theme.muted.withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              // Tab bar.
-              TabBar(
-                controller: _tabController,
-                labelColor: theme.accent,
-                unselectedLabelColor: theme.muted,
-                indicatorColor: theme.accent,
-                tabs: [
-                  const Tab(text: 'Contents'),
-                  const Tab(text: 'Bookmarks'),
-                  _notesTab(),
-                ],
-              ),
-              const Divider(height: 1),
-              // Tab content.
-              Expanded(
-                child: TabBarView(
-                  controller: _tabController,
-                  children: [
-                    // Contents tab.
-                    _ContentsList(
-                      titled: titled,
-                      paginators: widget.paginators,
-                      readiness: widget.readiness,
-                      currentIndex: widget.currentIndex,
-                      theme: theme,
-                      scrollController: scrollController,
-                      onJump: (chapterIndex) {
-                        Navigator.of(context).pop();
-                        widget.onJump?.call(chapterIndex);
-                      },
-                    ),
-                    // Bookmarks tab.
+                // Tab bar and content.
+                ..._tabbed(theme, _tabs('Contents'), [
+                  // Contents tab.
+                  _ContentsList(
+                    titled: titled,
+                    paginators: widget.paginators,
+                    readiness: widget.readiness,
+                    currentIndex: widget.currentIndex,
+                    theme: theme,
+                    scrollController: scrollController,
+                    onJump: (chapterIndex) {
+                      Navigator.of(context).pop();
+                      widget.onJump?.call(chapterIndex);
+                    },
+                  ),
+                  // Bookmarks tab.
+                  if (_showBookmarks)
                     _BookmarksList(
                       bookmarks: widget.bookmarks,
                       chapters: widget.chapters,
@@ -330,19 +377,19 @@ class _TocSheetContentState extends State<_TocSheetContent>
                       },
                       onDelete: widget.onDeleteBookmark,
                     ),
+                  if (_showNotes)
                     _HighlightsList(
                       tab: widget.highlightTab,
                       count: _notesCount,
                       theme: theme,
                       scrollController: scrollController,
                     ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+                ]),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

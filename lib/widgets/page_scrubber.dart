@@ -14,21 +14,25 @@ class PageScrubber extends StatefulWidget {
     required this.value,
     required this.max,
     required this.theme,
-    required this.onChanged,
+    this.onChanged,
     this.min = 0,
     this.chapterStarts = const <int>[],
-    this.previewLabel,
     this.semanticLabel,
     this.semanticValueLabel,
+    this.height = 24,
   });
+
+  /// Height of the scrubber's touch target. The track is painted centred in
+  /// this box, so callers can make the bottom chrome taller without changing
+  /// the track geometry.
+  final double height;
 
   final int value;
   final int max;
   final ReaderTheme theme;
-  final ValueChanged<int> onChanged;
+  final ValueChanged<int>? onChanged;
   final int min;
   final List<int> chapterStarts;
-  final String Function(int value)? previewLabel;
   final String? semanticLabel;
   final String Function(int value)? semanticValueLabel;
 
@@ -39,9 +43,15 @@ class PageScrubber extends StatefulWidget {
 class _PageScrubberState extends State<PageScrubber> {
   final GlobalKey _key = GlobalKey();
   int? _previewValue;
-  bool _hasMoved = false;
+  int? _lastCommitted;
 
   int get _displayValue => _previewValue ?? widget.value;
+
+  @override
+  void didUpdateWidget(covariant PageScrubber oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value) _lastCommitted = null;
+  }
 
   int _clampToDomain(int value) {
     if (value < widget.min) return widget.min;
@@ -53,26 +63,33 @@ class _PageScrubberState extends State<PageScrubber> {
       widget.semanticValueLabel?.call(value) ?? '${value + 1}';
 
   void _commit(int value) {
-    if (value != widget.value) widget.onChanged(value);
+    // A tap and the drag recognizer can both deliver pointer-up; commit once.
+    if (_lastCommitted == value) return;
+    _lastCommitted = value;
+    if (value != widget.value) widget.onChanged?.call(value);
   }
 
-  void _updateFromGlobal(Offset globalPosition, {bool fromDragStart = false}) {
+  int? _valueFromGlobal(Offset globalPosition) {
     final box = _key.currentContext?.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return;
+    if (box == null || !box.hasSize) return null;
     final local = box.globalToLocal(globalPosition);
     final geometry = ScrubberGeometry(
       max: widget.max,
       chapterStarts: widget.chapterStarts,
     );
-    final next = geometry.valueAtOffset(local.dx, box.size.width);
-    if (next != _previewValue) {
-      if (fromDragStart) {
-        _hasMoved = false;
-      } else {
-        _hasMoved = true;
-      }
-      setState(() => _previewValue = next);
-    }
+    return _clampToDomain(geometry.valueAtOffset(local.dx, box.size.width));
+  }
+
+  void _commitAt(Offset globalPosition) {
+    final value = _valueFromGlobal(globalPosition);
+    if (mounted) setState(() => _previewValue = null);
+    if (value != null) _commit(value);
+  }
+
+  void _updateFromGlobal(Offset globalPosition) {
+    final next = _valueFromGlobal(globalPosition);
+    if (next == null || next == _previewValue) return;
+    setState(() => _previewValue = next);
   }
 
   @override
@@ -91,75 +108,37 @@ class _PageScrubberState extends State<PageScrubber> {
       onIncrease: () => _commit(increased),
       onDecrease: () => _commit(decreased),
       child: SizedBox(
-        height: 24,
+        height: widget.height,
         child: GestureDetector(
           key: _key,
           behavior: HitTestBehavior.opaque,
-          onHorizontalDragStart: (details) => _updateFromGlobal(
-                details.globalPosition,
-                fromDragStart: true,
-              ),
+          onTapUp: (details) => _commitAt(details.globalPosition),
+          onHorizontalDragStart: (details) =>
+              _updateFromGlobal(details.globalPosition),
           onHorizontalDragUpdate: (details) =>
               _updateFromGlobal(details.globalPosition),
           onHorizontalDragEnd: (_) {
             final preview = _previewValue;
-            if (_hasMoved && preview != null && preview != widget.value) {
-              widget.onChanged(preview);
-            }
-            _hasMoved = false;
             if (mounted) setState(() => _previewValue = null);
+            if (preview != null) _commit(preview);
           },
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final fraction = widget.max <= 0
-                  ? 0.0
-                  : (value / widget.max).toDouble();
-              final bubbleLeft = (fraction * constraints.maxWidth)
-                  .clamp(0.0, constraints.maxWidth)
-                  .toDouble();
-              return Stack(
-                alignment: Alignment.center,
-                children: [
-                  CustomPaint(
-                    size: Size.infinite,
-                    painter: _ScrubberPainter(
-                      value: value,
-                      max: widget.max,
-                      chapterStarts: widget.chapterStarts,
-                      accent: theme.accent,
-                      muted: theme.muted,
-                      background: theme.background,
-                      dragging: dragging,
-                    ),
-                  ),
-                  if (dragging && widget.previewLabel != null)
-                    Positioned(
-                      left: bubbleLeft,
-                      top: 0,
-                      child: FractionalTranslation(
-                        translation: const Offset(-0.5, 0),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black87,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            widget.previewLabel!(_previewValue!),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 9,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              CustomPaint(
+                size: Size.infinite,
+                painter: _ScrubberPainter(
+                  value: value,
+                  max: widget.max,
+                  chapterStarts: widget.chapterStarts,
+                  accent: theme.accent,
+                  muted: theme.muted,
+                  background: theme.background,
+                  tickColor: theme.text.withValues(alpha: 0.55),
+                  dragging: dragging,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -175,6 +154,7 @@ class _ScrubberPainter extends CustomPainter {
     required this.accent,
     required this.muted,
     required this.background,
+    required this.tickColor,
     required this.dragging,
   });
 
@@ -184,6 +164,7 @@ class _ScrubberPainter extends CustomPainter {
   final Color accent;
   final Color muted;
   final Color background;
+  final Color tickColor;
   final bool dragging;
 
   @override
@@ -192,7 +173,7 @@ class _ScrubberPainter extends CustomPainter {
     double xFor(int v) => max <= 0 ? 0.0 : (v / max) * size.width;
     final centerY = size.height / 2;
 
-    final track = Rect.fromLTWH(0, centerY - 2, size.width, 4);
+    final track = Rect.fromLTWH(0, centerY - 1.5, size.width, 3);
     canvas.drawRRect(
       RRect.fromRectAndRadius(track, const Radius.circular(2)),
       Paint()..color = muted.withValues(alpha: 0.3),
@@ -202,7 +183,7 @@ class _ScrubberPainter extends CustomPainter {
     if (fillWidth > 0) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(0, centerY - 2, fillWidth, 4),
+          Rect.fromLTWH(0, centerY - 1.5, fillWidth, 3),
           const Radius.circular(2),
         ),
         Paint()..color = accent,
@@ -215,9 +196,9 @@ class _ScrubberPainter extends CustomPainter {
       final end = xFor(band.end);
       final bandRect = Rect.fromLTWH(
         start,
-        centerY - 4.5,
+        centerY - 3.5,
         (end - start).clamp(2.0, size.width),
-        9,
+        7,
       );
       final rounded = RRect.fromRectAndRadius(bandRect, const Radius.circular(3));
       canvas.drawRRect(rounded, Paint()..color = accent.withValues(alpha: 0.16));
@@ -232,8 +213,8 @@ class _ScrubberPainter extends CustomPainter {
 
     for (final start in geometry.visibleTicks()) {
       canvas.drawRect(
-        Rect.fromLTWH(xFor(start) - 1, centerY - 4.5, 2, 9),
-        Paint()..color = muted,
+        Rect.fromLTWH(xFor(start) - 1, centerY - 4, 2, 8),
+        Paint()..color = tickColor,
       );
     }
 
@@ -272,5 +253,6 @@ class _ScrubberPainter extends CustomPainter {
       oldDelegate.dragging != dragging ||
       oldDelegate.accent != accent ||
       oldDelegate.muted != muted ||
-      oldDelegate.background != background;
+      oldDelegate.background != background ||
+      oldDelegate.tickColor != tickColor;
 }

@@ -595,7 +595,7 @@ void main() {
       expect(_pageCount(tester), greaterThan(before));
     });
 
-    testWidgets('reader chrome shows book and chapter progress on the scrubber',
+    testWidgets('reader chrome shows book progress without a bottom text row',
         (tester) async {
       await openReader(tester);
       final size = tester.getSize(find.byType(PageView));
@@ -603,14 +603,58 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
 
-      expect(find.byType(PageScrubber), findsOneWidget);
-      expect(find.textContaining('% of chapter'), findsOneWidget);
-      expect(find.textContaining('Book '), findsOneWidget);
+      expect(find.byType(PageScrubber), findsNWidgets(2));
+      expect(find.textContaining('% of chapter'), findsNothing);
+      expect(find.textContaining('Page 1 of '), findsNothing);
+      expect(find.textContaining('Book '), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Text && RegExp(r'^\d+%$').hasMatch(w.data ?? ''),
+        ),
+        findsWidgets,
+      );
 
+      final pageScrubber = find.byWidgetPredicate(
+        (w) => w is PageScrubber && w.semanticLabel == 'Page scrubber',
+      );
+      final rect = tester.getRect(pageScrubber);
+      final gesture = await tester.startGesture(rect.center);
+      await gesture.moveBy(Offset(rect.width * 0.25, 0));
+      await tester.pump();
+      expect(find.textContaining('p. '), findsNothing);
+      await gesture.up();
+      await tester.pump();
+    });
+
+    testWidgets('tapping the brightness track sets brightness', (tester) async {
+      await openReader(tester);
       final state = _readerState(tester);
-      final label = state.debugScrubberPreviewLabel(state.debugFlatStart[1]);
-      expect(label, contains('Ch 2'));
-      expect(label, contains('p. '));
+      state.widget.library.settings.brightness = 0.5;
+      state.debugApplySettingsChange();
+      await tester.pump();
+
+      final size = tester.getSize(find.byType(PageView));
+      await tester.tapAt(Offset(size.width * 0.5, size.height * 0.5));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      // The brightness scrubber is in the top chrome, before the page one.
+      final brightness = find.byType(PageScrubber).first;
+      final rect = tester.getRect(brightness);
+      final icon = tester.getRect(find.byIcon(Icons.brightness_low));
+      expect(
+        rect.left - icon.right,
+        greaterThanOrEqualTo(8),
+        reason: 'the scrubber should not sit flush against the brightness icon',
+      );
+      await tester.tapAt(Offset(rect.left + rect.width * 0.75, rect.center.dy));
+      await tester.pump();
+
+      expect(
+        state.widget.library.settings.brightness,
+        greaterThan(0.6),
+        reason: 'tapping near the right end should raise brightness',
+      );
     });
 
     testWidgets('reader layout ignores the app-wide text size scale', (

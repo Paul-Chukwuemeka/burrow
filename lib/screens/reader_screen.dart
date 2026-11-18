@@ -48,10 +48,15 @@ import '../widgets/book_cover.dart';
 import '../widgets/comic_image.dart';
 import '../widgets/highlight_actions_sheet.dart';
 import '../widgets/page_scrubber.dart';
+import '../widgets/read_aloud_card.dart';
 import '../widgets/scrubber_geometry.dart';
 import '../widgets/settings_sheet.dart';
 import '../widgets/toc_sheet.dart';
 import '../widgets/toast.dart';
+
+/// Height of the top chrome bar above its safe-area inset. The player card
+/// uses this to sit below the bar when the chrome is open.
+const kTopChromeBarHeight = 124.0;
 
 /// Order in which the background pass should lay out chapters: the reader's
 /// chapter first, then forward to the end, then backward to the start.
@@ -73,10 +78,15 @@ class ReaderScreen extends StatefulWidget {
     required this.book,
     required this.library,
     this.heroTag,
+    this.readAloudEngine,
   });
 
   final Book book;
   final LibraryService library;
+
+  /// Optional speech engine. Tests inject a fake; the app uses the Android
+  /// platform engine.
+  final ReadAloudEngine? readAloudEngine;
 
   /// Hero tag matching the library cover that launched this screen; drives
   /// the shared-element cover morph. Null when opened without one (e.g. from
@@ -262,6 +272,13 @@ class ReaderScreenState extends State<ReaderScreen>
   // Read aloud only consumes reflowable chapter bodies (EPUB/TXT).
   late final ReadAloudPlayer _readAloud;
   int? _readAloudChapter;
+
+  /// The player card is visible only while read aloud is active or paused and
+  /// the reader has not dismissed it. Dismiss stops narration and sets this.
+  bool _readAloudCardDismissed = false;
+
+  /// Loaded once for the voice dropdown on the player card.
+  List<ReadAloudVoice> _readAloudVoices = const [];
   bool _advancingReadAloud = false;
   Timer? _readAloudCheckpointDebounce;
   Timer? _sleepTimer;
@@ -331,11 +348,15 @@ class ReaderScreenState extends State<ReaderScreen>
     _searchCtrl.addListener(() {
       if (mounted) setState(() {});
     });
-    _readAloud = ReadAloudPlayer(engine: ReadAloudPlatform());
-    _readAloud.addListener(() {
-      _onReadAloudChanged();
-      if (mounted) setState(() {});
-    });
+    _readAloud = ReadAloudPlayer(
+      engine: widget.readAloudEngine ?? ReadAloudPlatform(),
+    );
+    unawaited(
+      _readAloud.listVoices().then((voices) {
+        if (mounted) setState(() => _readAloudVoices = voices);
+      }).catchError((_) {}),
+    );
+    _readAloud.addListener(_onReadAloudNotified);
     _selection.addListener(_onSelectionChanged);
     _bookmarkCtrl.addListener(() {
       if (mounted) setState(() {});
@@ -465,6 +486,7 @@ class ReaderScreenState extends State<ReaderScreen>
     _searchCtrl.dispose();
     _readAloudCheckpointDebounce?.cancel();
     _sleepTimer?.cancel();
+    _readAloud.removeListener(_onReadAloudNotified);
     unawaited(_readAloud.stop());
     _readAloud.dispose();
     _selection.removeListener(_onSelectionChanged);
@@ -526,6 +548,7 @@ class ReaderScreenState extends State<ReaderScreen>
     required int startOffset,
     int? chapter,
   }) async {
+    _readAloudCardDismissed = false;
     _readAloudChapter = chapter;
     await _readAloud.setMediaMetadata(
       title: _book.title,
@@ -564,6 +587,11 @@ class ReaderScreenState extends State<ReaderScreen>
     if (text == null || text.trim().isEmpty) return;
     _sleepAtChapterEnd = false;
     await _startReadAloud(text, startOffset: 0);
+  }
+
+  void _onReadAloudNotified() {
+    _onReadAloudChanged();
+    if (mounted) setState(() {});
   }
 
   void _onReadAloudChanged() {
@@ -664,7 +692,7 @@ class ReaderScreenState extends State<ReaderScreen>
     final theme = _settings.colors;
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: theme.background,
+      backgroundColor: theme.chrome,
       showDragHandle: true,
       builder: (context) => ListenableBuilder(
         listenable: _readAloud,
@@ -701,36 +729,6 @@ class ReaderScreenState extends State<ReaderScreen>
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                     style: TextStyle(color: theme.text, height: 1.35),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      IconButton(
-                        iconSize: 32,
-                        tooltip: 'Previous sentence',
-                        onPressed: _readAloud.isPlaying
-                            ? () => unawaited(_readAloud.skipBySentence(-1))
-                            : null,
-                        icon: Icon(Icons.skip_previous, color: theme.text),
-                      ),
-                      IconButton.filled(
-                        iconSize: 36,
-                        tooltip: _readAloud.isPlaying ? 'Pause' : 'Resume',
-                        onPressed: _toggleReadAloud,
-                        icon: Icon(
-                          _readAloud.isPlaying ? Icons.pause : Icons.play_arrow,
-                        ),
-                      ),
-                      IconButton(
-                        iconSize: 32,
-                        tooltip: 'Next sentence',
-                        onPressed: _readAloud.isPlaying
-                            ? () => unawaited(_readAloud.skipBySentence(1))
-                            : null,
-                        icon: Icon(Icons.skip_next, color: theme.text),
-                      ),
-                    ],
                   ),
                 ],
               ),
@@ -1446,6 +1444,17 @@ class ReaderScreenState extends State<ReaderScreen>
   @visibleForTesting
   void debugApplySettingsChange() => _onSettingsChanged();
 
+  /// Test-only: starts read aloud on a short fixed sentence.
+  @visibleForTesting
+  Future<void> debugStartReadAloud() =>
+      _readAloud.start('One. Two.', startOffset: 0);
+
+  @visibleForTesting
+  bool get debugChromeVisible => _chromeVisible;
+
+  @visibleForTesting
+  double get debugTopChromeHeight => kTopChromeBarHeight;
+
   /// Test-only: whether the document has finished parsing.
   @visibleForTesting
   bool get debugHasDocument => _doc != null;
@@ -1480,8 +1489,6 @@ class ReaderScreenState extends State<ReaderScreen>
   int get debugReadyCount => _paginationReady.where((r) => r).length;
   @visibleForTesting
   List<int> get debugFlatStart => _flatStart;
-  @visibleForTesting
-  String debugScrubberPreviewLabel(int value) => _scrubberPreviewLabel(value);
 
   /// Per-page measured line heights of [chapter]'s live paginator (parallel to
   /// its pages). Test-only diagnostic for image-measurement mismatches.
@@ -2304,6 +2311,8 @@ class ReaderScreenState extends State<ReaderScreen>
         child: Stack(
           children: [
             body,
+            if (_showReadAloudCard)
+              _buildReadAloudCardOverlay(theme),
             if (widget.heroTag != null)
               Hero(
                 tag: widget.heroTag!,
@@ -2313,6 +2322,64 @@ class ReaderScreenState extends State<ReaderScreen>
         ),
       ),
     );
+  }
+
+  bool get _showReadAloudCard =>
+      _showReadAloud &&
+      !_readAloudCardDismissed &&
+      (_readAloud.isPlaying || _readAloud.isStopped);
+
+  /// Pins the player to the top of the reader. When chrome is open the card
+  /// sits below the top chrome bar so it never covers those controls.
+  Widget _buildReadAloudCardOverlay(ReaderTheme theme) {
+    final topInset = MediaQuery.paddingOf(context).top;
+    return AnimatedPositioned(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
+      top: topInset + (_chromeVisible ? kTopChromeBarHeight : 8),
+      left: 0,
+      right: 0,
+      child: ReadAloudCard(
+        theme: theme,
+        playing: _readAloud.isPlaying,
+        rate: _settings.readAloudRate,
+        pitch: _settings.readAloudPitch,
+        voice: _settings.readAloudVoice,
+        voices: _readAloudVoices,
+        onTogglePlay: _toggleReadAloud,
+        onPrevious: () => unawaited(_readAloud.skipBySentence(-1)),
+        onNext: () => unawaited(_readAloud.skipBySentence(1)),
+        onDismiss: _dismissReadAloudCard,
+        onNowReading: _showNowReadingSheet,
+        onRateChanged: (rate) {
+          setState(() => _settings.readAloudRate = rate);
+          _onSettingsChanged();
+        },
+        onPitchChanged: (pitch) {
+          setState(() => _settings.readAloudPitch = pitch);
+          _onSettingsChanged();
+        },
+        onVoiceChanged: _setReadAloudVoice,
+        onSleepTimerChanged: (duration) => _setSleepTimer(
+          duration != null && duration.isNegative ? null : duration,
+          endOfChapter: duration?.isNegative ?? false,
+        ),
+      ),
+    );
+  }
+
+  void _dismissReadAloudCard() {
+    setState(() => _readAloudCardDismissed = true);
+    _sleepTimer?.cancel();
+    _sleepAtChapterEnd = false;
+    unawaited(_readAloud.stop());
+  }
+
+  Future<void> _setReadAloudVoice(String? name) async {
+    final applied = await _readAloud.setVoice(name);
+    if (!applied || !mounted) return;
+    setState(() => _settings.readAloudVoice = name);
+    _onSettingsChanged();
   }
 
   // ------------------------------- PDF ---------------------------------------
@@ -2514,7 +2581,7 @@ class ReaderScreenState extends State<ReaderScreen>
             ),
             scrubberBookPercent: _pdfCtrl.pdfPageCount == 0
                 ? '-/-'
-                : 'Book ${((_pdfCtrl.pdfPage / _pdfCtrl.pdfPageCount) * 100).round()}%',
+                : '${((_pdfCtrl.pdfPage / _pdfCtrl.pdfPageCount) * 100).round()}%',
             scrubberSemanticLabel: 'Page scrubber',
             scrubberMin: 1,
             scrubberSemanticValueLabel: (v) =>
@@ -2696,7 +2763,7 @@ class ReaderScreenState extends State<ReaderScreen>
             ),
             scrubberBookPercent: _comicCtrl.comicPageCount == 0
                 ? '-/-'
-                : 'Book ${(((_comicCtrl.comicPage + 1) / _comicCtrl.comicPageCount) * 100).round()}%',
+                : '${(((_comicCtrl.comicPage + 1) / _comicCtrl.comicPageCount) * 100).round()}%',
             scrubberSemanticLabel: 'Page scrubber',
             scrubberMin: 1,
             scrubberSemanticValueLabel: (v) =>
@@ -2789,7 +2856,7 @@ class ReaderScreenState extends State<ReaderScreen>
             ),
             scrubberBookPercent: _comicCtrl.comicPageCount == 0
                 ? '-/-'
-                : 'Book ${(((_comicCtrl.comicPage + 1) / _comicCtrl.comicPageCount) * 100).round()}%',
+                : '${(((_comicCtrl.comicPage + 1) / _comicCtrl.comicPageCount) * 100).round()}%',
             scrubberSemanticLabel: 'Page scrubber',
             scrubberMin: 1,
             scrubberSemanticValueLabel: (v) =>
@@ -3104,13 +3171,10 @@ class ReaderScreenState extends State<ReaderScreen>
                 centerLabel: _pageLabel(),
                 sliderMax: (itemCount - 1).clamp(0, 1 << 30),
                 sliderValue: _flatPage.clamp(0, itemCount - 1),
-                sliderLabel: 'Page ${_flatPage + 1} of $_flatPageCount',
                 scrubberChapterStarts: _flatStart,
                 scrubberBookPercent: _flatPageCount == 0
                     ? '-/-'
-                    : 'Book ${((_flatPage + 1) / _flatPageCount * 100).round()}%',
-                scrubberChapterPercent: _chapterPercentLabel(),
-                scrubberPreviewLabel: _scrubberPreviewLabel,
+                    : '${((_flatPage + 1) / _flatPageCount * 100).round()}%',
                 scrubberSemanticLabel: 'Page scrubber',
                 scrubberSemanticValueLabel: (v) =>
                     'Page ${v + 1} of $_flatPageCount',
@@ -3385,90 +3449,29 @@ class ReaderScreenState extends State<ReaderScreen>
     return '${_flatPage + 1} / $_flatPageCount';
   }
 
-  String? _chapterPercentLabel() {
-    final ref = _refAt(_flatPage);
-    if (ref == null || ref.$1 >= _paginators.length) return null;
-    final pages = _paginators[ref.$1].pages.length;
-    if (pages <= 0) return null;
-    return '${(((ref.$2 + 1) / pages) * 100).round()}% of chapter';
-  }
-
-  String _scrubberPreviewLabel(int flatValue) {
-    final doc = _doc;
-    final ref = _refAt(flatValue);
-    if (ref == null || doc == null || ref.$1 >= doc.chapters.length) {
-      return 'Page ${flatValue + 1}';
-    }
-    final chapter = ref.$1;
-    final target = scrubberTargetFor(
-      flatValue,
-      chapterReady: _isChapterReady(chapter),
-      chapterStart: _flatStart[chapter],
-    );
-    final title = doc.chapters[chapter].title;
-    final shortTitle = title.length > 24
-        ? '${title.substring(0, 23)}…'
-        : title;
-    return 'Ch ${chapter + 1} · $shortTitle · p. ${target + 1}';
-  }
-
   void _showGoToPageDialog() {
-    final theme = _settings.colors;
-    final controller = TextEditingController();
     final maxPage = _isPdf
         ? _pdfCtrl.pdfPageCount
         : (_isComic ? _comicCtrl.comicPageCount : _flatPageCount);
-    void goToPage(BuildContext dialogContext) {
-      final page = int.tryParse(controller.text);
-      if (page != null && page >= 1 && page <= maxPage) {
-        Navigator.of(dialogContext).pop();
-        if (_isPdf) {
-          _jumpToPdfPage(page);
-        } else if (_isComic) {
-          _comicCtrl.jumpToPage(
-            page - 1,
-            verticalViewportHeight: MediaQuery.sizeOf(context).height,
-          );
-        } else {
-          _pageController?.jumpToPage(page - 1);
-        }
-      }
-    }
-
-    showDialog(
+    showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: theme.background,
-        title: Text('Go to page', style: TextStyle(color: theme.text)),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          autofocus: true,
-          style: TextStyle(color: theme.text),
-          decoration: InputDecoration(
-            hintText: '1–$maxPage',
-            hintStyle: TextStyle(color: theme.muted),
-            enabledBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: theme.muted),
-            ),
-            focusedBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: theme.accent),
-            ),
-          ),
-          onSubmitted: (_) => goToPage(ctx),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text('Cancel', style: TextStyle(color: theme.muted)),
-          ),
-          TextButton(
-            onPressed: () => goToPage(ctx),
-            child: Text('Go', style: TextStyle(color: theme.accent)),
-          ),
-        ],
+      builder: (_) => _GoToPageDialog(
+        theme: _settings.colors,
+        maxPage: maxPage,
+        onSubmit: (page) {
+          if (_isPdf) {
+            _jumpToPdfPage(page);
+          } else if (_isComic) {
+            _comicCtrl.jumpToPage(
+              page - 1,
+              verticalViewportHeight: MediaQuery.sizeOf(context).height,
+            );
+          } else {
+            _pageController?.jumpToPage(page - 1);
+          }
+        },
       ),
-    ).then((_) => controller.dispose());
+    );
   }
 
   // ------------------------------ Chrome -------------------------------------
@@ -3545,7 +3548,7 @@ class ReaderScreenState extends State<ReaderScreen>
       right: 16,
       bottom: 24,
       child: Material(
-        color: theme.background.withValues(alpha: 0.97),
+        color: theme.chrome,
         borderRadius: BorderRadius.circular(12),
         elevation: 6,
         child: InkWell(
@@ -3594,16 +3597,28 @@ class ReaderScreenState extends State<ReaderScreen>
     );
   }
 
+  static const _brightnessSteps = 19;
+
+  double _brightnessForStep(int step) =>
+      kMinBrightness + (step / _brightnessSteps) * (1 - kMinBrightness);
+
+  int _stepForBrightness(double brightness) {
+    final clamped = brightness.clamp(kMinBrightness, 1.0);
+    final step = (((clamped - kMinBrightness) / (1 - kMinBrightness)) *
+            _brightnessSteps)
+        .round();
+    if (step < 0) return 0;
+    if (step > _brightnessSteps) return _brightnessSteps;
+    return step;
+  }
+
   Widget _chrome({
     required String centerLabel,
     required int sliderMax,
     required int sliderValue,
-    String? sliderLabel,
     required ValueChanged<int> onSliderChanged,
     List<int> scrubberChapterStarts = const <int>[],
     String? scrubberBookPercent,
-    String? scrubberChapterPercent,
-    String Function(int value)? scrubberPreviewLabel,
     String? scrubberSemanticLabel,
     int scrubberMin = 0,
     String Function(int value)? scrubberSemanticValueLabel,
@@ -3635,7 +3650,7 @@ class ReaderScreenState extends State<ReaderScreen>
       child: Column(
         children: [
           Container(
-            color: theme.background.withValues(alpha: 0.97),
+            color: theme.chrome,
             padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -3668,77 +3683,6 @@ class ReaderScreenState extends State<ReaderScreen>
                               : theme.text,
                         ),
                         onPressed: _bookmarkCtrl.toggleBookmark,
-                      ),
-                    if (_showReadAloud)
-                      IconButton(
-                        icon: Icon(
-                          _readAloud.isPlaying
-                              ? Icons.stop_circle_outlined
-                              : _readAloud.isStopped
-                              ? Icons.play_circle_outline
-                              : Icons.volume_up_outlined,
-                          color: _readAloud.isPlaying
-                              ? theme.accent
-                              : theme.text,
-                        ),
-                        tooltip: _readAloud.isPlaying
-                            ? 'Stop read aloud'
-                            : _readAloud.isStopped
-                            ? 'Resume read aloud'
-                            : _settings.readAloudBookId == _book.id
-                            ? 'Resume audiobook'
-                            : 'Read aloud',
-                        onPressed: _toggleReadAloud,
-                      ),
-                    if (_showReadAloud &&
-                        (_readAloud.isPlaying || _readAloud.isStopped))
-                      IconButton(
-                        icon: Icon(Icons.queue_music, color: theme.text),
-                        tooltip: 'Now reading',
-                        onPressed: _showNowReadingSheet,
-                      ),
-                    if (_showReadAloud &&
-                        (_readAloud.isPlaying || _readAloud.isStopped))
-                      PopupMenuButton<Duration?>(
-                        icon: Icon(
-                          _sleepTimer != null || _sleepAtChapterEnd
-                              ? Icons.timer
-                              : Icons.timer_outlined,
-                          color: theme.text,
-                        ),
-                        tooltip: 'Sleep timer',
-                        onSelected: (duration) => _setSleepTimer(
-                          duration != null && duration.isNegative
-                              ? null
-                              : duration,
-                          endOfChapter: duration?.isNegative ?? false,
-                        ),
-                        itemBuilder: (context) => [
-                          const PopupMenuItem(
-                            value: null,
-                            child: Text('Cancel sleep timer'),
-                          ),
-                          const PopupMenuItem(
-                            value: Duration(minutes: 5),
-                            child: Text('Stop in 5 minutes'),
-                          ),
-                          const PopupMenuItem(
-                            value: Duration(minutes: 10),
-                            child: Text('Stop in 10 minutes'),
-                          ),
-                          const PopupMenuItem(
-                            value: Duration(minutes: 15),
-                            child: Text('Stop in 15 minutes'),
-                          ),
-                          const PopupMenuItem(
-                            value: Duration(minutes: 30),
-                            child: Text('Stop in 30 minutes'),
-                          ),
-                          PopupMenuItem<Duration?>(
-                            value: const Duration(days: -1),
-                            child: const Text('Stop at chapter end'),
-                          ),
-                        ],
                       ),
                     if (_isComic)
                       IconButton(
@@ -3787,8 +3731,6 @@ class ReaderScreenState extends State<ReaderScreen>
                         context,
                         settings: _settings,
                         onChanged: _onSettingsChanged,
-                        listReadAloudVoices: _readAloud.listVoices,
-                        setReadAloudVoice: _readAloud.setVoice,
                         format: _book.format,
                         onPdfFitWidth: _isPdf
                             ? () => _pdfCtrl.pdfController.goToPage(
@@ -3822,6 +3764,7 @@ class ReaderScreenState extends State<ReaderScreen>
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                   child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       GestureDetector(
                         onTap: _toggleBrightnessMode,
@@ -3833,33 +3776,33 @@ class ReaderScreenState extends State<ReaderScreen>
                           size: 20,
                         ),
                       ),
+                      const SizedBox(width: 12),
                       Expanded(
-                        child: SliderTheme(
-                          data: SliderThemeData(
-                            activeTrackColor: theme.accent,
-                            thumbColor: theme.accent,
-                            inactiveTrackColor: theme.muted.withValues(
-                              alpha: 0.3,
-                            ),
-                          ),
-                          child: Slider(
-                            value: (_settings.brightness ?? 1.0).clamp(
+                        child: PageScrubber(
+                          value: _stepForBrightness(
+                            (_settings.brightness ?? 1.0).clamp(
                               kMinBrightness,
                               1.0,
                             ),
-                            min: kMinBrightness,
-                            max: 1.0,
-                            divisions: 19,
-                            onChanged: _settings.brightness == null
-                                ? null
-                                : (v) => setState(() {
-                                    _settings.brightness = v;
-                                    BrightnessController.instance.apply(v);
-                                  }),
-                            onChangeEnd: (_) => _onSettingsChanged(),
                           ),
+                          max: _brightnessSteps,
+                          theme: theme,
+                          onChanged: _settings.brightness == null
+                              ? null
+                              : (step) {
+                                  final level = _brightnessForStep(step);
+                                  setState(() {
+                                    _settings.brightness = level;
+                                    BrightnessController.instance.apply(level);
+                                  });
+                                  _onSettingsChanged();
+                                },
+                          semanticLabel: 'Brightness',
+                          semanticValueLabel: (step) =>
+                              '${(_brightnessForStep(step) * 100).round()}% brightness',
                         ),
                       ),
+                      const SizedBox(width: 8),
                       SizedBox(
                         width: 44,
                         child: GestureDetector(
@@ -3882,7 +3825,7 @@ class ReaderScreenState extends State<ReaderScreen>
           ),
           const Spacer(),
           Container(
-            color: theme.background.withValues(alpha: 0.97),
+            color: theme.chrome,
             padding: EdgeInsets.fromLTRB(
               16,
               8,
@@ -3899,13 +3842,13 @@ class ReaderScreenState extends State<ReaderScreen>
                 GestureDetector(
                   onTap: _showGoToPageDialog,
                   child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Expanded(
+                      Flexible(
                         child: Text(
                           '$centerLabel$issuesLabel',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
@@ -3916,10 +3859,10 @@ class ReaderScreenState extends State<ReaderScreen>
                       if (!inSeries && scrubberBookPercent != null)
                         Text(
                           scrubberBookPercent,
-                          style: TextStyle(fontSize: 12, color: theme.muted),
+                          style: TextStyle(fontSize: 11, color: theme.muted),
                         ),
-                      // Issue navigation lives just above the slider, on the
-                      // right. Disabled at either end of the series.
+                      // Issue navigation lives just above the scrubber, on
+                      // the right. Disabled at either end of the series.
                       if (inSeries) ...[
                         IconButton(
                           icon: Icon(
@@ -3955,36 +3898,21 @@ class ReaderScreenState extends State<ReaderScreen>
                     children: [
                       Text(
                         scrubberBookPercent,
-                        style: TextStyle(fontSize: 12, color: theme.muted),
+                        style: TextStyle(fontSize: 11, color: theme.muted),
                       ),
                     ],
                   ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 PageScrubber(
+                  height: 40,
                   value: sliderValue,
                   max: sliderMax,
                   theme: theme,
                   onChanged: onSliderChanged,
                   chapterStarts: scrubberChapterStarts,
-                  previewLabel: scrubberPreviewLabel,
                   semanticLabel: scrubberSemanticLabel,
                   min: scrubberMin,
                   semanticValueLabel: scrubberSemanticValueLabel,
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        sliderLabel ?? '',
-                        style: TextStyle(fontSize: 12, color: theme.muted),
-                      ),
-                    ),
-                    if (scrubberChapterPercent != null)
-                      Text(
-                        scrubberChapterPercent,
-                        style: TextStyle(fontSize: 12, color: theme.muted),
-                      ),
-                  ],
                 ),
               ],
             ),
@@ -4888,6 +4816,81 @@ class _CoverIntroOverlayState extends State<_CoverIntroOverlay>
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "Go to page" dialog.
+///
+/// The controller is owned by this widget's state rather than by the caller:
+/// disposing it when the `showDialog` future completes (the start of the pop)
+/// leaves a still-mounted `TextField` watching a disposed controller, which
+/// crashes on any rebuild during the pop animation or a hot reload.
+class _GoToPageDialog extends StatefulWidget {
+  const _GoToPageDialog({
+    required this.theme,
+    required this.maxPage,
+    required this.onSubmit,
+  });
+
+  final ReaderTheme theme;
+  final int maxPage;
+  final ValueChanged<int> onSubmit;
+
+  @override
+  State<_GoToPageDialog> createState() => _GoToPageDialogState();
+}
+
+class _GoToPageDialogState extends State<_GoToPageDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final page = int.tryParse(_controller.text);
+    if (page != null && page >= 1 && page <= widget.maxPage) {
+      Navigator.of(context).pop();
+      widget.onSubmit(page);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = widget.theme;
+    return AlertDialog(
+      backgroundColor: theme.background,
+      title: Text('Go to page', style: TextStyle(color: theme.text)),
+      content: TextField(
+        controller: _controller,
+        keyboardType: TextInputType.number,
+        autofocus: true,
+        style: TextStyle(color: theme.text),
+        decoration: InputDecoration(
+          hintText: '1–${widget.maxPage}',
+          hintStyle: TextStyle(color: theme.muted),
+          enabledBorder: UnderlineInputBorder(
+            borderSide: BorderSide(color: theme.muted),
+          ),
+          focusedBorder: UnderlineInputBorder(
+            borderSide: BorderSide(color: theme.accent),
+          ),
+        ),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text('Cancel', style: TextStyle(color: theme.muted)),
+        ),
+        TextButton(
+          onPressed: _submit,
+          child: Text('Go', style: TextStyle(color: theme.accent)),
+        ),
+      ],
     );
   }
 }
