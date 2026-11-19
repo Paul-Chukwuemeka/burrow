@@ -157,6 +157,21 @@ void main() {
       expect(notifications, 1);
     });
 
+    testWidgets('theme dot hit box covers the full 48dp', (tester) async {
+      final settings = ReaderSettings(readerTheme: ReaderThemeMode.sepia);
+      await _pumpSheet(tester, settings: settings, onChanged: () {});
+
+      final box = find.ancestor(
+        of: find.byIcon(Icons.dark_mode_outlined),
+        matching: find.byType(ConstrainedBox),
+      ).first;
+      final rect = tester.getRect(box);
+      await tester.tapAt(rect.topLeft + const Offset(2, 2));
+      await tester.pumpAndSettle();
+
+      expect(settings.readerTheme, ReaderThemeMode.dark);
+    });
+
     testWidgets('keep-screen-on and volume-key switches notify once each', (
       tester,
     ) async {

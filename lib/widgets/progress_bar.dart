@@ -2,6 +2,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../theme/motion.dart';
+
 /// Material 3 Expressive inspired reading-progress bar.
 ///
 /// A smooth, fully-rounded linear progress indicator with a thick track.
@@ -30,7 +32,9 @@ class SegmentedProgressBar extends StatelessWidget {
     final clamped = value.clamp(0.0, 1.0);
     return TweenAnimationBuilder<double>(
       tween: Tween(end: clamped),
-      duration: animate ? const Duration(milliseconds: 600) : Duration.zero,
+      duration: animate
+          ? motionDuration(context, const Duration(milliseconds: 600))
+          : Duration.zero,
       curve: Easing.emphasizedDecelerate,
       builder: (context, animated, _) => CustomPaint(
         size: Size.fromHeight(height),

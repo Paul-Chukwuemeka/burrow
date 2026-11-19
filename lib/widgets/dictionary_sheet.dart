@@ -85,7 +85,7 @@ class _DictionaryContentState extends State<_DictionaryContent> {
 
   @override
   Widget build(BuildContext context) {
-    final bg = widget.theme.chrome;
+    final bg = readerColorScheme(widget.theme).surfaceContainerLow;
     final text = widget.theme.text;
     final muted = widget.theme.muted;
     final accent = widget.theme.accent;

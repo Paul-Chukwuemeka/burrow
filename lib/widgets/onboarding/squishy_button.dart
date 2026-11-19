@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/burrow_tokens.dart';
+import '../../theme/motion.dart';
 
 enum CtaVariant { filled, outlined, text, disabled }
 
@@ -21,6 +22,12 @@ class SquishyState extends State<Squishy> with SingleTickerProviderStateMixin {
     vsync: this,
     duration: const Duration(milliseconds: 160),
   );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _press.duration = motionDuration(context, const Duration(milliseconds: 160));
+  }
 
   @override
   void dispose() {

@@ -2,7 +2,10 @@
 
 Implementation status: **shipped** on `lib/screens/library_screen.dart` and
 supporting files. This document is the component/behaviour contract behind the
-code; every named token or widget below is real and test-enforced.
+code. The named tokens and widgets below are real. Tests enforce placeholder
+ink contrast, the 48dp filter-chip target, and tile semantics. Shape, type and
+motion values are held in `lib/theme/burrow_tokens.dart` and
+`lib/theme/motion.dart` rather than asserted in tests.
 
 Run `flutter run` and toggle platform dark mode to review light/dark.
 
@@ -20,7 +23,7 @@ Verification checklist against §1 bugs, visible in both themes:
 | Truncated filename cruft | `_OceanofPDF.com_The_Forever_Hero_by_John_Doe.pdf` → "The Forever Hero"; cleanup at import time *and* lazily at display time for legacy entries; titles ellipsize at 2 lines | `utils/book_title.dart`, `Book.displayTitle` |
 | No progress bar in grid | Thin segmented bar over the cover once reading starts; "New" books show no bar and no "0%" | `_CoverArea`, convention below |
 | Cards lack containment | Tiles are tonal cards (`surfaceContainerLow`) with medium squircle + hairline outline + soft shadow | `_BookTile` |
-| Bare header | Wordmark row: primary squircle mark + "burrow" in Roboto Flex w800 | `_BurrowHeader` |
+| Bare header | Wordmark row: primary squircle mark + "burrow" in the app UI font (Inter by default) at w800 | `_BurrowHeader` |
 
 **Progress convention (one rule everywhere):**
 
@@ -100,7 +103,13 @@ roles from it. Saturation budget:
 - Grid progress bars are neutral white-on-scrim so they never compete with
   the primary actions.
 
-### Type scale (Roboto Flex variable font, bundled)
+### Type scale (M3 roles via the app UI font)
+
+Visible text uses the M3 `TextTheme` roles. `BurrowType` in
+`lib/theme/burrow_tokens.dart` holds the matching size tokens for the few
+places that need a raw size. The default UI font is Inter, with Roboto,
+Source Sans 3, Public Sans and Atkinson Hyperlegible available in Settings.
+No variable font is bundled.
 
 | Role | Spec |
 | --- | --- |
@@ -115,7 +124,10 @@ roles from it. Saturation budget:
 
 ## Deliverable 4 — Motion Storyboard
 
-All timings use Material easing (`Easing.emphasized*`).
+Key transitions use Material easing (`Easing.emphasized*`). Expressive press
+feedback uses `Curves.easeOutBack` for the springy squish. All durations pass
+through `motionDuration`, which collapses them to zero when the platform
+requests reduced motion.
 
 1. **Opening a book** — press grid card: spring compress ×0.96 (90ms down /
    220ms easeOutBack release) → cover lifts out of the card as a **Hero

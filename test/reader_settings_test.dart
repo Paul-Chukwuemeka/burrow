@@ -178,6 +178,47 @@ void main() {
     });
   });
 
+  group('Reader M3 color scheme', () {
+    test('reader schemes are M3 tonal schemes derived from each accent', () {
+      final light = readerColorScheme(ReaderTheme.light);
+      final sepia = readerColorScheme(ReaderTheme.sepia);
+      final dark = readerColorScheme(ReaderTheme.dark);
+
+      expect(light.primary, isNot(sepia.primary));
+      expect(light.brightness, Brightness.light);
+      expect(sepia.brightness, Brightness.light);
+      expect(dark.brightness, Brightness.dark);
+      expect(light.primaryContainer, isNot(light.surface));
+    });
+  });
+
+  group('ReaderTheme muted text contrast', () {
+    double contrast(Color a, Color b) {
+      final la = a.computeLuminance();
+      final lb = b.computeLuminance();
+      final hi = la > lb ? la : lb;
+      final lo = la > lb ? lb : la;
+      return (hi + 0.05) / (lo + 0.05);
+    }
+
+    for (final mode in ReaderThemeMode.values) {
+      test('${mode.name} muted clears AA on chrome and page', () {
+        final theme = ReaderTheme.byMode(mode);
+        expect(
+          contrast(
+            theme.muted,
+            readerColorScheme(theme).surfaceContainerLow,
+          ),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(
+          contrast(theme.muted, theme.background),
+          greaterThanOrEqualTo(4.5),
+        );
+      });
+    }
+  });
+
   group('ReaderTheme selection contrast', () {
     double contrast(Color a, Color b) {
       final la = a.computeLuminance();

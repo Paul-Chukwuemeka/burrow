@@ -9,6 +9,8 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_version.dart';
+import '../theme/touch_target.dart';
+import '../theme/motion.dart';
 import '../models/reader_settings.dart';
 import '../services/backup_service.dart';
 import '../services/dictionary_router.dart';
@@ -307,7 +309,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               IconButton(
                 icon: const Icon(Icons.remove_circle_outline),
                 iconSize: 20,
-                visualDensity: VisualDensity.compact,
+                tooltip: 'Decrease text size',
+                constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
                 onPressed: _s.uiTextScale > ReaderSettings.uiTextScaleRange.$1
                     ? () => _update(() {
                         final step =
@@ -335,7 +338,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               IconButton(
                 icon: const Icon(Icons.add_circle_outline),
                 iconSize: 20,
-                visualDensity: VisualDensity.compact,
+                tooltip: 'Increase text size',
+                constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
                 onPressed: _s.uiTextScale < ReaderSettings.uiTextScaleRange.$2
                     ? () => _update(() {
                         final step =
@@ -625,18 +629,18 @@ class _ThemeGrid extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: () => onSelect(mode),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+        duration: motionDuration(context, const Duration(milliseconds: 220)),
         curve: Easing.emphasizedDecelerate,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLow,
-          borderRadius: Burrow.r(18),
+          borderRadius: Burrow.r(Burrow.shapeMd),
         ),
         child: Column(
           children: [
             AnimatedScale(
               scale: isSel ? 1.06 : 1,
-              duration: const Duration(milliseconds: 220),
+              duration: motionDuration(context, const Duration(milliseconds: 220)),
               curve: Curves.easeOutBack,
               child: Container(
                 height: 72,

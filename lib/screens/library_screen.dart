@@ -15,6 +15,8 @@ import '../services/scan_service.dart';
 import '../services/dictionary_router.dart';
 import '../services/share_intent_service.dart';
 import '../theme/burrow_tokens.dart';
+import '../theme/touch_target.dart';
+import '../theme/motion.dart';
 import '../utils/book_title.dart';
 import '../utils/date_format.dart';
 import '../utils/file_size.dart';
@@ -1167,7 +1169,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                       style: TextStyle(
                         color: scheme.onPrimaryContainer,
                         fontWeight: FontWeight.w700,
-                        fontSize: 14,
+                        fontSize: BurrowType.bodyMedium,
                       ),
                     ),
                   ),
@@ -1794,7 +1796,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                   ignoring: !_fabOpen,
                   child: AnimatedOpacity(
                     opacity: _fabOpen ? 1 : 0,
-                    duration: const Duration(milliseconds: 220),
+                    duration: motionDuration(context, const Duration(milliseconds: 220)),
                     curve: Curves.easeOut,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
@@ -2449,6 +2451,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                         children: [
                           IconButton(
                             icon: const Icon(Icons.arrow_back_rounded),
+                            tooltip: 'Close search',
                             onPressed: () => setState(() {
                               _searchOpen = false;
                               _query = '';
@@ -2654,29 +2657,31 @@ class _LibraryScreenState extends State<LibraryScreen>
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
       child: Align(
         alignment: Alignment.centerLeft,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(999),
-          onTap: () => SettingsScreen.show(context, library: widget.library),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.folder_outlined,
-                  size: 16,
-                  color: scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  '$name only',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+        child: withMinTouchTarget(
+          InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: () => SettingsScreen.show(context, library: widget.library),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.folder_outlined,
+                    size: 16,
                     color: scheme.onSurfaceVariant,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 6),
+                  Text(
+                    '$name only',
+                    style: TextStyle(
+                      fontSize: BurrowType.bodySmall,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -2724,7 +2729,7 @@ class _LibraryScreenState extends State<LibraryScreen>
           shape: RoundedRectangleBorder(borderRadius: Burrow.r(Burrow.shapeLg)),
           child: AnimatedRotation(
             turns: _fabOpen ? 0.125 : 0,
-            duration: const Duration(milliseconds: 260),
+            duration: motionDuration(context, const Duration(milliseconds: 260)),
             curve: Curves.easeOutBack,
             child: const Icon(Icons.add, size: 28),
           ),

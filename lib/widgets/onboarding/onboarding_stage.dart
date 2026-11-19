@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/motion.dart';
 
 import '../../models/reader_settings.dart';
 
@@ -80,7 +81,7 @@ Widget buildStage(
   final s = specFor(scheme, i);
 
   Widget stage = AnimatedContainer(
-    duration: const Duration(milliseconds: 540),
+    duration: motionDuration(context, const Duration(milliseconds: 540)),
     curve: Easing.emphasizedDecelerate,
     width: s.w,
     height: s.h,
@@ -97,7 +98,7 @@ Widget buildStage(
           _denGraphic(scheme)
         else
           AnimatedSwitcher(
-            duration: const Duration(milliseconds: 300),
+            duration: motionDuration(context, const Duration(milliseconds: 300)),
             child: Icon(
               s.icon,
               key: ValueKey(s.icon),
@@ -169,6 +170,16 @@ class _EntranceAnimationState extends State<_EntranceAnimation>
       ),
     );
     _ctrl.forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!shouldReduceMotion(context)) return;
+    // Restart so the zero duration replaces the simulation created in
+    // initState with the full duration.
+    _ctrl.duration = Duration.zero;
+    _ctrl.forward(from: 0);
   }
 
   @override

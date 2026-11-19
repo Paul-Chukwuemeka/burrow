@@ -22,7 +22,7 @@ Future<void> showHighlightActions(
   final hasNote = row.note.trim().isNotEmpty;
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: theme.chrome,
+    backgroundColor: readerColorScheme(theme).surfaceContainerLow,
     builder: (sheetContext) {
       void run(VoidCallback action) {
         Navigator.of(sheetContext).pop();
@@ -64,10 +64,15 @@ Future<void> showHighlightActions(
               onTap: () => run(onChangeColor),
             ),
             ListTile(
-              leading: Icon(Icons.delete_outline, color: theme.accent),
+              leading: Icon(
+                Icons.delete_outline,
+                color: Theme.of(context).colorScheme.error,
+              ),
               title: Text(
                 'Delete highlight',
-                style: TextStyle(color: theme.accent),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                ),
               ),
               onTap: () => run(onDelete),
             ),

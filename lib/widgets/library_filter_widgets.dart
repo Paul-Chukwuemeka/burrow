@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../theme/touch_target.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -32,6 +33,7 @@ class SearchField extends StatelessWidget {
               ? null
               : IconButton(
                   icon: const Icon(Icons.close_rounded, size: 20),
+                  tooltip: 'Clear search',
                   onPressed: () {
                     controller.clear();
                     onChanged('');
@@ -219,6 +221,7 @@ class FilterSheetState extends State<FilterSheet> {
                   ),
                 IconButton(
                   icon: const Icon(Icons.close_rounded),
+                  tooltip: 'Close',
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
@@ -409,20 +412,27 @@ class _CollapsibleChipWrapState extends State<_CollapsibleChipWrap> {
           ),
         ),
         if (_overflows)
-          GestureDetector(
-            onTap: _toggle,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                _expanded ? 'Show less' : 'Show more',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: Theme.of(context).colorScheme.primary,
+          Semantics(
+            button: true,
+            label: _expanded ? 'Show less' : 'Show more',
+            child: withMinTouchTarget(
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _toggle,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _expanded ? 'Show less' : 'Show more',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                 ),
               ),
             ),
           ),
+        ),
       ],
     );
   }

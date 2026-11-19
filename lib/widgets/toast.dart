@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../theme/motion.dart';
 
 import '../theme/burrow_tokens.dart';
 
@@ -125,15 +126,17 @@ class _ToastPillState extends State<_ToastPill> {
         ),
         child: AnimatedSlide(
           offset: _shown ? Offset.zero : const Offset(0, 0.6),
-          duration: _shown
-              ? BurrowToast._enterDuration
-              : BurrowToast._exitDuration,
+          duration: motionDuration(
+            context,
+            _shown ? BurrowToast._enterDuration : BurrowToast._exitDuration,
+          ),
           curve: Curves.easeOutCubic,
           child: AnimatedOpacity(
             opacity: _shown ? 1 : 0,
-            duration: _shown
-                ? BurrowToast._enterDuration
-                : BurrowToast._exitDuration,
+            duration: motionDuration(
+              context,
+              _shown ? BurrowToast._enterDuration : BurrowToast._exitDuration,
+            ),
             onEnd: () {
               if (!_shown) BurrowToast._onExitEnd();
             },
@@ -154,10 +157,16 @@ class _ToastPillState extends State<_ToastPill> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Flexible(
-                      child: Text(
-                        widget.message,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: scheme.onInverseSurface,
+                      child: Semantics(
+                        key: const Key('toast-live-region'),
+                        liveRegion: true,
+                        container: true,
+                        excludeSemantics: true,
+                        label: 'Announcement: ${widget.message}',
+                        child: Text(
+                          widget.message,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: scheme.onInverseSurface),
                         ),
                       ),
                     ),
@@ -167,9 +176,9 @@ class _ToastPillState extends State<_ToastPill> {
                         onPressed: _onActionPressed,
                         style: TextButton.styleFrom(
                           foregroundColor: scheme.inversePrimary,
-                          minimumSize: const Size(0, 36),
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          tapTargetSize: MaterialTapTargetSize.padded,
                         ),
                         child: Text(widget.actionLabel!),
                       ),

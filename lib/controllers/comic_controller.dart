@@ -12,6 +12,9 @@ import '../services/epub/epub_engine_factory.dart';
 import '../services/library_service.dart';
 
 class ComicReaderController extends ChangeNotifier {
+  /// Page-flip duration. The reader widget sets this to zero when the platform
+  /// asks for reduced motion.
+  Duration flipDuration = const Duration(milliseconds: 220);
   ComicReaderController({
     required this.book,
     required this.settings,
@@ -290,7 +293,7 @@ class ComicReaderController extends ChangeNotifier {
     if (pc == null || !pc.hasClients) return;
     pc.animateToPage(
       target,
-      duration: const Duration(milliseconds: 220),
+      duration: flipDuration,
       curve: Curves.easeOutCubic,
     );
   }
@@ -313,7 +316,7 @@ class ComicReaderController extends ChangeNotifier {
     if (pc == null || !pc.hasClients) return;
     pc.animateToPage(
       page,
-      duration: const Duration(milliseconds: 220),
+      duration: flipDuration,
       curve: Curves.easeOutCubic,
     );
   }
@@ -326,7 +329,7 @@ class ComicReaderController extends ChangeNotifier {
       unawaited(
         Scrollable.ensureVisible(
           ctx,
-          duration: const Duration(milliseconds: 220),
+          duration: flipDuration,
           curve: Curves.easeOutCubic,
           alignment: 0.0,
         ),
@@ -344,7 +347,7 @@ class ComicReaderController extends ChangeNotifier {
     }
     c.animateTo(
       (page * viewportHeight).clamp(0.0, c.position.maxScrollExtent),
-      duration: const Duration(milliseconds: 220),
+      duration: flipDuration,
       curve: Curves.easeOutCubic,
     );
   }

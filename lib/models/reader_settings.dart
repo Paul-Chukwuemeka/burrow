@@ -90,7 +90,7 @@ class ReaderTheme {
     background: Color(0xFFFAFAF7),
     chrome: Color(0xFFE9EFE9),
     text: Color(0xFF1A1A1A),
-    muted: Color(0xFF8A8A85),
+    muted: Color(0xFF6A6A66),
     accent: Color(0xFF2E6E4E),
     selection: Color(0xFF9AB8A7),
     brightness: Brightness.light,
@@ -100,7 +100,7 @@ class ReaderTheme {
     background: Color(0xFFF4E8D1),
     chrome: Color(0xFFEDDFC8),
     text: Color(0xFF3B2F20),
-    muted: Color(0xFF96825F),
+    muted: Color(0xFF716045),
     accent: Color(0xFF9C5B2B),
     selection: Color(0xFFC49C76),
     brightness: Brightness.light,
@@ -110,7 +110,7 @@ class ReaderTheme {
     background: Color(0xFF121212),
     chrome: Color(0xFF1D2420),
     text: Color(0xFFCFCFC8),
-    muted: Color(0xFF6E6E68),
+    muted: Color(0xFF8B8B85),
     accent: Color(0xFF7FB894),
     selection: Color(0xFF3E5446),
     brightness: Brightness.dark,
@@ -120,7 +120,7 @@ class ReaderTheme {
     background: Color(0xFF000000),
     chrome: Color(0xFF0C120E),
     text: Color(0xFFE6E6E1),
-    muted: Color(0xFF6E6E6A),
+    muted: Color(0xFF868681),
     accent: Color(0xFF7FB894),
     selection: Color(0xFF334A3B),
     brightness: Brightness.dark,
@@ -130,7 +130,7 @@ class ReaderTheme {
     background: Color(0xFF1A1A2E),
     chrome: Color(0xFF232B38),
     text: Color(0xFFC8C8D4),
-    muted: Color(0xFF6E6E80),
+    muted: Color(0xFF9292A2),
     accent: Color(0xFF7FB894),
     selection: Color(0xFF3A524E),
     brightness: Brightness.dark,
@@ -144,6 +144,23 @@ class ReaderTheme {
     ReaderThemeMode.oled => oled,
   };
 }
+
+final Map<ReaderTheme, ColorScheme> _readerSchemes = {};
+
+/// The M3 tonal scheme for a reader theme.
+///
+/// The page colors stay reader specific, but every M3 component inside the
+/// reader (sheets, bars, buttons, indicators) is coloured from this scheme
+/// instead of a hardcoded hex. One scheme per [ReaderTheme], cached because
+/// the themes are const singletons.
+ColorScheme readerColorScheme(ReaderTheme theme) =>
+    _readerSchemes.putIfAbsent(
+      theme,
+      () => ColorScheme.fromSeed(
+        seedColor: theme.accent,
+        brightness: theme.brightness,
+      ),
+    );
 
 /// Describes a font available in the reader font picker.
 class ReaderFont {

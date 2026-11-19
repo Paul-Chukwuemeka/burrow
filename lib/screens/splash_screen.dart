@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/motion.dart';
 
 /// Splash screen shown during app initialization. Fades in the app name on
 /// the brand-green background, then hands off to the appropriate home screen.
@@ -32,6 +33,16 @@ class _SplashScreenState extends State<SplashScreen>
     });
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!shouldReduceMotion(context)) return;
+    // The controller already started in initState with the full duration;
+    // restarting is required for the zero duration to take effect.
+    _controller.duration = Duration.zero;
+    _controller.forward(from: 0);
+  }
+
   Future<void> _navigateToHome() async {
     late final Widget home;
     try {
@@ -60,7 +71,10 @@ class _SplashScreenState extends State<SplashScreen>
         transitionsBuilder: (_, animation, c, child) {
           return FadeTransition(opacity: animation, child: child);
         },
-        transitionDuration: const Duration(milliseconds: 400),
+        transitionDuration: motionDuration(
+          context,
+          const Duration(milliseconds: 400),
+        ),
       ),
     );
   }

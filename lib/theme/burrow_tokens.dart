@@ -76,3 +76,29 @@ abstract final class Burrow {
     ),
   };
 }
+
+/// Material 3 type scale, in sp.
+///
+/// Prefer `Theme.of(context).textTheme.<role>` for visible text. These tokens
+/// exist for the few places that need a raw size, so those sizes stay on the
+/// M3 scale instead of drifting to arbitrary values.
+abstract final class BurrowType {
+  static const double displayLarge = 57;
+  static const double displayMedium = 45;
+  static const double displaySmall = 36;
+  static const double headlineLarge = 32;
+  static const double headlineMedium = 28;
+  static const double headlineSmall = 24;
+  static const double titleLarge = 22;
+  static const double titleMedium = 16;
+  static const double titleSmall = 14;
+  static const double bodyLarge = 16;
+  static const double bodyMedium = 14;
+  static const double bodySmall = 12;
+  static const double labelLarge = 14;
+  static const double labelMedium = 12;
+  static const double labelSmall = 11;
+
+  /// Heavier display weight used for the wordmark and hero titles.
+  static const FontWeight emphasis = FontWeight.w800;
+}

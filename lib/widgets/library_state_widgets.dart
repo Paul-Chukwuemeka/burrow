@@ -95,7 +95,7 @@ class EmptyState extends StatelessWidget {
               height: 104,
               decoration: ShapeDecoration(
                 color: scheme.secondaryContainer,
-                shape: RoundedSuperellipseBorder(borderRadius: Burrow.r(36)),
+                shape: RoundedSuperellipseBorder(borderRadius: Burrow.r(Burrow.shapeXl)),
               ),
               child: Icon(
                 Icons.auto_stories_outlined,

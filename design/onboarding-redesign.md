@@ -107,6 +107,10 @@ or by the default being Quick Start with a "Customize more" link.
 
 #### Step 3b — Typography Picker (Track B only, new)
 
+Status: not built. The settings screen already offers a UI font picker and the
+reader offers a reading font picker, so this step is optional Track B work
+rather than a missing setting.
+
 - Let user preview reading typeface (Literata, Bitter, PT Serif, Atkinson Hyperlegible)
 - Render a sample paragraph in each font
 - Selection seeds `ReaderSettings.bodyFontFamily`

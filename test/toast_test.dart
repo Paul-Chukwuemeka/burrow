@@ -38,6 +38,15 @@ void main() {
     expect(find.text('Saved'), findsOneWidget);
   });
 
+  testWidgets('toast message is announced as a live region', (tester) async {
+    await pumpButtonHarness(tester);
+
+    await tester.tap(find.text('show'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('toast-live-region')), findsOneWidget);
+  });
+
   testWidgets('pill is anchored just above the FAB spot', (tester) async {
     await pumpButtonHarness(tester);
 
@@ -179,6 +188,16 @@ void main() {
 
     expect(find.text('Archived 2 books'), findsOneWidget);
     expect(find.text('Undo'), findsOneWidget);
+
+    final action = find.ancestor(
+      of: find.text('Undo'),
+      matching: find.byType(TextButton),
+    ).first;
+    expect(
+      tester.getSize(action).height,
+      greaterThanOrEqualTo(48),
+      reason: 'toast action must have a 48dp touch target',
+    );
 
     await tester.tap(find.text('Undo'));
     await tester.pump();
