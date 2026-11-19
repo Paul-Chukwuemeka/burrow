@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import '../widgets/dispose_on_unmount.dart';
 
 import '../controllers/book_selection.dart';
 import '../models/book.dart';
@@ -396,7 +397,9 @@ class _SmartGroupScreenState extends State<SmartGroupScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) => Padding(
+      builder: (sheetContext) => DisposeOnUnmount(
+        onDispose: controller.dispose,
+        child: Padding(
         padding: EdgeInsets.fromLTRB(
           24,
           24,
@@ -473,7 +476,8 @@ class _SmartGroupScreenState extends State<SmartGroupScreen> {
           ],
         ),
       ),
-    ).whenComplete(() => controller.dispose());
+      ),
+    );
   }
 
   @override

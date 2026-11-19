@@ -30,6 +30,7 @@ import '../widgets/library_state_widgets.dart';
 import '../widgets/library_tile_widgets.dart';
 import '../widgets/pill_chip.dart';
 import '../widgets/toast.dart';
+import '../widgets/dispose_on_unmount.dart';
 import 'archive_screen.dart';
 import 'author_screen.dart';
 import 'book_info_screen.dart';
@@ -862,8 +863,13 @@ class _LibraryScreenState extends State<LibraryScreen>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) => Padding(
+      builder: (sheetContext) => DisposeOnUnmount(
+        onDispose: () {
+          titleController.dispose();
+          authorController.dispose();
+        },
+        child: StatefulBuilder(
+          builder: (context, setSheetState) => Padding(
           padding: EdgeInsets.fromLTRB(
             24,
             24,
@@ -933,11 +939,9 @@ class _LibraryScreenState extends State<LibraryScreen>
             ],
           ),
         ),
+        ),
       ),
-    ).whenComplete(() {
-      titleController.dispose();
-      authorController.dispose();
-    });
+    );
   }
 
   Future<void> _showBookDetailsSheet(Book book) async {
@@ -1415,7 +1419,9 @@ class _LibraryScreenState extends State<LibraryScreen>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) => Padding(
+      builder: (sheetContext) => DisposeOnUnmount(
+        onDispose: controller.dispose,
+        child: Padding(
         padding: EdgeInsets.fromLTRB(
           24,
           24,
@@ -1492,7 +1498,8 @@ class _LibraryScreenState extends State<LibraryScreen>
           ],
         ),
       ),
-    ).whenComplete(() => controller.dispose());
+      ),
+    );
   }
 
   Future<void> _locateBook(Book book) async {
@@ -1604,7 +1611,9 @@ class _LibraryScreenState extends State<LibraryScreen>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) => Padding(
+      builder: (sheetContext) => DisposeOnUnmount(
+        onDispose: controller.dispose,
+        child: Padding(
         padding: EdgeInsets.fromLTRB(
           24,
           24,
@@ -1673,7 +1682,8 @@ class _LibraryScreenState extends State<LibraryScreen>
           ],
         ),
       ),
-    ).whenComplete(() => controller.dispose());
+      ),
+    );
   }
 
   @override
@@ -2143,7 +2153,9 @@ class _LibraryScreenState extends State<LibraryScreen>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) => Padding(
+      builder: (sheetContext) => DisposeOnUnmount(
+        onDispose: controller.dispose,
+        child: Padding(
         padding: EdgeInsets.fromLTRB(
           24,
           24,
@@ -2206,7 +2218,8 @@ class _LibraryScreenState extends State<LibraryScreen>
           ],
         ),
       ),
-    ).whenComplete(() => controller.dispose());
+      ),
+    );
   }
 
   void _showCollectionActions(db.Collection collection) {
@@ -2262,7 +2275,9 @@ class _LibraryScreenState extends State<LibraryScreen>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) => Padding(
+      builder: (sheetContext) => DisposeOnUnmount(
+        onDispose: controller.dispose,
+        child: Padding(
         padding: EdgeInsets.fromLTRB(
           24,
           24,
@@ -2328,7 +2343,8 @@ class _LibraryScreenState extends State<LibraryScreen>
           ],
         ),
       ),
-    ).whenComplete(() => controller.dispose());
+      ),
+    );
   }
 
   Widget _bookGrid(double width, List<Book> books) {
