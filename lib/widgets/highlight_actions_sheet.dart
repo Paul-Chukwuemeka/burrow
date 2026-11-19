@@ -64,10 +64,15 @@ Future<void> showHighlightActions(
               onTap: () => run(onChangeColor),
             ),
             ListTile(
-              leading: Icon(Icons.delete_outline, color: theme.accent),
+              leading: Icon(
+                Icons.delete_outline,
+                color: Theme.of(context).colorScheme.error,
+              ),
               title: Text(
                 'Delete highlight',
-                style: TextStyle(color: theme.accent),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                ),
               ),
               onTap: () => run(onDelete),
             ),

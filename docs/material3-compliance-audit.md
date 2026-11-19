@@ -4,6 +4,32 @@ Date: 2026-11-19
 Branch: `audit/material3-compliance`
 Scope: static audit of `lib/`, `pubspec.yaml`, `design/`, and the design assertions in `test/`.
 
+## Fix status (updated 2026-11-19)
+
+The P0 and P1 fixes from section 6 are implemented on branch
+`fix/material3-compliance`. See the SDD ledger in
+`.superpowers/sdd/material3-compliance-audit/progress.md` for the commit trail
+and the rulings made along the way.
+
+- M1 reduced motion: fixed. `motionDuration` collapses animated durations to
+  zero when `MediaQuery.disableAnimations` is true.
+- C2 reader muted contrast: fixed. All five themes now clear 4.5:1 on both the
+  page and the chrome.
+- A2 touch targets: fixed. A 48dp minimum hit box is enforced by
+  `withMinTouchTarget` and explicit button constraints.
+- A1 and A3 semantics: fixed. The toast is a live region and custom selectors
+  expose button and selected states.
+- C1 reader color roles: partly fixed. Component surfaces come from a
+  `ColorScheme` derived from the reader accent. The reading-content palette
+  stays custom by design.
+- S1 grid card radius: fixed. Cards use `Burrow.shapeMd`.
+- T1 and T2 type tokens: partly fixed. `BurrowType` holds the M3 scale and 34
+  exact-value raw sizes were migrated. Off-scale sizes such as 13 remain.
+- T3 and D1 documentation: fixed. The design doc now names Inter and states
+  what the tests actually enforce.
+
+Remaining nits are listed under "Deferred minors" in the ledger.
+
 This is a static audit. I did not run the app on a device or take screenshots. I checked contrast by computing WCAG relative luminance from the hex values in code. I used the Material 3 and Material 3 Expressive token tables published on m3.material.io, cross checked against the MD3 token reference and the Saglitz Design knowledge base entry last verified 2026-07-08.
 
 ## 1. Verdict
