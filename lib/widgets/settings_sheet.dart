@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../theme/burrow_tokens.dart';
 
 import '../models/book.dart';
 import '../models/reader_settings.dart';
@@ -179,7 +180,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
                         alignment: Alignment.centerLeft,
                         child: Text(
                           font.label,
-                          style: TextStyle(fontSize: 14, color: theme.text),
+                          style: TextStyle(fontSize: BurrowType.bodyMedium, color: theme.text),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -208,7 +209,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
         children: [
           Icon(Icons.text_fields, color: theme.muted, size: 20),
           const SizedBox(width: 12),
-          Text('Font size', style: TextStyle(fontSize: 14, color: theme.text)),
+          Text('Font size', style: TextStyle(fontSize: BurrowType.bodyMedium, color: theme.text)),
           const Spacer(),
           IconButton(
             icon: Icon(
@@ -234,7 +235,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
             width: 28,
             child: Text(
               '${settings.fontSize.round()}',
-              style: TextStyle(color: theme.muted, fontSize: 14),
+              style: TextStyle(color: theme.muted, fontSize: BurrowType.bodyMedium),
               textAlign: TextAlign.center,
             ),
           ),
@@ -263,7 +264,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
           const SizedBox(width: 12),
           Text(
             'Line height',
-            style: TextStyle(fontSize: 14, color: theme.text),
+            style: TextStyle(fontSize: BurrowType.bodyMedium, color: theme.text),
           ),
           const Spacer(),
           IconButton(
@@ -291,7 +292,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
             width: 28,
             child: Text(
               settings.lineHeight.toStringAsFixed(1),
-              style: TextStyle(color: theme.muted, fontSize: 14),
+              style: TextStyle(color: theme.muted, fontSize: BurrowType.bodyMedium),
               textAlign: TextAlign.center,
             ),
           ),
@@ -323,7 +324,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
           Expanded(
             child: Text(
               'Justification',
-              style: TextStyle(fontSize: 14, color: theme.text),
+              style: TextStyle(fontSize: BurrowType.bodyMedium, color: theme.text),
             ),
           ),
           SegmentedButton<TextJustification>(
@@ -356,7 +357,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
         children: [
           Icon(Icons.swap_horiz, color: theme.muted, size: 20),
           const SizedBox(width: 12),
-          Text('Margin', style: TextStyle(fontSize: 14, color: theme.text)),
+          Text('Margin', style: TextStyle(fontSize: BurrowType.bodyMedium, color: theme.text)),
           const Spacer(),
           IconButton(
             icon: Icon(
@@ -380,7 +381,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
             width: 28,
             child: Text(
               '${settings.horizontalMargin.round()}',
-              style: TextStyle(color: theme.muted, fontSize: 14),
+              style: TextStyle(color: theme.muted, fontSize: BurrowType.bodyMedium),
               textAlign: TextAlign.center,
             ),
           ),
@@ -419,7 +420,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
             Expanded(
               child: Text(
                 'Respect EPUB styles',
-                style: TextStyle(color: theme.text, fontSize: 14),
+                style: TextStyle(color: theme.text, fontSize: BurrowType.bodyMedium),
               ),
             ),
             Switch(
@@ -479,7 +480,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
           Expanded(
             child: Text(
               'Scroll direction',
-              style: TextStyle(fontSize: 14, color: theme.text),
+              style: TextStyle(fontSize: BurrowType.bodyMedium, color: theme.text),
             ),
           ),
           SegmentedButton<PdfLayoutDirection>(
@@ -523,7 +524,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
             Expanded(
               child: Text(
                 'Zoom fit',
-                style: TextStyle(fontSize: 14, color: theme.text),
+                style: TextStyle(fontSize: BurrowType.bodyMedium, color: theme.text),
               ),
             ),
             if (widget.onPdfFitWidth != null)
@@ -575,7 +576,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
             Expanded(
               child: Text(
                 'Scroll direction',
-                style: TextStyle(fontSize: 14, color: theme.text),
+                style: TextStyle(fontSize: BurrowType.bodyMedium, color: theme.text),
               ),
             ),
             SegmentedButton<ComicReadingDirection>(
@@ -607,7 +608,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
           Expanded(
             child: Text(
               'Image fit',
-              style: TextStyle(fontSize: 14, color: theme.text),
+              style: TextStyle(fontSize: BurrowType.bodyMedium, color: theme.text),
             ),
           ),
           SegmentedButton<ComicFitMode>(
@@ -747,7 +748,7 @@ class _ToggleRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Text(
               label,
-              style: TextStyle(fontSize: 14, color: theme.text),
+              style: TextStyle(fontSize: BurrowType.bodyMedium, color: theme.text),
             ),
           ),
         ),
@@ -793,7 +794,7 @@ class _HoverableDropdownItemState extends State<_HoverableDropdownItem> {
         ),
         child: Text(
           label,
-          style: TextStyle(fontSize: 14, color: widget.theme.text),
+          style: TextStyle(fontSize: BurrowType.bodyMedium, color: widget.theme.text),
         ),
       ),
     );

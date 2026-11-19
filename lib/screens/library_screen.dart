@@ -1168,7 +1168,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                       style: TextStyle(
                         color: scheme.onPrimaryContainer,
                         fontWeight: FontWeight.w700,
-                        fontSize: 14,
+                        fontSize: BurrowType.bodyMedium,
                       ),
                     ),
                   ),
@@ -2674,7 +2674,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                   Text(
                     '$name only',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: BurrowType.bodySmall,
                       fontWeight: FontWeight.w600,
                       color: scheme.onSurfaceVariant,
                     ),

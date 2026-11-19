@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../theme/burrow_tokens.dart';
 import 'package:pdfrx/pdfrx.dart' show PdfOutlineNode;
 
 import '../db/database.dart' as db;
@@ -415,7 +416,7 @@ class _PdfOutlineList extends StatelessWidget {
       return Center(
         child: Text(
           'No outline available',
-          style: TextStyle(color: theme.muted, fontSize: 14),
+          style: TextStyle(color: theme.muted, fontSize: BurrowType.bodyMedium),
         ),
       );
     }
@@ -458,7 +459,7 @@ class _PdfOutlineList extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 14,
+                      fontSize: BurrowType.bodyMedium,
                       fontWeight: isCurrent ? FontWeight.w600 : FontWeight.w400,
                       color: isCurrent ? theme.accent : theme.text,
                     ),
@@ -468,7 +469,7 @@ class _PdfOutlineList extends StatelessWidget {
                   padding: const EdgeInsets.only(left: 12),
                   child: Text(
                     'p. $pageNumber',
-                    style: TextStyle(fontSize: 12, color: theme.muted),
+                    style: TextStyle(fontSize: BurrowType.bodySmall, color: theme.muted),
                   ),
                 ),
                 if (isCurrent)
@@ -547,7 +548,7 @@ class _ContentsList extends StatelessWidget {
                     padding: const EdgeInsets.only(left: 12),
                     child: Text(
                       '$pageCount pages',
-                      style: TextStyle(fontSize: 12, color: theme.muted),
+                      style: TextStyle(fontSize: BurrowType.bodySmall, color: theme.muted),
                     ),
                   )
                 else if (!ready)
@@ -555,7 +556,7 @@ class _ContentsList extends StatelessWidget {
                     padding: const EdgeInsets.only(left: 12),
                     child: Text(
                       '…',
-                      style: TextStyle(fontSize: 12, color: theme.muted),
+                      style: TextStyle(fontSize: BurrowType.bodySmall, color: theme.muted),
                     ),
                   ),
                 if (isCurrent)
@@ -602,7 +603,7 @@ class _BookmarksList extends StatelessWidget {
           child: Text(
             'No bookmarks yet.\nTap the bookmark icon in the reader to add one.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, color: theme.muted),
+            style: TextStyle(fontSize: BurrowType.bodyMedium, color: theme.muted),
           ),
         ),
       );
@@ -650,7 +651,7 @@ class _BookmarksList extends StatelessWidget {
                     bm.snippet,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 14, color: theme.text),
+                    style: TextStyle(fontSize: BurrowType.bodyMedium, color: theme.text),
                   ),
                 ],
               ),
@@ -777,7 +778,7 @@ class _HighlightsListState extends State<_HighlightsList>
                 row.quote,
                 maxLines: 4,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: theme.text, fontSize: 14),
+                style: TextStyle(color: theme.text, fontSize: BurrowType.bodyMedium),
               ),
               subtitle: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -789,14 +790,14 @@ class _HighlightsListState extends State<_HighlightsList>
                         row.note,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: theme.muted, fontSize: 12),
+                        style: TextStyle(color: theme.muted, fontSize: BurrowType.bodySmall),
                       ),
                     ),
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
                       '$locator · ${_date(row.createdAt)}',
-                      style: TextStyle(color: theme.muted, fontSize: 11),
+                      style: TextStyle(color: theme.muted, fontSize: BurrowType.labelSmall),
                     ),
                   ),
                 ],

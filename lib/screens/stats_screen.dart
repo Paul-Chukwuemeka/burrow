@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/burrow_tokens.dart';
 
 import '../db/database.dart';
 import '../models/book_stats.dart';
@@ -412,7 +413,7 @@ class _StreakCard extends StatelessWidget {
               Text(
                 'day streak',
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: BurrowType.bodyMedium,
                   color: scheme.onPrimaryContainer.withValues(alpha: 0.7),
                 ),
               ),
@@ -467,12 +468,12 @@ class _StatTile extends StatelessWidget {
           if (secondary != null)
             Text(
               secondary!,
-              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+              style: TextStyle(fontSize: BurrowType.bodySmall, color: scheme.onSurfaceVariant),
             ),
           const SizedBox(height: 2),
           Text(
             label,
-            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            style: TextStyle(fontSize: BurrowType.bodySmall, color: scheme.onSurfaceVariant),
           ),
         ],
       ),
@@ -627,7 +628,7 @@ class _MonthlyChart extends StatelessWidget {
                   child: Text(
                     monthName,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: BurrowType.labelSmall,
                       fontWeight: FontWeight.w600,
                       color: scheme.onSurfaceVariant,
                     ),
@@ -664,7 +665,7 @@ class _MonthlyChart extends StatelessWidget {
                     _formatDuration(entry.value),
                     textAlign: TextAlign.right,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: BurrowType.labelSmall,
                       fontWeight: FontWeight.w600,
                       color: scheme.onSurface,
                     ),
@@ -816,7 +817,7 @@ class _PerBookStatsTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    fontSize: 14,
+                    fontSize: BurrowType.bodyMedium,
                     color: scheme.onSurface,
                   ),
                 ),
@@ -824,7 +825,7 @@ class _PerBookStatsTile extends StatelessWidget {
                 Text(
                   '${_formatDuration(stats.totalTimeMs)} · ${stats.sessionCount} session${stats.sessionCount == 1 ? '' : 's'}',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: BurrowType.bodySmall,
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
