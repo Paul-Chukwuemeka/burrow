@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../theme/motion.dart';
 
 import '../theme/burrow_tokens.dart';
 
@@ -125,15 +126,17 @@ class _ToastPillState extends State<_ToastPill> {
         ),
         child: AnimatedSlide(
           offset: _shown ? Offset.zero : const Offset(0, 0.6),
-          duration: _shown
-              ? BurrowToast._enterDuration
-              : BurrowToast._exitDuration,
+          duration: motionDuration(
+            context,
+            _shown ? BurrowToast._enterDuration : BurrowToast._exitDuration,
+          ),
           curve: Curves.easeOutCubic,
           child: AnimatedOpacity(
             opacity: _shown ? 1 : 0,
-            duration: _shown
-                ? BurrowToast._enterDuration
-                : BurrowToast._exitDuration,
+            duration: motionDuration(
+              context,
+              _shown ? BurrowToast._enterDuration : BurrowToast._exitDuration,
+            ),
             onEnd: () {
               if (!_shown) BurrowToast._onExitEnd();
             },

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../theme/motion.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
@@ -4785,6 +4786,14 @@ class _CoverIntroOverlayState extends State<_CoverIntroOverlay>
         )
         ..addStatusListener(_onStatus)
         ..forward();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!shouldReduceMotion(context)) return;
+    _controller.duration = Duration.zero;
+    _controller.forward(from: 0);
+  }
 
   bool _done = false;
 

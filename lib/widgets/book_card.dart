@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/motion.dart';
 
 import '../models/book.dart';
 import '../theme/burrow_tokens.dart';
@@ -467,7 +468,10 @@ class _PressableScaleState extends State<PressableScale> {
       onPointerCancel: (_) => setState(() => _down = false),
       child: AnimatedScale(
         scale: _down ? 0.96 : 1,
-        duration: Duration(milliseconds: _down ? 90 : 220),
+        duration: motionDuration(
+          context,
+          Duration(milliseconds: _down ? 90 : 220),
+        ),
         curve: _down ? Curves.easeOut : Curves.easeOutBack,
         child: widget.child,
       ),

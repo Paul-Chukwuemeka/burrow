@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/reader_settings.dart';
 import '../../services/library_service.dart';
 import '../../theme/burrow_tokens.dart';
+import '../../theme/motion.dart';
 
 class ThemePicker extends StatelessWidget {
   const ThemePicker({
@@ -57,7 +58,7 @@ class ThemePicker extends StatelessWidget {
         onChanged();
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+        duration: motionDuration(context, const Duration(milliseconds: 220)),
         curve: Easing.emphasizedDecelerate,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
@@ -68,7 +69,7 @@ class ThemePicker extends StatelessWidget {
           children: [
             AnimatedScale(
               scale: selected ? 1.06 : 1,
-              duration: const Duration(milliseconds: 220),
+              duration: motionDuration(context, const Duration(milliseconds: 220)),
               curve: Curves.easeOutBack,
               child: Container(
                 height: 92,

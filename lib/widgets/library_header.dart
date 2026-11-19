@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/library_enums.dart';
 import '../theme/burrow_tokens.dart';
+import '../theme/motion.dart';
 import 'library_filter_widgets.dart';
 
 class BurrowHeader extends StatelessWidget {
@@ -153,7 +154,7 @@ class FabMenuItem extends StatelessWidget {
   Widget build(BuildContext context) {
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 380),
+      duration: motionDuration(context, const Duration(milliseconds: 380)),
       curve: Interval(delay, 1, curve: Easing.emphasizedDecelerate),
       builder: (context, t, child) => Opacity(
         opacity: t,

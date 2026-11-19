@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_version.dart';
+import '../theme/motion.dart';
 import '../models/reader_settings.dart';
 import '../services/backup_service.dart';
 import '../services/dictionary_router.dart';
@@ -625,7 +626,7 @@ class _ThemeGrid extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: () => onSelect(mode),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+        duration: motionDuration(context, const Duration(milliseconds: 220)),
         curve: Easing.emphasizedDecelerate,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
@@ -636,7 +637,7 @@ class _ThemeGrid extends StatelessWidget {
           children: [
             AnimatedScale(
               scale: isSel ? 1.06 : 1,
-              duration: const Duration(milliseconds: 220),
+              duration: motionDuration(context, const Duration(milliseconds: 220)),
               curve: Curves.easeOutBack,
               child: Container(
                 height: 72,

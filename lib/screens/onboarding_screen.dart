@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/book.dart';
+import '../theme/motion.dart';
 
 import '../services/library_service.dart';
 import '../services/onboarding_analytics.dart';
@@ -91,7 +92,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (_page.hasClients && _page.page?.round() != _ctrl.currentPageIndex) {
       _page.animateToPage(
         _ctrl.currentPageIndex,
-        duration: const Duration(milliseconds: 520),
+        duration: motionDuration(context, const Duration(milliseconds: 520)),
         curve: Easing.emphasizedDecelerate,
       );
     }
@@ -185,7 +186,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       _ctrl.goBack();
                       _page.animateToPage(
                         _ctrl.currentPageIndex,
-                        duration: const Duration(milliseconds: 520),
+                        duration: motionDuration(context, const Duration(milliseconds: 520)),
                         curve: Easing.emphasizedDecelerate,
                       );
                     },
@@ -200,7 +201,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 _ctrl.skipToEnd();
                 _page.animateToPage(
                   _ctrl.currentPageIndex,
-                  duration: const Duration(milliseconds: 520),
+                  duration: motionDuration(context, const Duration(milliseconds: 520)),
                   curve: Easing.emphasizedDecelerate,
                 );
               },
@@ -328,7 +329,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           children: [
             for (var i = 0; i < _ctrl.pageCount; i++)
               AnimatedContainer(
-                duration: const Duration(milliseconds: 260),
+                duration: motionDuration(context, const Duration(milliseconds: 260)),
                 curve: Easing.emphasizedDecelerate,
                 width: i == _ctrl.currentPageIndex ? 24 : 8,
                 height: 8,
@@ -356,7 +357,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           _ctrl.nextPage();
           _page.animateToPage(
             _ctrl.currentPageIndex,
-            duration: const Duration(milliseconds: 520),
+            duration: motionDuration(context, const Duration(milliseconds: 520)),
             curve: Easing.emphasizedDecelerate,
           );
         }),
@@ -367,7 +368,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 _ctrl.nextPage();
                 _page.animateToPage(
                   _ctrl.currentPageIndex,
-                  duration: const Duration(milliseconds: 520),
+                  duration: motionDuration(context, const Duration(milliseconds: 520)),
                   curve: Easing.emphasizedDecelerate,
                 );
               })
@@ -388,7 +389,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           _ctrl.skipToEnd();
           _page.animateToPage(
             _ctrl.currentPageIndex,
-            duration: const Duration(milliseconds: 520),
+            duration: motionDuration(context, const Duration(milliseconds: 520)),
             curve: Easing.emphasizedDecelerate,
           );
         }, variant: CtaVariant.text),
@@ -398,7 +399,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           _ctrl.nextPage();
           _page.animateToPage(
             _ctrl.currentPageIndex,
-            duration: const Duration(milliseconds: 520),
+            duration: motionDuration(context, const Duration(milliseconds: 520)),
             curve: Easing.emphasizedDecelerate,
           );
         }),
