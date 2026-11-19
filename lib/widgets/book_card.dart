@@ -46,11 +46,11 @@ class BookCard extends StatelessWidget {
         excludeSemantics: true,
         child: PressableScale(
           child: DecoratedBox(
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(6)),
+            decoration: BoxDecoration(borderRadius: Burrow.r(Burrow.shapeMd)),
             child: Material(
               color: scheme.surfaceContainerLow,
               shape: RoundedSuperellipseBorder(
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: Burrow.r(Burrow.shapeMd),
                 side: BorderSide(
                   color: scheme.outlineVariant.withValues(alpha: 0.5),
                 ),
@@ -160,11 +160,11 @@ class BookListCard extends StatelessWidget {
         excludeSemantics: true,
         child: PressableScale(
           child: DecoratedBox(
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(6)),
+            decoration: BoxDecoration(borderRadius: Burrow.r(Burrow.shapeMd)),
             child: Material(
               color: scheme.surfaceContainerLow,
               shape: RoundedSuperellipseBorder(
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: Burrow.r(Burrow.shapeMd),
                 side: BorderSide(
                   color: scheme.outlineVariant.withValues(alpha: 0.5),
                 ),
