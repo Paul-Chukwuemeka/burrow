@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../theme/touch_target.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -409,16 +410,18 @@ class _CollapsibleChipWrapState extends State<_CollapsibleChipWrap> {
           ),
         ),
         if (_overflows)
-          GestureDetector(
-            onTap: _toggle,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                _expanded ? 'Show less' : 'Show more',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: Theme.of(context).colorScheme.primary,
+          withMinTouchTarget(
+            GestureDetector(
+              onTap: _toggle,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _expanded ? 'Show less' : 'Show more',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                 ),
               ),
             ),

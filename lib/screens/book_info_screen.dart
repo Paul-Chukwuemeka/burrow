@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import '../theme/touch_target.dart';
 
 import '../db/database.dart' as db;
 import '../models/book.dart';
@@ -656,19 +657,21 @@ class _AuthorLink extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: Burrow.r(Burrow.shapeXs),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Text(
-          author,
-          semanticsLabel: 'Books by $author',
-          style: theme.textTheme.titleMedium?.copyWith(
-            color: scheme.primary,
-            fontWeight: FontWeight.w600,
-            decoration: TextDecoration.underline,
-            decorationColor: scheme.primary.withValues(alpha: 0.4),
+    return withMinTouchTarget(
+      InkWell(
+        onTap: onTap,
+        borderRadius: Burrow.r(Burrow.shapeXs),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Text(
+            author,
+            semanticsLabel: 'Books by $author',
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: scheme.primary,
+              fontWeight: FontWeight.w600,
+              decoration: TextDecoration.underline,
+              decorationColor: scheme.primary.withValues(alpha: 0.4),
+            ),
           ),
         ),
       ),
@@ -688,21 +691,23 @@ class _SeriesChip extends StatelessWidget {
     final label = book.seriesIndex != null
         ? '${book.seriesName} #${book.seriesIndex}'
         : book.seriesName!;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: Burrow.r(Burrow.shapeXs),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-        decoration: BoxDecoration(
-          color: scheme.primaryContainer,
-          borderRadius: Burrow.r(Burrow.shapeXs),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: scheme.onPrimaryContainer,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
+    return withMinTouchTarget(
+      InkWell(
+        onTap: onTap,
+        borderRadius: Burrow.r(Burrow.shapeXs),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+          decoration: BoxDecoration(
+            color: scheme.primaryContainer,
+            borderRadius: Burrow.r(Burrow.shapeXs),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: scheme.onPrimaryContainer,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ),

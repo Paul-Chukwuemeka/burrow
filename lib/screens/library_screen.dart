@@ -15,6 +15,7 @@ import '../services/scan_service.dart';
 import '../services/dictionary_router.dart';
 import '../services/share_intent_service.dart';
 import '../theme/burrow_tokens.dart';
+import '../theme/touch_target.dart';
 import '../utils/book_title.dart';
 import '../utils/date_format.dart';
 import '../utils/file_size.dart';
@@ -2654,29 +2655,31 @@ class _LibraryScreenState extends State<LibraryScreen>
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
       child: Align(
         alignment: Alignment.centerLeft,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(999),
-          onTap: () => SettingsScreen.show(context, library: widget.library),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.folder_outlined,
-                  size: 16,
-                  color: scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  '$name only',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+        child: withMinTouchTarget(
+          InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: () => SettingsScreen.show(context, library: widget.library),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.folder_outlined,
+                    size: 16,
                     color: scheme.onSurfaceVariant,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 6),
+                  Text(
+                    '$name only',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

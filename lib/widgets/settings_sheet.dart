@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/book.dart';
 import '../models/reader_settings.dart';
+import '../theme/touch_target.dart';
 
 /// Bottom sheet for reading preferences. Mutates the passed [settings] object
 /// and calls [onChanged] when a tweak is *settled* so the reader can
@@ -215,7 +216,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
               color: theme.accent,
               size: 20,
             ),
-            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
             onPressed: settings.fontSize > ReaderSettings.fontSizeRange.$1
                 ? () {
                     _preview(
@@ -238,7 +239,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
           ),
           IconButton(
             icon: Icon(Icons.add_circle_outline, color: theme.accent, size: 20),
-            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
             onPressed: settings.fontSize < ReaderSettings.fontSizeRange.$2
                 ? () {
                     _preview(
@@ -269,7 +270,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
               color: theme.accent,
               size: 20,
             ),
-            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
             onPressed: settings.lineHeight > ReaderSettings.lineHeightRange.$1
                 ? () {
                     _preview(
@@ -293,7 +294,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
           ),
           IconButton(
             icon: Icon(Icons.add_circle_outline, color: theme.accent, size: 20),
-            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
             onPressed: settings.lineHeight < ReaderSettings.lineHeightRange.$2
                 ? () {
                     _preview(
@@ -359,7 +360,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
               color: theme.accent,
               size: 20,
             ),
-            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
             onPressed: settings.horizontalMargin > 8
                 ? () {
                     _preview(
@@ -380,7 +381,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
           ),
           IconButton(
             icon: Icon(Icons.add_circle_outline, color: theme.accent, size: 20),
-            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
             onPressed: settings.horizontalMargin < 40
                 ? () {
                     _preview(
@@ -671,11 +672,12 @@ class _ThemeDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = ReaderTheme.byMode(mode);
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 40,
-        height: 40,
+    return withMinTouchTarget(
+      GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 40,
+          height: 40,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: colors.background,
@@ -703,6 +705,7 @@ class _ThemeDot extends StatelessWidget {
                 color: selected ? colors.accent : colors.muted,
               )
             : null,
+        ),
       ),
     );
   }

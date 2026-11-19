@@ -180,6 +180,16 @@ void main() {
     expect(find.text('Archived 2 books'), findsOneWidget);
     expect(find.text('Undo'), findsOneWidget);
 
+    final action = find.ancestor(
+      of: find.text('Undo'),
+      matching: find.byType(TextButton),
+    ).first;
+    expect(
+      tester.getSize(action).height,
+      greaterThanOrEqualTo(48),
+      reason: 'toast action must have a 48dp touch target',
+    );
+
     await tester.tap(find.text('Undo'));
     await tester.pump();
 

@@ -1,6 +1,7 @@
 import 'package:burrow/models/reader_settings.dart';
 import 'package:burrow/services/read_aloud_platform.dart';
 import 'package:flutter/material.dart';
+import '../theme/touch_target.dart';
 
 /// Short pill shown at the bottom left of the reader while read aloud is
 /// playing or paused. Play/pause and an options button stay visible; every
@@ -45,7 +46,7 @@ class ReadAloudCard extends StatelessWidget {
 
   static const _speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
   static const _buttonConstraints =
-      BoxConstraints.tightFor(width: 40, height: 40);
+      BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget);
 
   @override
   Widget build(BuildContext context) {
@@ -99,8 +100,9 @@ class ReadAloudCard extends StatelessWidget {
             icon: Icon(Icons.skip_next, color: iconColor),
             onPressed: playing ? onNext : null,
           ),
-          PopupMenuButton<void>(
-            tooltip: 'Read aloud options',
+          withMinTouchTarget(
+            PopupMenuButton<void>(
+              tooltip: 'Read aloud options',
             color: theme.chrome,
             icon: Icon(Icons.more_horiz, color: iconColor),
             itemBuilder: (_) => [
@@ -195,6 +197,7 @@ class ReadAloudCard extends StatelessWidget {
                 onSelected: onSleepTimerChanged,
               ),
             ],
+          ),
           ),
         ],
       ),

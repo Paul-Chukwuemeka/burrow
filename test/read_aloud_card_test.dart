@@ -60,6 +60,33 @@ void main() {
     expect(previousIcon(find.byTooltip('Next sentence')).icon, Icons.skip_next);
   });
 
+  testWidgets('player buttons have 48dp touch targets', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: buildCard(playing: true, calls: []))),
+    );
+
+    for (final tooltip in [
+      'Dismiss player',
+      'Previous sentence',
+      'Pause',
+      'Next sentence',
+      'Read aloud options',
+    ]) {
+      final finder = find.byTooltip(tooltip);
+      final size = tester.getSize(finder);
+      expect(
+        size.width,
+        greaterThanOrEqualTo(48),
+        reason: '$tooltip width',
+      );
+      expect(
+        size.height,
+        greaterThanOrEqualTo(48),
+        reason: '$tooltip height',
+      );
+    }
+  });
+
   testWidgets('pill is short', (tester) async {
     await tester.binding.setSurfaceSize(const Size(412, 900));
     addTearDown(() => tester.binding.setSurfaceSize(null));

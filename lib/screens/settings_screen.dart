@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_version.dart';
+import '../theme/touch_target.dart';
 import '../theme/motion.dart';
 import '../models/reader_settings.dart';
 import '../services/backup_service.dart';

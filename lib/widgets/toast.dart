@@ -170,9 +170,9 @@ class _ToastPillState extends State<_ToastPill> {
                         onPressed: _onActionPressed,
                         style: TextButton.styleFrom(
                           foregroundColor: scheme.inversePrimary,
-                          minimumSize: const Size(0, 36),
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          tapTargetSize: MaterialTapTargetSize.padded,
                         ),
                         child: Text(widget.actionLabel!),
                       ),
