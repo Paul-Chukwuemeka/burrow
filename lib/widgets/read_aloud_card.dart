@@ -96,7 +96,8 @@ class ReadAloudCard extends StatelessWidget {
           withMinTouchTarget(
             PopupMenuButton<void>(
               tooltip: 'Read aloud options',
-            color: readerColorScheme(theme).surfaceContainerLow,
+              elevation: 0,
+              color: readerColorScheme(theme).surfaceContainerLow,
             icon: Icon(Icons.more_horiz, color: iconColor),
             itemBuilder: (_) => [
               _action(
@@ -218,6 +219,7 @@ class ReadAloudCard extends StatelessWidget {
     return PopupMenuItem<void>(
       child: PopupMenuButton<T>(
         padding: EdgeInsets.zero,
+        elevation: 0,
         color: readerColorScheme(theme).surfaceContainerLow,
         onSelected: onSelected,
         itemBuilder: (context) => items,
