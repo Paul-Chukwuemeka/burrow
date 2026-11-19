@@ -178,6 +178,30 @@ void main() {
     });
   });
 
+  group('ReaderTheme muted text contrast', () {
+    double contrast(Color a, Color b) {
+      final la = a.computeLuminance();
+      final lb = b.computeLuminance();
+      final hi = la > lb ? la : lb;
+      final lo = la > lb ? lb : la;
+      return (hi + 0.05) / (lo + 0.05);
+    }
+
+    for (final mode in ReaderThemeMode.values) {
+      test('${mode.name} muted clears AA on chrome and page', () {
+        final theme = ReaderTheme.byMode(mode);
+        expect(
+          contrast(theme.muted, theme.chrome),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(
+          contrast(theme.muted, theme.background),
+          greaterThanOrEqualTo(4.5),
+        );
+      });
+    }
+  });
+
   group('ReaderTheme selection contrast', () {
     double contrast(Color a, Color b) {
       final la = a.computeLuminance();
