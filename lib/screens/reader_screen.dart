@@ -698,7 +698,7 @@ class ReaderScreenState extends State<ReaderScreen>
     final theme = _settings.colors;
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: theme.chrome,
+      backgroundColor: readerColorScheme(theme).surfaceContainerLow,
       showDragHandle: true,
       builder: (context) => ListenableBuilder(
         listenable: _readAloud,
@@ -2307,22 +2307,26 @@ class ReaderScreenState extends State<ReaderScreen>
     } else {
       body = _buildReflowable(context, theme);
     }
-    return Scaffold(
-      backgroundColor: theme.background,
-      body: Focus(
-        autofocus: true,
-        onKeyEvent: _handleKeyEvent,
-        child: Stack(
-          children: [
-            body,
-            if (_showReadAloudCard)
-              _buildReadAloudCardOverlay(theme),
-            if (widget.heroTag != null)
-              Hero(
-                tag: widget.heroTag!,
-                child: _CoverIntroOverlay(book: _book),
-              ),
-          ],
+    return Theme(
+      data: Theme.of(context).copyWith(
+        colorScheme: readerColorScheme(theme),
+      ),
+      child: Scaffold(
+        backgroundColor: theme.background,
+        body: Focus(
+          autofocus: true,
+          onKeyEvent: _handleKeyEvent,
+          child: Stack(
+            children: [
+              body,
+              if (_showReadAloudCard) _buildReadAloudCardOverlay(theme),
+              if (widget.heroTag != null)
+                Hero(
+                  tag: widget.heroTag!,
+                  child: _CoverIntroOverlay(book: _book),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -2567,7 +2571,9 @@ class ReaderScreenState extends State<ReaderScreen>
             child: Container(
               color: theme.background,
               child: Center(
-                child: CircularProgressIndicator(color: theme.accent),
+                child: CircularProgressIndicator(
+                    color: readerColorScheme(theme).primary,
+                  ),
               ),
             ),
           ),
@@ -2641,7 +2647,7 @@ class ReaderScreenState extends State<ReaderScreen>
 
   Widget _buildComic(ReaderTheme theme) {
     if (_comicCtrl.comicLoading) {
-      return Center(child: CircularProgressIndicator(color: theme.accent));
+      return Center(child: CircularProgressIndicator(color: readerColorScheme(theme).primary));
     }
     if (_comicCtrl.comicError != null) {
       return _ErrorView(
@@ -2944,7 +2950,7 @@ class ReaderScreenState extends State<ReaderScreen>
             LinearProgressIndicator(
               value: progress > 0 ? progress : null,
               backgroundColor: theme.muted.withValues(alpha: 0.2),
-              valueColor: AlwaysStoppedAnimation(theme.accent),
+              valueColor: AlwaysStoppedAnimation(readerColorScheme(theme).primary),
             ),
             const SizedBox(height: 16),
             Text(
@@ -2965,7 +2971,9 @@ class ReaderScreenState extends State<ReaderScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircularProgressIndicator(color: theme.accent),
+            CircularProgressIndicator(
+                    color: readerColorScheme(theme).primary,
+                  ),
             const SizedBox(height: 16),
             Text(
               'Opening book…',
@@ -3551,7 +3559,7 @@ class ReaderScreenState extends State<ReaderScreen>
       right: 16,
       bottom: 24,
       child: Material(
-        color: theme.chrome,
+        color: readerColorScheme(theme).surfaceContainerLow,
         borderRadius: BorderRadius.circular(12),
         elevation: 6,
         child: InkWell(
@@ -3653,7 +3661,7 @@ class ReaderScreenState extends State<ReaderScreen>
       child: Column(
         children: [
           Container(
-            color: theme.chrome,
+            color: readerColorScheme(theme).surfaceContainerLow,
             padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -3839,7 +3847,7 @@ class ReaderScreenState extends State<ReaderScreen>
           ),
           const Spacer(),
           Container(
-            color: theme.chrome,
+            color: readerColorScheme(theme).surfaceContainerLow,
             padding: EdgeInsets.fromLTRB(
               16,
               8,
@@ -4579,7 +4587,7 @@ class _PageContentState extends State<_PageContent> {
             ),
             child: CustomPaint(
               size: const Size(handleWidth, handleHeight),
-              painter: _SelectionHandlePainter(color: widget.theme.accent),
+              painter: _SelectionHandlePainter(color: readerColorScheme(widget.theme).primary),
             ),
           ),
         ),

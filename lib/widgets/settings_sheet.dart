@@ -171,7 +171,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
                 isExpanded: true,
                 isDense: true,
                 borderRadius: BorderRadius.circular(12),
-                dropdownColor: theme.chrome,
+                dropdownColor: readerColorScheme(theme).surfaceContainerLow,
                 selectedItemBuilder: (context) {
                   return [
                     for (final font in kReaderFonts)
@@ -424,7 +424,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
             ),
             Switch(
               value: settings.respectCssStyles,
-              activeThumbColor: theme.accent,
+              activeThumbColor: readerColorScheme(theme).primary,
               onChanged: (v) => _update(() => settings.respectCssStyles = v),
             ),
           ],
@@ -649,7 +649,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
 
     return Container(
       decoration: BoxDecoration(
-        color: theme.chrome,
+        color: readerColorScheme(theme).surfaceContainerLow,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
@@ -753,7 +753,7 @@ class _ToggleRow extends StatelessWidget {
         ),
         Switch(
           value: value,
-          activeThumbColor: theme.accent,
+          activeThumbColor: readerColorScheme(theme).primary,
           onChanged: onChanged,
         ),
       ],
@@ -827,7 +827,7 @@ class _CssOverrideToggle extends StatelessWidget {
           ),
           Switch(
             value: value,
-            activeThumbColor: theme.accent,
+            activeThumbColor: readerColorScheme(theme).primary,
             onChanged: onChanged,
           ),
         ],

@@ -204,9 +204,9 @@ class _TocSheetContentState extends State<_TocSheetContent>
   ) => [
     TabBar(
       controller: _tabController,
-      labelColor: theme.accent,
+      labelColor: readerColorScheme(theme).primary,
       unselectedLabelColor: theme.muted,
-      indicatorColor: theme.accent,
+      indicatorColor: readerColorScheme(theme).primary,
       tabs: tabs,
     ),
     const Divider(height: 1),
@@ -256,7 +256,7 @@ class _TocSheetContentState extends State<_TocSheetContent>
             return Container(
               key: _sheetKey,
               decoration: BoxDecoration(
-                color: theme.chrome,
+                color: readerColorScheme(theme).surfaceContainerLow,
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(20),
                 ),
@@ -330,7 +330,7 @@ class _TocSheetContentState extends State<_TocSheetContent>
           return Container(
             key: _sheetKey,
             decoration: BoxDecoration(
-              color: theme.chrome,
+              color: readerColorScheme(theme).surfaceContainerLow,
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(20),
               ),

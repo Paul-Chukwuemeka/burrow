@@ -1,6 +1,7 @@
 import 'package:burrow/models/reader_settings.dart';
 import 'package:burrow/services/read_aloud_platform.dart';
 import 'package:flutter/material.dart';
+import '../models/reader_settings.dart';
 import '../theme/touch_target.dart';
 
 /// Short pill shown at the bottom left of the reader while read aloud is
@@ -56,7 +57,7 @@ class ReadAloudCard extends StatelessWidget {
       margin: const EdgeInsets.only(left: 8),
       padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
       decoration: BoxDecoration(
-        color: theme.chrome,
+        color: readerColorScheme(theme).surfaceContainerLow,
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
@@ -103,7 +104,7 @@ class ReadAloudCard extends StatelessWidget {
           withMinTouchTarget(
             PopupMenuButton<void>(
               tooltip: 'Read aloud options',
-            color: theme.chrome,
+            color: readerColorScheme(theme).surfaceContainerLow,
             icon: Icon(Icons.more_horiz, color: iconColor),
             itemBuilder: (_) => [
               _action(
@@ -225,7 +226,7 @@ class ReadAloudCard extends StatelessWidget {
     return PopupMenuItem<void>(
       child: PopupMenuButton<T>(
         padding: EdgeInsets.zero,
-        color: theme.chrome,
+        color: readerColorScheme(theme).surfaceContainerLow,
         onSelected: onSelected,
         itemBuilder: (context) => items,
         child: Row(

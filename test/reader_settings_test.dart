@@ -178,6 +178,20 @@ void main() {
     });
   });
 
+  group('Reader M3 color scheme', () {
+    test('reader schemes are M3 tonal schemes derived from each accent', () {
+      final light = readerColorScheme(ReaderTheme.light);
+      final sepia = readerColorScheme(ReaderTheme.sepia);
+      final dark = readerColorScheme(ReaderTheme.dark);
+
+      expect(light.primary, isNot(sepia.primary));
+      expect(light.brightness, Brightness.light);
+      expect(sepia.brightness, Brightness.light);
+      expect(dark.brightness, Brightness.dark);
+      expect(light.primaryContainer, isNot(light.surface));
+    });
+  });
+
   group('ReaderTheme muted text contrast', () {
     double contrast(Color a, Color b) {
       final la = a.computeLuminance();

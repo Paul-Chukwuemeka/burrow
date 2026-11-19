@@ -145,6 +145,23 @@ class ReaderTheme {
   };
 }
 
+final Map<ReaderTheme, ColorScheme> _readerSchemes = {};
+
+/// The M3 tonal scheme for a reader theme.
+///
+/// The page colors stay reader specific, but every M3 component inside the
+/// reader (sheets, bars, buttons, indicators) is coloured from this scheme
+/// instead of a hardcoded hex. One scheme per [ReaderTheme], cached because
+/// the themes are const singletons.
+ColorScheme readerColorScheme(ReaderTheme theme) =>
+    _readerSchemes.putIfAbsent(
+      theme,
+      () => ColorScheme.fromSeed(
+        seedColor: theme.accent,
+        brightness: theme.brightness,
+      ),
+    );
+
 /// Describes a font available in the reader font picker.
 class ReaderFont {
   const ReaderFont({required this.family, required this.label, this.subtitle});

@@ -22,7 +22,7 @@ Future<void> showHighlightActions(
   final hasNote = row.note.trim().isNotEmpty;
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: theme.chrome,
+    backgroundColor: readerColorScheme(theme).surfaceContainerLow,
     builder: (sheetContext) {
       void run(VoidCallback action) {
         Navigator.of(sheetContext).pop();
