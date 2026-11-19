@@ -98,7 +98,7 @@ class ReadAloudCard extends StatelessWidget {
               tooltip: 'Read aloud options',
               elevation: 0,
               color: readerColorScheme(theme).surfaceContainerLow,
-            icon: Icon(Icons.more_horiz, color: iconColor),
+            icon: Icon(Icons.expand_more, color: iconColor),
             itemBuilder: (_) => [
               _action(
                 label: 'Now reading',
