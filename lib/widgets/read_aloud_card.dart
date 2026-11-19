@@ -58,13 +58,6 @@ class ReadAloudCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: readerColorScheme(theme).surfaceContainerLow,
         borderRadius: BorderRadius.circular(28),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.18),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
