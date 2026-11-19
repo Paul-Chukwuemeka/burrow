@@ -417,6 +417,7 @@ class _CollapsibleChipWrapState extends State<_CollapsibleChipWrap> {
             label: _expanded ? 'Show less' : 'Show more',
             child: withMinTouchTarget(
               GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: _toggle,
               child: Padding(
                 padding: const EdgeInsets.only(top: 8),

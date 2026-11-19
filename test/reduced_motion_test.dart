@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:burrow/screens/splash_screen.dart';
 import 'package:burrow/widgets/library_header.dart';
 import 'package:burrow/widgets/progress_bar.dart';
 
@@ -52,6 +53,28 @@ void main() {
     );
 
     expect(_firstTween(tester).duration, const Duration(milliseconds: 600));
+  });
+
+  testWidgets('splash fade is instant when motion is reduced', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: SplashScreen(
+            onReady: (_) async => const SizedBox.shrink(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final fade = tester.widget<FadeTransition>(
+      find.byType(FadeTransition).first,
+    );
+    expect(fade.opacity.value, 1.0);
+
+    // Splash schedules a short hold before handing off; drain its timer.
+    await tester.pump(const Duration(milliseconds: 500));
   });
 
   testWidgets('FAB menu stagger has no tween duration when motion is reduced', (

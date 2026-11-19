@@ -36,10 +36,11 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _controller.duration = motionDuration(
-      context,
-      const Duration(milliseconds: 800),
-    );
+    if (!shouldReduceMotion(context)) return;
+    // The controller already started in initState with the full duration;
+    // restarting is required for the zero duration to take effect.
+    _controller.duration = Duration.zero;
+    _controller.forward(from: 0);
   }
 
   Future<void> _navigateToHome() async {

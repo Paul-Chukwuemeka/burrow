@@ -1,7 +1,6 @@
 import 'package:burrow/models/reader_settings.dart';
 import 'package:burrow/services/read_aloud_platform.dart';
 import 'package:flutter/material.dart';
-import '../models/reader_settings.dart';
 import '../theme/touch_target.dart';
 
 /// Short pill shown at the bottom left of the reader while read aloud is

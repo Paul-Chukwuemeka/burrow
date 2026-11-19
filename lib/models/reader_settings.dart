@@ -120,7 +120,7 @@ class ReaderTheme {
     background: Color(0xFF000000),
     chrome: Color(0xFF0C120E),
     text: Color(0xFFE6E6E1),
-    muted: Color(0xFF7E7E79),
+    muted: Color(0xFF868681),
     accent: Color(0xFF7FB894),
     selection: Color(0xFF334A3B),
     brightness: Brightness.dark,

@@ -175,7 +175,11 @@ class _EntranceAnimationState extends State<_EntranceAnimation>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _ctrl.duration = motionDuration(context, const Duration(milliseconds: 700));
+    if (!shouldReduceMotion(context)) return;
+    // Restart so the zero duration replaces the simulation created in
+    // initState with the full duration.
+    _ctrl.duration = Duration.zero;
+    _ctrl.forward(from: 0);
   }
 
   @override

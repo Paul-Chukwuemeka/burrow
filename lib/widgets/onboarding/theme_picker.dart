@@ -67,7 +67,7 @@ class ThemePicker extends StatelessWidget {
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLow,
-          borderRadius: Burrow.r(18),
+          borderRadius: Burrow.r(Burrow.shapeMd),
         ),
         child: Column(
           children: [

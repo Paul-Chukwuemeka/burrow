@@ -815,7 +815,7 @@ class ReaderScreenState extends State<ReaderScreen>
         controller.goToPosition(
           documentOffset: controller.visibleRect.topLeft,
           zoom: _zoomLevel,
-          duration: const Duration(milliseconds: 200),
+          duration: motionDuration(context, const Duration(milliseconds: 200)),
         );
       }
     }
@@ -2292,6 +2292,10 @@ class ReaderScreenState extends State<ReaderScreen>
   @override
   Widget build(BuildContext context) {
     final theme = _settings.colors;
+    _comicCtrl.flipDuration = motionDuration(
+      context,
+      const Duration(milliseconds: 220),
+    );
     Widget body;
     if (_error != null) {
       body = _ErrorView(
@@ -2342,7 +2346,7 @@ class ReaderScreenState extends State<ReaderScreen>
   Widget _buildReadAloudCardOverlay(ReaderTheme theme) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     return AnimatedPositioned(
-      duration: const Duration(milliseconds: 180),
+      duration: motionDuration(context, const Duration(milliseconds: 180)),
       curve: Curves.easeOut,
       bottom: bottomInset + (_chromeVisible ? kBottomChromeBarHeight : 8),
       left: 0,
@@ -3270,7 +3274,7 @@ class ReaderScreenState extends State<ReaderScreen>
     if (target < 0 || target >= _flatPageCount) return;
     controller.animateToPage(
       target,
-      duration: const Duration(milliseconds: 220),
+      duration: motionDuration(context, const Duration(milliseconds: 220)),
       curve: Curves.easeOutCubic,
     );
   }
@@ -3657,7 +3661,7 @@ class ReaderScreenState extends State<ReaderScreen>
         : '';
     return AnimatedOpacity(
       opacity: _chromeVisible ? 1 : 0,
-      duration: const Duration(milliseconds: 180),
+      duration: motionDuration(context, const Duration(milliseconds: 180)),
       child: Column(
         children: [
           Container(

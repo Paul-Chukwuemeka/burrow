@@ -6,6 +6,7 @@ import '../theme/burrow_tokens.dart';
 import '../models/book.dart';
 import '../models/reader_settings.dart';
 import '../theme/touch_target.dart';
+import '../theme/motion.dart';
 
 /// Bottom sheet for reading preferences. Mutates the passed [settings] object
 /// and calls [onChanged] when a tweak is *settled* so the reader can
@@ -685,6 +686,7 @@ class _ThemeDot extends StatelessWidget {
       label: mode.name,
       child: withMinTouchTarget(
         GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onTap: onTap,
         child: Container(
           width: 40,
@@ -784,7 +786,7 @@ class _HoverableDropdownItemState extends State<_HoverableDropdownItem> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+        duration: motionDuration(context, const Duration(milliseconds: 120)),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
           color: _hovered

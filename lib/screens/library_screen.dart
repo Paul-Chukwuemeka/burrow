@@ -16,6 +16,7 @@ import '../services/dictionary_router.dart';
 import '../services/share_intent_service.dart';
 import '../theme/burrow_tokens.dart';
 import '../theme/touch_target.dart';
+import '../theme/motion.dart';
 import '../utils/book_title.dart';
 import '../utils/date_format.dart';
 import '../utils/file_size.dart';
@@ -1795,7 +1796,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                   ignoring: !_fabOpen,
                   child: AnimatedOpacity(
                     opacity: _fabOpen ? 1 : 0,
-                    duration: const Duration(milliseconds: 220),
+                    duration: motionDuration(context, const Duration(milliseconds: 220)),
                     curve: Curves.easeOut,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
@@ -2728,7 +2729,7 @@ class _LibraryScreenState extends State<LibraryScreen>
           shape: RoundedRectangleBorder(borderRadius: Burrow.r(Burrow.shapeLg)),
           child: AnimatedRotation(
             turns: _fabOpen ? 0.125 : 0,
-            duration: const Duration(milliseconds: 260),
+            duration: motionDuration(context, const Duration(milliseconds: 260)),
             curve: Curves.easeOutBack,
             child: const Icon(Icons.add, size: 28),
           ),

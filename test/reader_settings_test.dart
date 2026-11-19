@@ -205,7 +205,10 @@ void main() {
       test('${mode.name} muted clears AA on chrome and page', () {
         final theme = ReaderTheme.byMode(mode);
         expect(
-          contrast(theme.muted, theme.chrome),
+          contrast(
+            theme.muted,
+            readerColorScheme(theme).surfaceContainerLow,
+          ),
           greaterThanOrEqualTo(4.5),
         );
         expect(

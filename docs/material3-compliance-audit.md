@@ -28,6 +28,13 @@ and the rulings made along the way.
 - T3 and D1 documentation: fixed. The design doc now names Inter and states
   what the tests actually enforce.
 
+A final review pass found and fixed four gaps in those claims: OLED muted text
+was tuned against the old chrome hex rather than the new M3 surface and has
+been lightened; the two `GestureDetector` controls now use
+`HitTestBehavior.opaque` so the expanded hit box is actually tappable; eight
+remaining animation durations now pass through `motionDuration`; and the
+splash and onboarding controllers restart after their duration is set to zero.
+
 Remaining nits are listed under "Deferred minors" in the ledger.
 
 This is a static audit. I did not run the app on a device or take screenshots. I checked contrast by computing WCAG relative luminance from the hex values in code. I used the Material 3 and Material 3 Expressive token tables published on m3.material.io, cross checked against the MD3 token reference and the Saglitz Design knowledge base entry last verified 2026-07-08.
