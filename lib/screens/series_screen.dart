@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import '../widgets/dispose_on_unmount.dart';
 
 import '../controllers/book_selection.dart';
 import '../models/book.dart';
@@ -400,7 +401,9 @@ class _SeriesScreenState extends State<SeriesScreen> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (sheetContext) => Padding(
+      builder: (sheetContext) => DisposeOnUnmount(
+        onDispose: controller.dispose,
+        child: Padding(
         padding: EdgeInsets.fromLTRB(
           24,
           24,
@@ -477,7 +480,8 @@ class _SeriesScreenState extends State<SeriesScreen> {
           ],
         ),
       ),
-    ).whenComplete(() => controller.dispose());
+      ),
+    );
   }
 
   @override
