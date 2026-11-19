@@ -309,7 +309,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               IconButton(
                 icon: const Icon(Icons.remove_circle_outline),
                 iconSize: 20,
-                visualDensity: VisualDensity.compact,
+                tooltip: 'Decrease text size',
+                constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
                 onPressed: _s.uiTextScale > ReaderSettings.uiTextScaleRange.$1
                     ? () => _update(() {
                         final step =
@@ -337,7 +338,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               IconButton(
                 icon: const Icon(Icons.add_circle_outline),
                 iconSize: 20,
-                visualDensity: VisualDensity.compact,
+                tooltip: 'Increase text size',
+                constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
                 onPressed: _s.uiTextScale < ReaderSettings.uiTextScaleRange.$2
                     ? () => _update(() {
                         final step =

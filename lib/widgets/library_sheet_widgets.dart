@@ -28,10 +28,13 @@ class SheetAction extends StatelessWidget {
         color: Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: Burrow.r(Burrow.shapeMd)),
         clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
+        child: Semantics(
+          button: true,
+          label: label,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
             child: Row(
               children: [
                 Container(
@@ -58,6 +61,7 @@ class SheetAction extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -140,6 +144,7 @@ class CollectionPickerTileState extends State<CollectionPickerTile> {
       builder: (context, snapshot) {
         final inCollection = snapshot.data ?? false;
         return ListTile(
+          selected: inCollection,
           contentPadding: const EdgeInsets.symmetric(horizontal: 24),
           leading: Icon(
             inCollection ? Icons.check_circle_rounded : Icons.circle_outlined,

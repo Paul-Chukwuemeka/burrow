@@ -2450,6 +2450,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                         children: [
                           IconButton(
                             icon: const Icon(Icons.arrow_back_rounded),
+                            tooltip: 'Close search',
                             onPressed: () => setState(() {
                               _searchOpen = false;
                               _query = '';

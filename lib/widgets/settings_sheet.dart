@@ -216,6 +216,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
               color: theme.accent,
               size: 20,
             ),
+            tooltip: 'Decrease font size',
             constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
             onPressed: settings.fontSize > ReaderSettings.fontSizeRange.$1
                 ? () {
@@ -239,6 +240,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
           ),
           IconButton(
             icon: Icon(Icons.add_circle_outline, color: theme.accent, size: 20),
+            tooltip: 'Increase font size',
             constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
             onPressed: settings.fontSize < ReaderSettings.fontSizeRange.$2
                 ? () {
@@ -270,6 +272,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
               color: theme.accent,
               size: 20,
             ),
+            tooltip: 'Decrease line height',
             constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
             onPressed: settings.lineHeight > ReaderSettings.lineHeightRange.$1
                 ? () {
@@ -294,6 +297,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
           ),
           IconButton(
             icon: Icon(Icons.add_circle_outline, color: theme.accent, size: 20),
+            tooltip: 'Increase line height',
             constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
             onPressed: settings.lineHeight < ReaderSettings.lineHeightRange.$2
                 ? () {
@@ -360,6 +364,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
               color: theme.accent,
               size: 20,
             ),
+            tooltip: 'Decrease margin',
             constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
             onPressed: settings.horizontalMargin > 8
                 ? () {
@@ -381,6 +386,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
           ),
           IconButton(
             icon: Icon(Icons.add_circle_outline, color: theme.accent, size: 20),
+            tooltip: 'Increase margin',
             constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
             onPressed: settings.horizontalMargin < 40
                 ? () {
@@ -672,9 +678,13 @@ class _ThemeDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = ReaderTheme.byMode(mode);
-    return withMinTouchTarget(
-      GestureDetector(
-        onTap: onTap,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: mode.name,
+      child: withMinTouchTarget(
+        GestureDetector(
+          onTap: onTap,
         child: Container(
           width: 40,
           height: 40,
@@ -707,6 +717,7 @@ class _ThemeDot extends StatelessWidget {
             : null,
         ),
       ),
+    ),
     );
   }
 }

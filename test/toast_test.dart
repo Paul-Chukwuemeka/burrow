@@ -38,6 +38,15 @@ void main() {
     expect(find.text('Saved'), findsOneWidget);
   });
 
+  testWidgets('toast message is announced as a live region', (tester) async {
+    await pumpButtonHarness(tester);
+
+    await tester.tap(find.text('show'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('toast-live-region')), findsOneWidget);
+  });
+
   testWidgets('pill is anchored just above the FAB spot', (tester) async {
     await pumpButtonHarness(tester);
 

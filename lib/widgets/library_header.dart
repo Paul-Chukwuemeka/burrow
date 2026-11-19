@@ -200,6 +200,7 @@ class FabMenuItem extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: onTap,
+              tooltip: label,
               child: SizedBox(
                 width: 54,
                 height: 54,

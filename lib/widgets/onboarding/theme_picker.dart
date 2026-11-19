@@ -50,8 +50,12 @@ class ThemePicker extends StatelessWidget {
       AppThemeMode.light => const Color(0xFF1A1A1A),
       _ => const Color(0xFFE6E6E1),
     };
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
       onTap: () {
         library.settings.appThemeMode = mode;
         library.saveSettings();
@@ -111,6 +115,7 @@ class ThemePicker extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

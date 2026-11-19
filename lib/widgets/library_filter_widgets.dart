@@ -33,6 +33,7 @@ class SearchField extends StatelessWidget {
               ? null
               : IconButton(
                   icon: const Icon(Icons.close_rounded, size: 20),
+                  tooltip: 'Clear search',
                   onPressed: () {
                     controller.clear();
                     onChanged('');
@@ -220,6 +221,7 @@ class FilterSheetState extends State<FilterSheet> {
                   ),
                 IconButton(
                   icon: const Icon(Icons.close_rounded),
+                  tooltip: 'Close',
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
@@ -410,9 +412,12 @@ class _CollapsibleChipWrapState extends State<_CollapsibleChipWrap> {
           ),
         ),
         if (_overflows)
-          withMinTouchTarget(
-            GestureDetector(
-              onTap: _toggle,
+          Semantics(
+            button: true,
+            label: _expanded ? 'Show less' : 'Show more',
+            child: withMinTouchTarget(
+              GestureDetector(
+                onTap: _toggle,
               child: Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
@@ -426,6 +431,7 @@ class _CollapsibleChipWrapState extends State<_CollapsibleChipWrap> {
               ),
             ),
           ),
+        ),
       ],
     );
   }

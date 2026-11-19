@@ -157,10 +157,16 @@ class _ToastPillState extends State<_ToastPill> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Flexible(
-                      child: Text(
-                        widget.message,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: scheme.onInverseSurface,
+                      child: Semantics(
+                        key: const Key('toast-live-region'),
+                        liveRegion: true,
+                        container: true,
+                        excludeSemantics: true,
+                        label: 'Announcement: ${widget.message}',
+                        child: Text(
+                          widget.message,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: scheme.onInverseSurface),
                         ),
                       ),
                     ),

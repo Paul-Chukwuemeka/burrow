@@ -1756,6 +1756,7 @@ class ReaderScreenState extends State<ReaderScreen>
                     ),
                     IconButton(
                       icon: Icon(Icons.close, color: theme.muted, size: 20),
+                      tooltip: 'Close search',
                       onPressed: _toggleSearch,
                     ),
                   ],
@@ -3661,6 +3662,7 @@ class ReaderScreenState extends State<ReaderScreen>
                   children: [
                     IconButton(
                       icon: Icon(Icons.arrow_back, color: theme.text),
+                      tooltip: 'Back to library',
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                     const Spacer(),
@@ -3673,11 +3675,13 @@ class ReaderScreenState extends State<ReaderScreen>
                     if (_showToc)
                       IconButton(
                         icon: Icon(Icons.toc, color: theme.text),
+                        tooltip: 'Contents and notes',
                         onPressed: _showTocSheet,
                       ),
                     if (_showSearch)
                       IconButton(
                         icon: Icon(Icons.search, color: theme.text),
+                        tooltip: 'Search in book',
                         onPressed: _toggleSearch,
                       ),
                     if (_showBookmark)
@@ -3690,6 +3694,7 @@ class ReaderScreenState extends State<ReaderScreen>
                               ? theme.accent
                               : theme.text,
                         ),
+                        tooltip: 'Bookmark this page',
                         onPressed: _bookmarkCtrl.toggleBookmark,
                       ),
                     if (_isComic)
@@ -3702,6 +3707,7 @@ class ReaderScreenState extends State<ReaderScreen>
                               ? theme.accent
                               : theme.text,
                         ),
+                        tooltip: 'Comic page preview',
                         onPressed: () {
                           setState(
                             () => _comicCtrl.comicPreviewVisible =
@@ -4648,6 +4654,7 @@ class _PageContentState extends State<_PageContent> {
           backgroundColor: Colors.black,
           leading: IconButton(
             icon: const Icon(Icons.close, color: Colors.white),
+            tooltip: 'Close',
             onPressed: () => Navigator.of(ctx).pop(),
           ),
         ),
