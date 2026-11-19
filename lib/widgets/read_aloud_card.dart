@@ -103,7 +103,7 @@ class ReadAloudCard extends StatelessWidget {
                 color: readerColorScheme(theme).surfaceContainerLow,
                 icon: Icon(Icons.expand_more, color: iconColor),
                 position: PopupMenuPosition.over,
-                offset: const Offset(0, -8),
+                offset: const Offset(0, -264),
                 itemBuilder: (_) => [
                   _action(
                     label: 'Now reading',
