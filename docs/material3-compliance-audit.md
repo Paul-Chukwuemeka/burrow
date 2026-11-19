@@ -6,10 +6,9 @@ Scope: static audit of `lib/`, `pubspec.yaml`, `design/`, and the design asserti
 
 ## Fix status (updated 2026-11-19)
 
-The P0 and P1 fixes from section 6 are implemented on branch
-`fix/material3-compliance`. See the SDD ledger in
-`.superpowers/sdd/material3-compliance-audit/progress.md` for the commit trail
-and the rulings made along the way.
+The P0 and P1 fixes from section 6 are implemented and merged into `main`,
+with a final review pass on top. The commit trail is in `git log`; the merge
+commit is `Merge Material 3 compliance fixes`.
 
 - M1 reduced motion: fixed. `motionDuration` collapses animated durations to
   zero when `MediaQuery.disableAnimations` is true.
