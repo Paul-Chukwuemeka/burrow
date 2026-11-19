@@ -198,13 +198,16 @@ class FabMenuItem extends StatelessWidget {
               borderRadius: Burrow.r(Burrow.shapeLg),
             ),
             clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              tooltip: label,
-              child: SizedBox(
-                width: 54,
-                height: 54,
-                child: Icon(icon, size: 22, color: scheme.onPrimary),
+            child: Semantics(
+              button: true,
+              label: label,
+              child: InkWell(
+                onTap: onTap,
+                child: SizedBox(
+                  width: 54,
+                  height: 54,
+                  child: Icon(icon, size: 22, color: scheme.onPrimary),
+                ),
               ),
             ),
           ),
