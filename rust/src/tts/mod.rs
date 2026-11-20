@@ -4,3 +4,4 @@ pub mod chunk;
 pub mod fallback;
 pub mod g2p;
 pub mod normalize;
+pub mod piper;

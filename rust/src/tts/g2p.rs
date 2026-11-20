@@ -56,7 +56,7 @@ pub fn phonemize(text: &str, british: bool) -> Result<Vec<PhonemeSentence>, Stri
     Ok(sentences)
 }
 
-fn g2p_for(british: bool) -> &'static G2P {
+pub(crate) fn g2p_for(british: bool) -> &'static G2P {
     static US: OnceLock<G2P> = OnceLock::new();
     static GB: OnceLock<G2P> = OnceLock::new();
     if british {
@@ -83,7 +83,7 @@ fn vocab() -> &'static HashMap<char, i32> {
 
 /// Splits on the reader's sentence rule: terminal punctuation, optional
 /// closing quotes or brackets, then whitespace or the end of the text.
-fn split_sentences(text: &str) -> Vec<&str> {
+pub(crate) fn split_sentences(text: &str) -> Vec<&str> {
     static BOUNDARY: OnceLock<Regex> = OnceLock::new();
     let re = BOUNDARY.get_or_init(|| Regex::new(r#"[.!?]+["”’)]*"#).unwrap());
     let mut sentences = Vec::new();
