@@ -55,8 +55,11 @@ for abi in ab_is:
     }
     print(f"{name}: {len(raw) / 1048576:.1f} MB")
 
-(out_dir.parent / "engine-packs.json").write_text(
-    json.dumps(manifest, indent=2) + "\n"
-)
-print(f"wrote {out_dir.parent / 'engine-packs.json'}")
+lines = [f"version={version}"]
+for abi, info in manifest["packs"].items():
+    lines.append(
+        f"{abi}={Path(info['url']).name}|{info['sha256']}|{info['size']}"
+    )
+(out_dir.parent / "engine-packs.txt").write_text("\n".join(lines) + "\n")
+print(f"wrote {out_dir.parent / 'engine-packs.txt'}")
 PY
