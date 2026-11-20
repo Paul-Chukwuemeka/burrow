@@ -4,6 +4,7 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api/epub.dart';
+import 'api/tts.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'epub/cascade.dart';
@@ -68,7 +69,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -126731313;
+  int get rustContentHash => 1334642798;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -123,6 +124,16 @@ abstract class RustLibApi extends BaseApi {
   Future<List<ChapterDto>> crateApiEpubParsePdf({required String path});
 
   Future<List<ChapterDto>> crateApiEpubParseTxt({required String path});
+
+  Future<List<TtsChunk>> crateApiTtsPhonemizeChapter({
+    required String text,
+    required bool british,
+  });
+
+  Future<List<TtsChunk>> crateApiTtsPhonemizeSentence({
+    required String text,
+    required bool british,
+  });
 
   Future<MetadataDto> crateApiEpubReadMetadata({required String path});
 
@@ -672,6 +683,76 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "parse_txt", argNames: ["path"]);
 
   @override
+  Future<List<TtsChunk>> crateApiTtsPhonemizeChapter({
+    required String text,
+    required bool british,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(text, serializer);
+          sse_encode_bool(british, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 18,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_tts_chunk,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiTtsPhonemizeChapterConstMeta,
+        argValues: [text, british],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiTtsPhonemizeChapterConstMeta =>
+      const TaskConstMeta(
+        debugName: "phonemize_chapter",
+        argNames: ["text", "british"],
+      );
+
+  @override
+  Future<List<TtsChunk>> crateApiTtsPhonemizeSentence({
+    required String text,
+    required bool british,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(text, serializer);
+          sse_encode_bool(british, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 19,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_tts_chunk,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiTtsPhonemizeSentenceConstMeta,
+        argValues: [text, british],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiTtsPhonemizeSentenceConstMeta =>
+      const TaskConstMeta(
+        debugName: "phonemize_sentence",
+        argNames: ["text", "british"],
+      );
+
+  @override
   Future<MetadataDto> crateApiEpubReadMetadata({required String path}) {
     return handler.executeNormal(
       NormalTask(
@@ -681,7 +762,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 18,
+            funcId: 20,
             port: port_,
           );
         },
@@ -716,7 +797,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 19,
+            funcId: 21,
             port: port_,
           );
         },
@@ -749,7 +830,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 20,
+            funcId: 22,
             port: port_,
           );
         },
@@ -780,7 +861,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 21,
+            funcId: 23,
             port: port_,
           );
         },
@@ -1166,6 +1247,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Int32List dco_decode_list_prim_i_32_strict(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as Int32List;
+  }
+
+  @protected
   Uint32List dco_decode_list_prim_u_32_strict(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as Uint32List;
@@ -1187,6 +1274,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<TocEntryDto> dco_decode_list_toc_entry_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_toc_entry_dto).toList();
+  }
+
+  @protected
+  List<TtsChunk> dco_decode_list_tts_chunk(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_tts_chunk).toList();
   }
 
   @protected
@@ -1307,6 +1400,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       fileKey: dco_decode_String(arr[0]),
       fragment: dco_decode_opt_String(arr[1]),
       title: dco_decode_String(arr[2]),
+    );
+  }
+
+  @protected
+  TtsChunk dco_decode_tts_chunk(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return TtsChunk(
+      text: dco_decode_String(arr[0]),
+      tokenIds: dco_decode_list_prim_i_32_strict(arr[1]),
     );
   }
 
@@ -1821,6 +1926,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  Int32List sse_decode_list_prim_i_32_strict(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var len_ = sse_decode_i_32(deserializer);
+    return deserializer.buffer.getInt32List(len_);
+  }
+
+  @protected
   Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var len_ = sse_decode_i_32(deserializer);
@@ -1858,6 +1970,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <TocEntryDto>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_toc_entry_dto(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<TtsChunk> sse_decode_list_tts_chunk(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <TtsChunk>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_tts_chunk(deserializer));
     }
     return ans_;
   }
@@ -2032,6 +2156,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       fragment: var_fragment,
       title: var_title,
     );
+  }
+
+  @protected
+  TtsChunk sse_decode_tts_chunk(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_text = sse_decode_String(deserializer);
+    var var_tokenIds = sse_decode_list_prim_i_32_strict(deserializer);
+    return TtsChunk(text: var_text, tokenIds: var_tokenIds);
   }
 
   @protected
@@ -2417,6 +2549,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_prim_i_32_strict(
+    Int32List self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    serializer.buffer.putInt32List(self);
+  }
+
+  @protected
   void sse_encode_list_prim_u_32_strict(
     Uint32List self,
     SseSerializer serializer,
@@ -2457,6 +2599,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_toc_entry_dto(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_tts_chunk(
+    List<TtsChunk> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_tts_chunk(item, serializer);
     }
   }
 
@@ -2596,6 +2750,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.fileKey, serializer);
     sse_encode_opt_String(self.fragment, serializer);
     sse_encode_String(self.title, serializer);
+  }
+
+  @protected
+  void sse_encode_tts_chunk(TtsChunk self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.text, serializer);
+    sse_encode_list_prim_i_32_strict(self.tokenIds, serializer);
   }
 
   @protected

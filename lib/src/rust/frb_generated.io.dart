@@ -4,6 +4,7 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api/epub.dart';
+import 'api/tts.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi' as ffi;
@@ -135,6 +136,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<LinkDto> dco_decode_list_link_dto(dynamic raw);
 
   @protected
+  Int32List dco_decode_list_prim_i_32_strict(dynamic raw);
+
+  @protected
   Uint32List dco_decode_list_prim_u_32_strict(dynamic raw);
 
   @protected
@@ -145,6 +149,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<TocEntryDto> dco_decode_list_toc_entry_dto(dynamic raw);
+
+  @protected
+  List<TtsChunk> dco_decode_list_tts_chunk(dynamic raw);
 
   @protected
   MetadataDto dco_decode_metadata_dto(dynamic raw);
@@ -181,6 +188,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TocEntryDto dco_decode_toc_entry_dto(dynamic raw);
+
+  @protected
+  TtsChunk dco_decode_tts_chunk(dynamic raw);
 
   @protected
   int dco_decode_u_32(dynamic raw);
@@ -309,6 +319,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<LinkDto> sse_decode_list_link_dto(SseDeserializer deserializer);
 
   @protected
+  Int32List sse_decode_list_prim_i_32_strict(SseDeserializer deserializer);
+
+  @protected
   Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer);
 
   @protected
@@ -319,6 +332,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<TocEntryDto> sse_decode_list_toc_entry_dto(SseDeserializer deserializer);
+
+  @protected
+  List<TtsChunk> sse_decode_list_tts_chunk(SseDeserializer deserializer);
 
   @protected
   MetadataDto sse_decode_metadata_dto(SseDeserializer deserializer);
@@ -359,6 +375,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TocEntryDto sse_decode_toc_entry_dto(SseDeserializer deserializer);
+
+  @protected
+  TtsChunk sse_decode_tts_chunk(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_32(SseDeserializer deserializer);
@@ -505,6 +524,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_link_dto(List<LinkDto> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_prim_i_32_strict(
+    Int32List self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_prim_u_32_strict(
     Uint32List self,
     SseSerializer serializer,
@@ -527,6 +552,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     List<TocEntryDto> self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_list_tts_chunk(List<TtsChunk> self, SseSerializer serializer);
 
   @protected
   void sse_encode_metadata_dto(MetadataDto self, SseSerializer serializer);
@@ -575,6 +603,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_toc_entry_dto(TocEntryDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_tts_chunk(TtsChunk self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_32(int self, SseSerializer serializer);
