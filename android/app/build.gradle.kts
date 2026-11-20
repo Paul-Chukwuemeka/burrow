@@ -35,6 +35,7 @@ configure<ApplicationExtension> {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -105,6 +106,7 @@ val buildRustEngine = tasks.register<Exec>("buildRustEngine") {
     // trigger a Rust rebuild.
     inputs.files(rustCrateDir.file("Cargo.toml"), rustCrateDir.file("Cargo.lock"))
     inputs.dir(rustCrateDir.dir("src"))
+    inputs.dir(rustCrateDir.dir("assets"))
     outputs.dir(rustJniLibsDir)
 
     // cargo-ndk needs the NDK. Prefer local.properties, then the environment.
@@ -141,3 +143,9 @@ val buildRustEngine = tasks.register<Exec>("buildRustEngine") {
 // AGP merges each variant's JNI folders; make sure the Rust libs exist first.
 tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders") }
     .configureEach { dependsOn(buildRustEngine) }
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+}
