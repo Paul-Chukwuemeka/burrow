@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Builds one downloadable native-library pack per ABI.
+#
+# The three big libraries are left out of the APK and fetched on first neural
+# use. The small onnxruntime4j_jni wrapper stays in the APK so the Java API can
+# still bind to its native methods.
+set -euo pipefail
+
+project_root="$(cd "$(dirname "$0")/.." && pwd)"
+apk_dir="${1:-$project_root/build/app/outputs/flutter-apk}"
+out_dir="${2:-$apk_dir/engine-packs}"
+version=1
+
+mkdir -p "$out_dir"
+
+python3 - "$apk_dir" "$out_dir" "$version" <<'PY'
+import hashlib
+import json
+import sys
+import zipfile
+from pathlib import Path
+
+apk_dir = Path(sys.argv[1])
+out_dir = Path(sys.argv[2])
+version = int(sys.argv[3])
+libs = [
+    "librust_lib_burrow.so",
+    "libsherpa-onnx-jni.so",
+    "libonnxruntime.so",
+]
+ab_is = ["arm64-v8a", "armeabi-v7a", "x86_64"]
+manifest = {"version": version, "packs": {}}
+
+for abi in ab_is:
+    apk = apk_dir / f"app-{abi}-release.apk"
+    if not apk.is_file():
+        raise SystemExit(f"missing {apk}; build the release APKs first")
+    name = f"engine-pack-{abi}-v{version}.zip"
+    target = out_dir / name
+    with zipfile.ZipFile(apk) as source, zipfile.ZipFile(
+        target, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6
+    ) as archive:
+        for lib in libs:
+            member = f"lib/{abi}/{lib}"
+            try:
+                data = source.read(member)
+            except KeyError as exc:
+                raise SystemExit(f"{apk.name}: missing {member}") from exc
+            archive.writestr(lib, data)
+    raw = target.read_bytes()
+    manifest["packs"][abi] = {
+        "url": f"engine-packs/{name}",
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "size": len(raw),
+    }
+    print(f"{name}: {len(raw) / 1048576:.1f} MB")
+
+(out_dir.parent / "engine-packs.json").write_text(
+    json.dumps(manifest, indent=2) + "\n"
+)
+print(f"wrote {out_dir.parent / 'engine-packs.json'}")
+PY
