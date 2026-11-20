@@ -19,6 +19,8 @@ class TtsSpikeTest {
 
     @Before
     fun copyModels() {
+        EnginePackManager.get(context).ensureReady { _, _ -> }
+        TtsFrontend.initialize(context)
         val paradeeDir = File(root, ParadeeManifest.DIR_NAME).apply { mkdirs() }
         File("/data/local/tmp/paradee_int8.onnx")
             .copyTo(File(paradeeDir, ParadeeManifest.FILE_NAME), overwrite = true)

@@ -88,8 +88,11 @@ class EnginePackManager(
         }
     }
 
+    private var loaded = false
+
     @Synchronized
     fun loadAll() {
+        if (loaded) return
         for (name in LOAD_ORDER) {
             try {
                 loadLibrary(name)
@@ -97,6 +100,7 @@ class EnginePackManager(
                 Log.w(TAG, "could not load $name", error)
             }
         }
+        loaded = true
     }
 
     private fun fetchText(url: String): String? = try {

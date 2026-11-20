@@ -1,6 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_rust_bridge/src/platform_types/platform_types.dart'
+    as frb_platform;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -32,8 +35,19 @@ Future<void> main() async {
   // `.so` is currently built for Android only (Gradle `cargo-ndk` task): no
   // iOS `.so` is packaged, so reading hard-fails on iOS until a
   // cargokit/FFI packaging step lands.
+  // The native speech libraries are downloaded on first use. Load the Rust
+  // library from that pack when it is ready, otherwise fall back to the copy
+  // bundled in older builds.
+  final enginePaths =
+      await const MethodChannel('burrow/engine_pack')
+          .invokeMapMethod<String, String>('ensure') ??
+      const <String, String>{};
+  final rustPath = enginePaths['librust_lib_burrow.so'];
   try {
-    await RustLib.init();
+    await RustLib.init(
+      externalLibrary:
+          rustPath != null ? frb_platform.ExternalLibrary.open(rustPath) : null,
+    );
     setRustEngineAvailable(true);
   } catch (e) {
     debugPrint('Rust engine unavailable: $e');

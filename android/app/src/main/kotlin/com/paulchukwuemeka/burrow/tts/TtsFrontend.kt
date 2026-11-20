@@ -1,9 +1,18 @@
 package com.paulchukwuemeka.burrow.tts
 
+import android.content.Context
+
 /** Text frontend for the neural engines. Speech runs in the foreground service. */
 object TtsFrontend {
-    init {
-        System.loadLibrary("rust_lib_burrow")
+    @Volatile
+    private var initialized = false
+
+    /** Loads the Rust library from the downloaded engine pack. */
+    @Synchronized
+    fun initialize(context: Context) {
+        if (initialized) return
+        EnginePackManager.get(context).loadAll()
+        initialized = true
     }
 
     external fun nativePhonemize(text: String, british: Boolean): Array<IntArray>

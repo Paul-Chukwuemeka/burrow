@@ -20,6 +20,7 @@ import android.os.IBinder
 import android.speech.tts.TextToSpeech
 import com.paulchukwuemeka.burrow.tts.EngineKind
 import com.paulchukwuemeka.burrow.tts.NeuralSpeech
+import com.paulchukwuemeka.burrow.tts.TtsFrontend
 import java.util.Locale
 
 /** Owns speech outside the activity so Android may keep it running while the
@@ -55,6 +56,7 @@ class ReadAloudService : Service() {
             isActive = true
         }
         updatePlaybackState(PlaybackState.STATE_NONE)
+        TtsFrontend.initialize(this)
         neural = NeuralSpeech(
             context = this,
             onDone = { id -> event("utteranceCompleted", id) },
