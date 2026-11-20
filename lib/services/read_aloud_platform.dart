@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
 
+import 'package:burrow/models/neural_voice.dart';
+
 abstract interface class ReadAloudEngine {
   Future<bool> speak({required String text, required String utteranceId});
   Future<void> stop();
@@ -24,6 +26,11 @@ abstract interface class ReadAloudEngine {
   void Function(int sentences)? get onSkipRequested;
   set onSkipRequested(void Function(int sentences)? callback);
 
+  /// Fired when the native service switches engine, for example because the
+  /// neural model failed. The argument is `paradee`, `piper` or `system`.
+  void Function(String engine)? get onEngineChanged;
+  set onEngineChanged(void Function(String engine)? callback);
+
   /// Fired once when the native side finds no usable TTS engine. After this,
   /// playback attempts clear instead of failing silently.
   void Function()? get onTtsUnavailable;
@@ -33,14 +40,26 @@ abstract interface class ReadAloudEngine {
 
 /// An installed Android system TTS voice.
 class ReadAloudVoice {
-  const ReadAloudVoice({required this.name, required this.label});
+  const ReadAloudVoice({
+    required this.name,
+    required this.label,
+    this.engine = ReadAloudEngineKind.system,
+    this.downloaded = false,
+  });
 
   final String name;
   final String label;
+  final ReadAloudEngineKind engine;
+  final bool downloaded;
 
   factory ReadAloudVoice.fromJson(Map<Object?, Object?> json) => ReadAloudVoice(
     name: json['name'] as String,
     label: json['label'] as String? ?? json['name'] as String,
+    engine: switch (json['engine']) {
+      'neural' => ReadAloudEngineKind.neural,
+      _ => ReadAloudEngineKind.system,
+    },
+    downloaded: json['downloaded'] as bool? ?? false,
   );
 }
 
@@ -65,6 +84,9 @@ class ReadAloudPlatform implements ReadAloudEngine {
   void Function(int sentences)? onSkipRequested;
   @override
   void Function()? onTtsUnavailable;
+
+  @override
+  void Function(String engine)? onEngineChanged;
 
   @override
   Future<bool> speak({
@@ -131,6 +153,9 @@ class ReadAloudPlatform implements ReadAloudEngine {
         if (sentences != null) onSkipRequested?.call(sentences);
       case 'ttsUnavailable':
         onTtsUnavailable?.call();
+      case 'engineChanged':
+        final engine = call.arguments as String?;
+        if (engine != null) onEngineChanged?.call(engine);
     }
   }
 

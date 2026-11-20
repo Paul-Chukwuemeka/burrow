@@ -159,9 +159,8 @@ class TtsModelManager(
 
     private fun keyOf(voiceId: String, files: List<File>): String =
         buildString {
-            append(voiceId)
             files.forEach { file ->
-                append('|').append(file.lastModified()).append(':').append(file.length())
+                append(file.path).append('|').append(file.lastModified()).append(':').append(file.length())
             }
         }
 
