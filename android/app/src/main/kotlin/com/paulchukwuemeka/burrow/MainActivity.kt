@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Parcelable
 import android.provider.OpenableColumns
 import android.speech.tts.TextToSpeech
+import com.paulchukwuemeka.burrow.tts.EnginePackManager
 import com.paulchukwuemeka.burrow.tts.HttpDownloader
 import com.paulchukwuemeka.burrow.tts.ModelStatus
 import com.paulchukwuemeka.burrow.tts.NeuralSpeech
@@ -207,6 +208,24 @@ class MainActivity : FlutterActivity() {
                     }
                     else -> result.notImplemented()
                 }
+            }
+        }
+        val enginePackChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "burrow/engine_pack",
+        )
+        enginePackChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "ensure" -> Thread {
+                    val manager = EnginePackManager.get(this@MainActivity)
+                    val ready = manager.ensureReady { _, _ -> }
+                    result.success(if (ready) manager.paths() else emptyMap<String, String>())
+                }.start()
+                "paths" -> {
+                    val manager = EnginePackManager.get(this@MainActivity)
+                    result.success(if (manager.isReady()) manager.paths() else emptyMap<String, String>())
+                }
+                else -> result.notImplemented()
             }
         }
         val neuralManager = TtsModelManager(File(filesDir, "tts"), HttpDownloader())
