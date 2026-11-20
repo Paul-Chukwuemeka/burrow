@@ -38,6 +38,15 @@ configure<ApplicationExtension> {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    packaging {
+        jniLibs {
+            // The sherpa-onnx AAR still bundles ONNX Runtime for x86 only.
+            // Burrow ships arm64, armv7 and x86_64, so that copy is unused and
+            // it clashes with onnxruntime-android's copy of the same file.
+            pickFirsts.add("lib/x86/libonnxruntime.so")
+        }
+    }
+
     signingConfigs {
         if (keystorePropertiesFile.exists()) {
             create("release") {
@@ -145,7 +154,9 @@ tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders"
     .configureEach { dependsOn(buildRustEngine) }
 
 dependencies {
+    implementation(files("libs/sherpa-onnx-static-link-onnxruntime-2.0.1.aar"))
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
+    implementation("org.apache.commons:commons-compress:1.28.0")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")

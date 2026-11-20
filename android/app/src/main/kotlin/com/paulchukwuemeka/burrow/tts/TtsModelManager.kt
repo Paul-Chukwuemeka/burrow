@@ -7,6 +7,30 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
+/** One file of a voice, with the size and hash it must have on disk. */
+data class ModelFile(
+    val name: String,
+    val sizeBytes: Long,
+    val sha256: String,
+    /** Direct URL when the file is downloaded alone; null when it comes from an archive. */
+    val url: String? = null,
+)
+
+/** A whole downloadable voice: its directory and the files that must be inside. */
+data class ModelSpec(
+    val dirName: String,
+    val files: List<ModelFile>,
+    /** When set, [files] are extracted from this archive instead of fetched one by one. */
+    val archive: ArchiveSpec? = null,
+)
+
+/** One compressed bundle that carries every file of a voice. */
+data class ArchiveSpec(
+    val url: String,
+    val sizeBytes: Long,
+    val sha256: String,
+)
+
 enum class ModelStatus { Missing, Downloaded }
 
 /** Downloads one file, replacing only what the model manager hands it. */
@@ -15,80 +39,138 @@ interface Downloader {
 }
 
 /**
- * Owns the neural model on disk: download to a `.part` file, verify the pinned
+ * Owns the neural models on disk: download to a `.part` file, verify the pinned
  * size and hash, then rename. A partial or corrupt file reads as [Missing].
  */
 class TtsModelManager(
     private val rootDir: File,
     private val downloader: Downloader,
-    private val spec: ModelSpec = ParadeeManifest.SPEC,
+    private val specs: Map<String, ModelSpec> = mapOf(
+        "neural:" to ParadeeManifest.SPEC,
+        "piper:" to PiperManifest.SPEC,
+    ),
 ) {
-    private var cachedFile: File? = null
-    private var cachedStamp: Long = 0
+    private var cachedKey: String? = null
     private var cachedStatus: ModelStatus = ModelStatus.Missing
 
-    fun modelDir(voiceId: String): File = File(rootDir, spec.dirName)
+    fun modelDir(voiceId: String): File = File(rootDir, specFor(voiceId)?.dirName ?: voiceId)
 
     @Synchronized
     fun status(voiceId: String): ModelStatus {
-        if (!isNeural(voiceId)) return ModelStatus.Missing
-        val file = modelFile(voiceId)
-        if (!file.isFile || file.length() != spec.sizeBytes) {
-            cachedFile = file
-            cachedStamp = stamp(file)
-            cachedStatus = ModelStatus.Missing
-            return ModelStatus.Missing
+        val spec = specFor(voiceId) ?: return ModelStatus.Missing
+        val dir = File(rootDir, spec.dirName)
+        val files = spec.files.map { File(dir, it.name) }
+        if (files.any { !it.isFile }) return remember(voiceId, files, ModelStatus.Missing)
+        if (files.any { file -> spec.files.first { it.name == file.name }.sizeBytes != file.length() }) {
+            return remember(voiceId, files, ModelStatus.Missing)
         }
-        val stamp = stamp(file)
-        if (file == cachedFile && stamp == cachedStamp) return cachedStatus
-        cachedFile = file
-        cachedStamp = stamp
-        cachedStatus =
-            if (sha256(file).equals(spec.sha256, ignoreCase = true)) {
-                ModelStatus.Downloaded
-            } else {
-                ModelStatus.Missing
-            }
-        return cachedStatus
+        val key = keyOf(voiceId, files)
+        if (key == cachedKey) return cachedStatus
+        val valid = spec.files.all { modelFile ->
+            val file = File(dir, modelFile.name)
+            sha256(file).equals(modelFile.sha256, ignoreCase = true)
+        }
+        return remember(voiceId, files, if (valid) ModelStatus.Downloaded else ModelStatus.Missing)
     }
 
     fun download(voiceId: String, onProgress: (Long, Long) -> Unit): Boolean {
-        if (!isNeural(voiceId)) return false
-        val dir = modelDir(voiceId)
+        val spec = specFor(voiceId) ?: return false
+        val dir = File(rootDir, spec.dirName)
         if (!dir.isDirectory && !dir.mkdirs()) return false
-        val part = partFile(voiceId)
-        if (part.isFile && part.length() > spec.sizeBytes) part.delete()
-        if (!downloader.download(spec.url, part, onProgress)) return false
-        if (!part.isFile || part.length() != spec.sizeBytes) {
-            part.delete()
-            return false
+        return if (spec.archive != null) {
+            downloadArchive(spec, dir, onProgress)
+        } else {
+            downloadFiles(spec, dir, onProgress)
         }
-        if (!sha256(part).equals(spec.sha256, ignoreCase = true)) {
-            part.delete()
-            return false
-        }
-        val model = modelFile(voiceId)
-        if (model.exists()) model.delete()
-        return part.renameTo(model)
     }
 
     fun delete(voiceId: String): Boolean {
-        if (!isNeural(voiceId)) return false
-        partFile(voiceId).delete()
-        val model = modelFile(voiceId)
-        return !model.exists() || model.delete()
+        val spec = specFor(voiceId) ?: return false
+        val dir = File(rootDir, spec.dirName)
+        spec.files.forEach { File(dir, it.name).delete() }
+        spec.archive?.let { File(dir, "voice.tar.bz2").delete() }
+        return spec.files.none { File(dir, it.name).exists() }
     }
 
-    private fun modelFile(voiceId: String) = File(modelDir(voiceId), spec.fileName)
+    private fun downloadFiles(
+        spec: ModelSpec,
+        dir: File,
+        onProgress: (Long, Long) -> Unit,
+    ): Boolean {
+        for (modelFile in spec.files) {
+            val url = modelFile.url ?: return false
+            val part = File(dir, modelFile.name + ".part")
+            if (part.isFile && part.length() > modelFile.sizeBytes) part.delete()
+            if (!downloader.download(url, part, onProgress)) return false
+            if (!accept(part, modelFile)) return false
+            if (!replace(part, File(dir, modelFile.name))) return false
+        }
+        return true
+    }
 
-    private fun partFile(voiceId: String) = File(modelDir(voiceId), spec.fileName + ".part")
+    private fun downloadArchive(
+        spec: ModelSpec,
+        dir: File,
+        onProgress: (Long, Long) -> Unit,
+    ): Boolean {
+        val archive = spec.archive ?: return false
+        val part = File(dir, ARCHIVE_NAME + ".part")
+        if (part.isFile && part.length() > archive.sizeBytes) part.delete()
+        if (!downloader.download(archive.url, part, onProgress)) return false
+        if (part.length() != archive.sizeBytes) {
+            part.delete()
+            return false
+        }
+        if (!sha256(part).equals(archive.sha256, ignoreCase = true)) {
+            part.delete()
+            return false
+        }
+        val ok = VoiceArchive.extract(part, dir, spec.files)
+        part.delete()
+        return ok
+    }
 
-    private fun isNeural(voiceId: String) = voiceId.startsWith("neural:")
+    private fun accept(file: File, modelFile: ModelFile): Boolean {
+        if (!file.isFile || file.length() != modelFile.sizeBytes) {
+            file.delete()
+            return false
+        }
+        if (!sha256(file).equals(modelFile.sha256, ignoreCase = true)) {
+            file.delete()
+            return false
+        }
+        return true
+    }
 
-    private fun stamp(file: File) = file.lastModified() * 31 + file.length()
+    private fun replace(part: File, target: File): Boolean {
+        if (target.exists() && !target.delete()) return false
+        return part.renameTo(target)
+    }
+
+    private fun specFor(voiceId: String): ModelSpec? =
+        specs.entries.firstOrNull { voiceId.startsWith(it.key) }?.value
+
+    @Synchronized
+    private fun remember(voiceId: String, files: List<File>, status: ModelStatus): ModelStatus {
+        cachedKey = keyOf(voiceId, files)
+        cachedStatus = status
+        return status
+    }
+
+    private fun keyOf(voiceId: String, files: List<File>): String =
+        buildString {
+            append(voiceId)
+            files.forEach { file ->
+                append('|').append(file.lastModified()).append(':').append(file.length())
+            }
+        }
+
+    companion object {
+        const val ARCHIVE_NAME = "voice.tar.bz2"
+    }
 }
 
-private fun sha256(file: File): String {
+internal fun sha256(file: File): String {
     val digest = MessageDigest.getInstance("SHA-256")
     file.inputStream().use { input ->
         val buffer = ByteArray(64 * 1024)

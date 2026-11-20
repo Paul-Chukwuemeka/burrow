@@ -1,14 +1,5 @@
 package com.paulchukwuemeka.burrow.tts
 
-/** One downloadable model: where it lives and what it must hash to. */
-data class ModelSpec(
-    val dirName: String,
-    val fileName: String,
-    val url: String,
-    val sizeBytes: Long,
-    val sha256: String,
-)
-
 /** Pinned facts about the Paradee-8M v1.3 release. */
 object ParadeeManifest {
     const val DIR_NAME = "paradee-8m-v1.3"
@@ -19,7 +10,17 @@ object ParadeeManifest {
     const val SHA256 = "f68ed87562d040693dd0dd34e99c11b35ca24294e2149b840503bd1f25a2199f"
     const val SAMPLE_RATE = 24000
 
-    val SPEC = ModelSpec(DIR_NAME, FILE_NAME, URL, SIZE_BYTES, SHA256)
+    val SPEC = ModelSpec(
+        dirName = DIR_NAME,
+        files = listOf(
+            ModelFile(
+                name = FILE_NAME,
+                sizeBytes = SIZE_BYTES,
+                sha256 = SHA256,
+                url = URL,
+            ),
+        ),
+    )
 
     /** A voice: the id suffix, the model's voice position, and a UI label. */
     data class Voice(val id: String, val label: String, val position: Int)
