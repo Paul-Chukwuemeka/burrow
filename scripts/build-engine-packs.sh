@@ -33,19 +33,18 @@ manifest = {"version": version, "packs": {}}
 
 for abi in ab_is:
     apk = apk_dir / f"app-{abi}-release.apk"
-    if not apk.is_file():
-        raise SystemExit(f"missing {apk}; build the release APKs first")
     name = f"engine-pack-{abi}-v{version}.zip"
     target = out_dir / name
-    with zipfile.ZipFile(apk) as source, zipfile.ZipFile(
+    source = target if target.is_file() else (apk if apk.is_file() else None)
+    if source is None:
+        raise SystemExit(f"missing {apk} and no existing {target}")
+    prefix = f"lib/{abi}/" if source == apk else ""
+    with zipfile.ZipFile(source) as archive_in:
+        contents = {lib: archive_in.read(prefix + lib) for lib in libs}
+    with zipfile.ZipFile(
         target, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6
     ) as archive:
-        for lib in libs:
-            member = f"lib/{abi}/{lib}"
-            try:
-                data = source.read(member)
-            except KeyError as exc:
-                raise SystemExit(f"{apk.name}: missing {member}") from exc
+        for lib, data in contents.items():
             archive.writestr(lib, data)
     raw = target.read_bytes()
     manifest["packs"][abi] = {
@@ -58,7 +57,7 @@ for abi in ab_is:
 lines = [f"version={version}"]
 for abi, info in manifest["packs"].items():
     lines.append(
-        f"{abi}={Path(info['url']).name}|{info['sha256']}|{info['size']}"
+        f"{abi}={info['url']}|{info['sha256']}|{info['size']}"
     )
 (out_dir.parent / "engine-packs.txt").write_text("\n".join(lines) + "\n")
 print(f"wrote {out_dir.parent / 'engine-packs.txt'}")

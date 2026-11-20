@@ -59,9 +59,13 @@ class EnginePackManager(
     fun ensureReady(onProgress: (Long, Long) -> Unit): Boolean {
         if (isReady()) return true
         val text = fetchText(baseUrl + MANIFEST) ?: return false
-        val info = EngineManifest.parse(text).packs[abi] ?: return false
+        val info = EngineManifest.parse(text).packs[abi]
+        if (info == null) {
+            Log.w(TAG, "no engine pack for abi=$abi in manifest")
+            return false
+        }
         if (!dir.isDirectory && !dir.mkdirs()) return false
-        val zip = File(dir, info.fileName)
+        val zip = File(dir, info.fileName.substringAfterLast('/'))
         if (!fetch(baseUrl + info.fileName, zip, onProgress)) return false
         if (zip.length() != info.size ||
             !sha256(zip).equals(info.sha256, ignoreCase = true)
@@ -108,7 +112,8 @@ class EnginePackManager(
         connection.connectTimeout = 15_000
         connection.readTimeout = 15_000
         connection.inputStream.bufferedReader().use { it.readText() }
-    } catch (_: Exception) {
+    } catch (error: Exception) {
+        Log.w(TAG, "cannot fetch $url", error)
         null
     }
 

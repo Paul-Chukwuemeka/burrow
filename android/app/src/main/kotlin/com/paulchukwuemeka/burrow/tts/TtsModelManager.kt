@@ -6,6 +6,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import android.util.Log
 
 /** One file of a voice, with the size and hash it must have on disk. */
 data class ModelFile(
@@ -197,6 +198,7 @@ class HttpDownloader : Downloader {
             if (code != HttpURLConnection.HTTP_OK &&
                 code != HttpURLConnection.HTTP_PARTIAL
             ) {
+                Log.w("HttpDownloader", "HTTP $code for $url")
                 return false
             }
             val resume = code == HttpURLConnection.HTTP_PARTIAL && existing > 0
@@ -221,7 +223,8 @@ class HttpDownloader : Downloader {
                 }
             }
             return true
-        } catch (_: IOException) {
+        } catch (error: IOException) {
+            Log.w("HttpDownloader", "failed to download $url", error)
             return false
         } finally {
             connection.disconnect()
