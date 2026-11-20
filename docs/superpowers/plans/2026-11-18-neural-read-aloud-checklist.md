@@ -48,7 +48,9 @@ Results (2026-11-20):
 - `flutter test`: 875 passed, 3 failed. The failures are
   `rust_parse_parity_test.dart` (one blank-line expectation) and two
   `pdf_cover_test.dart` cases (null thumbnail). This branch changes no epub or
-  pdf source, and all three fail outside the read-aloud area.
+  pdf source. I checked the same three tests out on `main` in a separate
+  worktree with a freshly built release library: they fail there too, so they
+  are pre-existing.
 - `:app:testDebugUnitTest`: 19 passed, 0 failed.
 - Instrumented tests on the emulator: `TtsFrontendTest`, `ParadeeEngineTest`,
   `PcmPlayerTest`, `PiperEngineTest`, `NeuralSpeechTest` and `TtsSpikeTest`
