@@ -1,5 +1,6 @@
 pub mod api;
 pub mod epub;
+pub mod tts;
 mod frb_generated;
 
 #[flutter_rust_bridge::frb(init)]
