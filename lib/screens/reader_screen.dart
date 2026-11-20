@@ -28,6 +28,7 @@ import '../services/brightness_controller.dart';
 import '../services/comic_decode_ahead.dart';
 import '../models/book.dart';
 import '../models/highlight_palette.dart';
+import '../models/neural_voice.dart';
 import '../models/reader_settings.dart';
 import '../models/style_run.dart';
 import '../services/book_search.dart';
@@ -37,6 +38,7 @@ import '../services/epub/epub_engine_factory.dart';
 import '../services/epub_css_parser.dart';
 import '../services/highlight_exporter.dart';
 import '../services/library_service.dart';
+import '../services/neural_tts_platform.dart';
 import '../services/paginator.dart';
 import '../services/read_aloud_platform.dart';
 import '../utils/comic_issues.dart';
@@ -281,6 +283,8 @@ class ReaderScreenState extends State<ReaderScreen>
 
   /// Loaded once for the voice dropdown on the player card.
   List<ReadAloudVoice> _readAloudVoices = const [];
+  List<ReadAloudVoice> _neuralVoices = const [];
+  late final NeuralTtsPlatform _neuralTts;
   bool _advancingReadAloud = false;
   Timer? _readAloudCheckpointDebounce;
   Timer? _sleepTimer;
@@ -350,14 +354,20 @@ class ReaderScreenState extends State<ReaderScreen>
     _searchCtrl.addListener(() {
       if (mounted) setState(() {});
     });
+    final speechPlatform = widget.readAloudEngine ?? ReadAloudPlatform();
     _readAloud = ReadAloudPlayer(
-      engine: widget.readAloudEngine ?? ReadAloudPlatform(),
+      engine: speechPlatform,
+      fallback: _settings.readAloudEngine == ReadAloudEngineKind.neural
+          ? speechPlatform
+          : null,
     );
     unawaited(
       _readAloud.listVoices().then((voices) {
         if (mounted) setState(() => _readAloudVoices = voices);
       }).catchError((_) {}),
     );
+    _neuralTts = NeuralTtsPlatform();
+    unawaited(_refreshNeuralVoices());
     _readAloud.addListener(_onReadAloudNotified);
     _selection.addListener(_onSelectionChanged);
     _bookmarkCtrl.addListener(() {
@@ -597,6 +607,11 @@ class ReaderScreenState extends State<ReaderScreen>
 
   void _onReadAloudNotified() {
     _onReadAloudChanged();
+    final message = _readAloud.fallbackMessage;
+    if (message != null && mounted) {
+      _readAloud.acknowledgeFallback();
+      BurrowToast.show(context, message, centered: true);
+    }
     if (mounted) setState(() {});
   }
 
@@ -2355,8 +2370,9 @@ class ReaderScreenState extends State<ReaderScreen>
         playing: _readAloud.isPlaying,
         rate: _settings.readAloudRate,
         pitch: _settings.readAloudPitch,
+        showPitch: _settings.readAloudEngine == ReadAloudEngineKind.system,
         voice: _settings.readAloudVoice,
-        voices: _readAloudVoices,
+        voices: _allReadAloudVoices,
         onTogglePlay: _toggleReadAloud,
         onPrevious: () => unawaited(_readAloud.skipBySentence(-1)),
         onNext: () => unawaited(_readAloud.skipBySentence(1)),
@@ -2391,6 +2407,55 @@ class ReaderScreenState extends State<ReaderScreen>
     if (!applied || !mounted) return;
     setState(() => _settings.readAloudVoice = name);
     _onSettingsChanged();
+  }
+
+  List<ReadAloudVoice> get _allReadAloudVoices => [
+    ..._neuralVoices,
+    ..._readAloudVoices,
+  ];
+
+  Future<void> _refreshNeuralVoices() async {
+    try {
+      final voices = await _neuralTts.listVoices();
+      if (!mounted) return;
+      setState(() {
+        _neuralVoices = voices
+            .map(
+              (voice) => ReadAloudVoice(
+                name: voice.id,
+                label: voice.label,
+                engine: ReadAloudEngineKind.neural,
+                downloaded: voice.downloaded,
+              ),
+            )
+            .toList();
+      });
+    } catch (_) {
+      // The voice list is optional; system speech still works.
+    }
+  }
+
+  Future<void> _onReadAloudEngineChanged(ReadAloudEngineKind kind) async {
+    setState(() => _settings.readAloudEngine = kind);
+    if (kind == ReadAloudEngineKind.neural) {
+      if (_neuralVoices.isEmpty) return _onSettingsChanged();
+      final voice = _neuralVoices.firstWhere(
+        (candidate) => candidate.downloaded,
+        orElse: () => _neuralVoices.first,
+      );
+      await _setReadAloudVoice(voice.name);
+    } else {
+      await _setReadAloudVoice(null);
+    }
+  }
+
+  Future<bool> _onDownloadReadAloudVoice(String id) async {
+    final ok = await _neuralTts.downloadVoice(id);
+    await _refreshNeuralVoices();
+    if (!ok && mounted) {
+      BurrowToast.show(context, 'Could not download this voice', centered: true);
+    }
+    return ok;
   }
 
   // ------------------------------- PDF ---------------------------------------
@@ -3770,6 +3835,14 @@ class ReaderScreenState extends State<ReaderScreen>
                                 anchor: PdfPageAnchor.center,
                               )
                             : null,
+                        readAloudVoices: _allReadAloudVoices,
+                        onReadAloudEngineChanged: _onReadAloudEngineChanged,
+                        onReadAloudVoiceChanged: _setReadAloudVoice,
+                        onReadAloudPitchChanged: (pitch) {
+                          setState(() => _settings.readAloudPitch = pitch);
+                          _onSettingsChanged();
+                        },
+                        onDownloadReadAloudVoice: _onDownloadReadAloudVoice,
                       ),
                     ),
                   ],

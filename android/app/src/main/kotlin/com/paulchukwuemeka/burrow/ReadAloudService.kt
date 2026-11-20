@@ -18,6 +18,8 @@ import android.media.session.PlaybackState
 import android.os.Build
 import android.os.IBinder
 import android.speech.tts.TextToSpeech
+import com.paulchukwuemeka.burrow.tts.EngineKind
+import com.paulchukwuemeka.burrow.tts.NeuralSpeech
 import java.util.Locale
 
 /** Owns speech outside the activity so Android may keep it running while the
@@ -36,6 +38,7 @@ class ReadAloudService : Service() {
     private var focusRequest: AudioFocusRequest? = null
     private var legacyFocusListener: AudioManager.OnAudioFocusChangeListener? = null
     private lateinit var mediaSession: MediaSession
+    private var neural: NeuralSpeech? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -52,6 +55,12 @@ class ReadAloudService : Service() {
             isActive = true
         }
         updatePlaybackState(PlaybackState.STATE_NONE)
+        neural = NeuralSpeech(
+            context = this,
+            onDone = { id -> event("utteranceCompleted", id) },
+            onError = { id -> event("utteranceError", id) },
+            onEngineChanged = { engine -> event("engineChanged", engine.name.lowercase()) },
+        )
         tts = TextToSpeech(this) { status ->
             ready = status == TextToSpeech.SUCCESS
             if (ready) {
@@ -63,16 +72,25 @@ class ReadAloudService : Service() {
                     override fun onError(utteranceId: String) = event("utteranceError", utteranceId)
                     override fun onError(utteranceId: String, errorCode: Int) = event("utteranceError", utteranceId)
                 })
-                pending?.let { speak(it) }
-                pending = null
+                pending?.let { pendingIntent ->
+                    pending = null
+                    if (isNeuralRequest(pendingIntent)) speak(pendingIntent)
+                }
             } else {
                 // No usable TTS engine: tell Flutter so the reader can say
                 // so instead of failing silently, then tear everything down.
-                pending?.getStringExtra(EXTRA_ID)?.let { id ->
-                    event("ttsUnavailable", id)
+                // A neural request does not need the system engine at all.
+                val neuralPending = pending?.takeIf { isNeuralRequest(it) }
+                if (neuralPending != null) {
+                    pending = null
+                    speak(neuralPending)
+                } else {
+                    pending?.getStringExtra(EXTRA_ID)?.let { id ->
+                        event("ttsUnavailable", id)
+                    }
+                    pending = null
+                    stopPlayback(notifyFlutter = false)
                 }
-                pending = null
-                stopPlayback(notifyFlutter = false)
             }
         }
     }
@@ -83,7 +101,7 @@ class ReadAloudService : Service() {
                 // startForegroundService must be promoted promptly, including
                 // while the TTS engine is still initializing on a cold start.
                 startForeground(NOTIFICATION_ID, notification())
-                if (ready) speak(intent) else pending = intent
+                if (ready || isNeuralRequest(intent)) speak(intent) else pending = intent
             }
             ACTION_STOP -> {
                 // A startForegroundService-launched stop must still call
@@ -128,9 +146,37 @@ class ReadAloudService : Service() {
             finishPlayback(notifyFlutter = false)
             return
         }
+        if (isNeuralRequest(intent)) {
+            val requested = when (intent.getStringExtra(EXTRA_ENGINE)) {
+                "paradee" -> EngineKind.PARADEE
+                "piper" -> EngineKind.PIPER
+                else -> null
+            }
+            neural?.speak(
+                text = text,
+                utteranceId = id,
+                requested = requested,
+                voiceId = intent.getStringExtra(EXTRA_VOICE_ID),
+                rate = intent.getFloatExtra(EXTRA_RATE, 1f),
+            )
+            if (neural == null) event("utteranceError", id)
+            updatePlaybackState(PlaybackState.STATE_PLAYING)
+            notificationManager.notify(NOTIFICATION_ID, notification())
+            return
+        }
         if (tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) event("utteranceError", id)
         updatePlaybackState(PlaybackState.STATE_PLAYING)
         notificationManager.notify(NOTIFICATION_ID, notification())
+    }
+
+    /** Neural speech is requested by engine name or by a prefixed voice id. */
+    private fun isNeuralRequest(intent: Intent): Boolean {
+        when (intent.getStringExtra(EXTRA_ENGINE)) {
+            "paradee", "piper" -> return true
+            "system" -> return false
+        }
+        val voiceId = intent.getStringExtra(EXTRA_VOICE_ID)
+        return voiceId?.startsWith("neural:") == true || voiceId?.startsWith("piper:") == true
     }
 
     private fun abandonFocus() {
@@ -184,6 +230,7 @@ class ReadAloudService : Service() {
     }
 
     private fun pausePlayback(notifyFlutter: Boolean, keepFocus: Boolean = false) {
+        neural?.pause()
         tts?.stop()
         if (!keepFocus) abandonFocus()
         updatePlaybackState(PlaybackState.STATE_PAUSED)
@@ -194,7 +241,12 @@ class ReadAloudService : Service() {
     private fun resumePlayback() {
         val speech = lastSpeech ?: return
         event("playbackResumed", "")
-        speak(speech)
+        if (isNeuralRequest(speech) && neural?.activeEngine != EngineKind.SYSTEM) {
+            // PcmPlayer paused mid-buffer; resume it instead of re-synthesizing.
+            neural?.resume()
+        } else {
+            speak(speech)
+        }
     }
 
     private fun requestSkip(sentences: Int) {
@@ -205,6 +257,7 @@ class ReadAloudService : Service() {
         // A stop during TTS initialization must not let the init callback
         // speak the queued utterance afterwards.
         pending = null
+        neural?.stop()
         tts?.stop()
         abandonFocus()
         updatePlaybackState(PlaybackState.STATE_STOPPED)
@@ -328,6 +381,8 @@ class ReadAloudService : Service() {
     }
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onDestroy() {
+        neural?.close()
+        neural = null
         tts?.stop()
         tts?.shutdown()
         mediaSession.release()
@@ -341,7 +396,7 @@ class ReadAloudService : Service() {
         const val ACTION_NEXT = "burrow.read_aloud.NEXT"
         const val ACTION_PREVIOUS = "burrow.read_aloud.PREVIOUS"
         const val ACTION_EVENT = "burrow.read_aloud.EVENT"
-        const val EXTRA_TEXT = "text"; const val EXTRA_ID = "id"; const val EXTRA_RATE = "rate"; const val EXTRA_PITCH = "pitch"; const val EXTRA_VOICE = "voice"; const val EXTRA_EVENT = "event"; const val EXTRA_NOTIFY = "notify"; const val EXTRA_TITLE = "title"; const val EXTRA_AUTHOR = "author"; const val EXTRA_CHAPTER = "chapter"; const val EXTRA_COVER_PATH = "coverPath"
+        const val EXTRA_TEXT = "text"; const val EXTRA_ID = "id"; const val EXTRA_RATE = "rate"; const val EXTRA_PITCH = "pitch"; const val EXTRA_VOICE = "voice"; const val EXTRA_ENGINE = "engine"; const val EXTRA_VOICE_ID = "voiceId"; const val EXTRA_EVENT = "event"; const val EXTRA_NOTIFY = "notify"; const val EXTRA_TITLE = "title"; const val EXTRA_AUTHOR = "author"; const val EXTRA_CHAPTER = "chapter"; const val EXTRA_COVER_PATH = "coverPath"
         const val CHANNEL_ID = "burrow_read_aloud"; const val NOTIFICATION_ID = 117
     }
 }

@@ -1,3 +1,4 @@
+import 'package:burrow/models/neural_voice.dart';
 import 'package:burrow/models/reader_settings.dart';
 import 'package:burrow/services/read_aloud_platform.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +15,7 @@ class ReadAloudCard extends StatelessWidget {
     required this.playing,
     required this.rate,
     required this.pitch,
+    this.showPitch = true,
     this.voice,
     this.voices = const [],
     required this.onTogglePlay,
@@ -31,6 +33,7 @@ class ReadAloudCard extends StatelessWidget {
   final bool playing;
   final double rate;
   final double pitch;
+  final bool showPitch;
   final String? voice;
   final List<ReadAloudVoice> voices;
 
@@ -125,21 +128,22 @@ class ReadAloudCard extends StatelessWidget {
                     ],
                     onSelected: onRateChanged,
                   ),
-                  _submenu<double>(
-                    label: 'Pitch ${pitch.toStringAsFixed(1)}×',
-                    theme: theme,
-                    items: [
-                      for (final value in _speeds)
-                        PopupMenuItem<double>(
-                          value: value,
-                          child: Text(
-                            '${value.toStringAsFixed(1)}×',
-                            style: TextStyle(color: theme.text),
+                  if (showPitch)
+                    _submenu<double>(
+                      label: 'Pitch ${pitch.toStringAsFixed(1)}×',
+                      theme: theme,
+                      items: [
+                        for (final value in _speeds)
+                          PopupMenuItem<double>(
+                            value: value,
+                            child: Text(
+                              '${value.toStringAsFixed(1)}×',
+                              style: TextStyle(color: theme.text),
+                            ),
                           ),
-                        ),
-                    ],
-                    onSelected: onPitchChanged,
-                  ),
+                      ],
+                      onSelected: onPitchChanged,
+                    ),
                   _submenu<String?>(
                     label: 'Voice',
                     theme: theme,
@@ -151,15 +155,30 @@ class ReadAloudCard extends StatelessWidget {
                           style: TextStyle(color: theme.text),
                         ),
                       ),
-                      ...voices.map(
-                        (v) => PopupMenuItem<String?>(
-                          value: v.name,
+                      if (voices.any((v) => v.engine == ReadAloudEngineKind.neural)) ...[
+                        PopupMenuItem<String?>(
+                          enabled: false,
                           child: Text(
-                            v.label,
-                            style: TextStyle(color: theme.text),
+                            'Neural',
+                            style: TextStyle(color: theme.muted),
                           ),
                         ),
-                      ),
+                        ...voices
+                            .where((v) => v.engine == ReadAloudEngineKind.neural)
+                            .map(_voiceItem),
+                      ],
+                      if (voices.any((v) => v.engine == ReadAloudEngineKind.system)) ...[
+                        PopupMenuItem<String?>(
+                          enabled: false,
+                          child: Text(
+                            'System',
+                            style: TextStyle(color: theme.muted),
+                          ),
+                        ),
+                        ...voices
+                            .where((v) => v.engine == ReadAloudEngineKind.system)
+                            .map(_voiceItem),
+                      ],
                     ],
                     onSelected: onVoiceChanged,
                   ),
@@ -203,6 +222,11 @@ class ReadAloudCard extends StatelessWidget {
       ),
     );
   }
+
+  PopupMenuItem<String?> _voiceItem(ReadAloudVoice voice) => PopupMenuItem<String?>(
+    value: voice.name,
+    child: Text(voice.label, style: TextStyle(color: theme.text)),
+  );
 
   PopupMenuItem<void> _action({
     required String label,

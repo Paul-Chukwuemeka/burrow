@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'highlight_palette.dart';
+import 'neural_voice.dart';
 
 /// Minimum brightness level (0–1). A low floor keeps the UI recoverable on
 /// devices where the hardware minimum backlight is very dim.
@@ -269,6 +270,7 @@ class ReaderSettings {
     this.defaultDictionary,
     this.highlightColorIndex = 0,
     this.readAloudRate = 1.0,
+    this.readAloudEngine = ReadAloudEngineKind.system,
     this.readAloudPitch = 1.0,
     this.readAloudVoice,
     this.readAloudBookId,
@@ -341,6 +343,7 @@ class ReaderSettings {
   /// Index into [kHighlightColors] used by the selection toolbar.
   int highlightColorIndex;
   double readAloudRate;
+  ReadAloudEngineKind readAloudEngine;
   double readAloudPitch;
 
   /// Android system TTS voice name. Null follows the device default voice.
@@ -395,6 +398,7 @@ class ReaderSettings {
     'defaultDictionary': defaultDictionary,
     'highlightColorIndex': highlightColorIndex,
     'readAloudRate': readAloudRate,
+    'readAloudEngine': readAloudEngine.name,
     'readAloudPitch': readAloudPitch,
     'readAloudVoice': readAloudVoice,
     'readAloudBookId': readAloudBookId,
@@ -498,6 +502,10 @@ class ReaderSettings {
       const (0.5, 2.0),
       (json['readAloudPitch'] as num?)?.toDouble() ?? 1.0,
       1.0,
+    ),
+    readAloudEngine: ReadAloudEngineKind.values.firstWhere(
+      (kind) => kind.name == json['readAloudEngine'],
+      orElse: () => ReadAloudEngineKind.system,
     ),
     readAloudVoice: json['readAloudVoice'] as String?,
     readAloudBookId: json['readAloudBookId'] as String?,
