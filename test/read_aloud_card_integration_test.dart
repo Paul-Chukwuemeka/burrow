@@ -36,6 +36,8 @@ class _FakeEngine implements ReadAloudEngine {
   void Function(int sentences)? onSkipRequested;
   @override
   void Function()? onTtsUnavailable;
+  @override
+  void Function(String engine)? onEngineChanged;
 
   @override
   Future<bool> speak({
