@@ -354,8 +354,12 @@ class ReaderScreenState extends State<ReaderScreen>
     _searchCtrl.addListener(() {
       if (mounted) setState(() {});
     });
+    final speechPlatform = widget.readAloudEngine ?? ReadAloudPlatform();
     _readAloud = ReadAloudPlayer(
-      engine: widget.readAloudEngine ?? ReadAloudPlatform(),
+      engine: speechPlatform,
+      fallback: _settings.readAloudEngine == ReadAloudEngineKind.neural
+          ? speechPlatform
+          : null,
     );
     unawaited(
       _readAloud.listVoices().then((voices) {
@@ -603,6 +607,11 @@ class ReaderScreenState extends State<ReaderScreen>
 
   void _onReadAloudNotified() {
     _onReadAloudChanged();
+    final message = _readAloud.fallbackMessage;
+    if (message != null && mounted) {
+      _readAloud.acknowledgeFallback();
+      BurrowToast.show(context, message, centered: true);
+    }
     if (mounted) setState(() {});
   }
 
