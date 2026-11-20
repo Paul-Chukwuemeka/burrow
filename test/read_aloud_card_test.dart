@@ -1,5 +1,4 @@
 import 'package:burrow/models/reader_settings.dart';
-import 'package:burrow/services/read_aloud_platform.dart';
 import 'package:burrow/widgets/read_aloud_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,16 +9,12 @@ void main() {
     required List<String> calls,
     double rate = 1.0,
     double pitch = 1.0,
-    String? voice,
-    List<ReadAloudVoice> voices = const [],
   }) {
     return ReadAloudCard(
       theme: ReaderTheme.byMode(ReaderThemeMode.sepia),
       playing: playing,
       rate: rate,
       pitch: pitch,
-      voice: voice,
-      voices: voices,
       onTogglePlay: () => calls.add('toggle'),
       onPrevious: () => calls.add('previous'),
       onNext: () => calls.add('next'),
@@ -27,7 +22,6 @@ void main() {
       onNowReading: () => calls.add('sheet'),
       onRateChanged: (v) => calls.add('rate:$v'),
       onPitchChanged: (v) => calls.add('pitch:$v'),
-      onVoiceChanged: (v) => calls.add('voice:$v'),
       onSleepTimerChanged: (d) => calls.add('sleep:$d'),
     );
   }
@@ -105,9 +99,6 @@ void main() {
           body: buildCard(
             playing: true,
             calls: [],
-            voices: const [
-              ReadAloudVoice(name: 'en-us-1', label: 'English US'),
-            ],
           ),
         ),
       ),
@@ -118,7 +109,7 @@ void main() {
     expect(find.text('Now reading'), findsOneWidget);
     expect(find.text('Speed 1.0×'), findsOneWidget);
     expect(find.text('Pitch 1.0×'), findsOneWidget);
-    expect(find.text('Voice'), findsOneWidget);
+    expect(find.text('Voice'), findsNothing);
     expect(find.text('Sleep timer'), findsOneWidget);
   });
 
@@ -163,9 +154,6 @@ void main() {
           body: buildCard(
             playing: true,
             calls: calls,
-            voices: const [
-              ReadAloudVoice(name: 'en-us-1', label: 'English US'),
-            ],
           ),
         ),
       ),
@@ -178,18 +166,6 @@ void main() {
     await tester.tap(find.widgetWithText(PopupMenuItem<double>, '1.5×'));
     await tester.pumpAndSettle();
     expect(calls, ['rate:1.5']);
-    if (find.text('Voice').evaluate().isNotEmpty) {
-      await tester.tapAt(const Offset(10, 400));
-      await tester.pumpAndSettle();
-    }
-
-    await tester.tap(find.byTooltip('Read aloud options'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Voice'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('English US').last);
-    await tester.pumpAndSettle();
-    expect(calls.last, 'voice:en-us-1');
     if (find.text('Sleep timer').evaluate().isNotEmpty) {
       await tester.tapAt(const Offset(10, 400));
       await tester.pumpAndSettle();
