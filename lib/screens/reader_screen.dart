@@ -2371,8 +2371,6 @@ class ReaderScreenState extends State<ReaderScreen>
         rate: _settings.readAloudRate,
         pitch: _settings.readAloudPitch,
         showPitch: _settings.readAloudEngine == ReadAloudEngineKind.system,
-        voice: _settings.readAloudVoice,
-        voices: _allReadAloudVoices,
         onTogglePlay: _toggleReadAloud,
         onPrevious: () => unawaited(_readAloud.skipBySentence(-1)),
         onNext: () => unawaited(_readAloud.skipBySentence(1)),
@@ -2386,7 +2384,6 @@ class ReaderScreenState extends State<ReaderScreen>
           setState(() => _settings.readAloudPitch = pitch);
           _onSettingsChanged();
         },
-        onVoiceChanged: _setReadAloudVoice,
         onSleepTimerChanged: (duration) => _setSleepTimer(
           duration != null && duration.isNegative ? null : duration,
           endOfChapter: duration?.isNegative ?? false,

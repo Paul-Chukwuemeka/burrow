@@ -1,6 +1,4 @@
-import 'package:burrow/models/neural_voice.dart';
 import 'package:burrow/models/reader_settings.dart';
-import 'package:burrow/services/read_aloud_platform.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/touch_target.dart';
@@ -16,8 +14,6 @@ class ReadAloudCard extends StatelessWidget {
     required this.rate,
     required this.pitch,
     this.showPitch = true,
-    this.voice,
-    this.voices = const [],
     required this.onTogglePlay,
     required this.onPrevious,
     required this.onNext,
@@ -25,7 +21,6 @@ class ReadAloudCard extends StatelessWidget {
     required this.onNowReading,
     required this.onRateChanged,
     required this.onPitchChanged,
-    required this.onVoiceChanged,
     required this.onSleepTimerChanged,
   });
 
@@ -34,8 +29,6 @@ class ReadAloudCard extends StatelessWidget {
   final double rate;
   final double pitch;
   final bool showPitch;
-  final String? voice;
-  final List<ReadAloudVoice> voices;
 
   final VoidCallback onTogglePlay;
   final VoidCallback onPrevious;
@@ -44,7 +37,6 @@ class ReadAloudCard extends StatelessWidget {
   final VoidCallback onNowReading;
   final ValueChanged<double> onRateChanged;
   final ValueChanged<double> onPitchChanged;
-  final ValueChanged<String?> onVoiceChanged;
   final ValueChanged<Duration?> onSleepTimerChanged;
 
   static const _speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
@@ -144,44 +136,6 @@ class ReadAloudCard extends StatelessWidget {
                       ],
                       onSelected: onPitchChanged,
                     ),
-                  _submenu<String?>(
-                    label: 'Voice',
-                    theme: theme,
-                    items: [
-                      PopupMenuItem<String?>(
-                        value: null,
-                        child: Text(
-                          'System default',
-                          style: TextStyle(color: theme.text),
-                        ),
-                      ),
-                      if (voices.any((v) => v.engine == ReadAloudEngineKind.neural)) ...[
-                        PopupMenuItem<String?>(
-                          enabled: false,
-                          child: Text(
-                            'Neural',
-                            style: TextStyle(color: theme.muted),
-                          ),
-                        ),
-                        ...voices
-                            .where((v) => v.engine == ReadAloudEngineKind.neural)
-                            .map(_voiceItem),
-                      ],
-                      if (voices.any((v) => v.engine == ReadAloudEngineKind.system)) ...[
-                        PopupMenuItem<String?>(
-                          enabled: false,
-                          child: Text(
-                            'System',
-                            style: TextStyle(color: theme.muted),
-                          ),
-                        ),
-                        ...voices
-                            .where((v) => v.engine == ReadAloudEngineKind.system)
-                            .map(_voiceItem),
-                      ],
-                    ],
-                    onSelected: onVoiceChanged,
-                  ),
                   _submenu<Duration?>(
                     label: 'Sleep timer',
                     theme: theme,
@@ -222,11 +176,6 @@ class ReadAloudCard extends StatelessWidget {
       ),
     );
   }
-
-  PopupMenuItem<String?> _voiceItem(ReadAloudVoice voice) => PopupMenuItem<String?>(
-    value: voice.name,
-    child: Text(voice.label, style: TextStyle(color: theme.text)),
-  );
 
   PopupMenuItem<void> _action({
     required String label,
