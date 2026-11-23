@@ -220,14 +220,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // -------------------------------------------------------------------------
 
   /// Splash-green welcome: the wordmark starts centred, then rises to the
-  /// upper quarter with its tagline pinned underneath. No illustration.
+  /// upper fifth with its tagline pinned underneath. No illustration.
   Widget _welcomePage(BuildContext context) {
     return ColoredBox(
       color: Burrow.brandGreen,
       child: TweenAnimationBuilder<AlignmentGeometry>(
         tween: Tween<AlignmentGeometry>(
           begin: Alignment.center,
-          end: const Alignment(0, -0.5),
+          end: const Alignment(0, -0.6),
         ),
         duration: motionDuration(context, const Duration(milliseconds: 900)),
         curve: Easing.emphasizedDecelerate,
