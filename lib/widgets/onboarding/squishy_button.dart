@@ -65,32 +65,33 @@ Widget buildCta(
   VoidCallback? onTap, {
   CtaVariant variant = CtaVariant.filled,
 }) {
-  final scheme = Theme.of(context).colorScheme;
   const minSize = Size(260, 56);
 
   final style = switch (variant) {
     CtaVariant.filled => FilledButton.styleFrom(
       minimumSize: minSize,
+      backgroundColor: Colors.white,
+      foregroundColor: Burrow.brandGreen,
       shape: RoundedSuperellipseBorder(borderRadius: Burrow.r(Burrow.shapeLg)),
       textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
     ),
     CtaVariant.outlined => OutlinedButton.styleFrom(
       minimumSize: const Size(260, 50),
       shape: RoundedSuperellipseBorder(borderRadius: Burrow.r(Burrow.shapeLg)),
-      foregroundColor: scheme.onSurfaceVariant,
-      side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+      foregroundColor: Colors.white,
+      side: BorderSide(color: Colors.white.withValues(alpha: 0.5)),
       textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
     ),
     CtaVariant.text => TextButton.styleFrom(
       minimumSize: const Size(260, 44),
-      foregroundColor: scheme.onSurfaceVariant,
+      foregroundColor: const Color(0xCCFFFFFF),
       textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
     ),
     CtaVariant.disabled => FilledButton.styleFrom(
       minimumSize: minSize,
       shape: RoundedSuperellipseBorder(borderRadius: Burrow.r(Burrow.shapeLg)),
-      disabledBackgroundColor: scheme.surfaceContainerHighest,
-      disabledForegroundColor: scheme.onSurfaceVariant,
+      disabledBackgroundColor: Colors.white.withValues(alpha: 0.18),
+      disabledForegroundColor: Colors.white.withValues(alpha: 0.6),
       textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
     ),
   };
