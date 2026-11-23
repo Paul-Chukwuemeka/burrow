@@ -36,7 +36,7 @@ void main() {
       expect(find.byIcon(Icons.bedtime_rounded), findsNothing);
     });
 
-    testWidgets('starts the wordmark centered and animates it to the upper third', (
+    testWidgets('starts the wordmark centered and animates it upward', (
       tester,
     ) async {
       await _pumpWelcome(tester);
@@ -50,7 +50,6 @@ void main() {
       final endY = tester.getCenter(find.text('burrow')).dy;
       expect(endY, lessThan(startY - page.height / 10));
       expect(endY, lessThan(page.center.dy - 40));
-      expect(endY, lessThan(page.top + page.height / 3 + 80));
     });
 
     testWidgets('keeps the subtext below the wordmark', (tester) async {
@@ -78,6 +77,26 @@ void main() {
       final text = tester.widget<Text>(find.text('burrow'));
       expect(text.style?.fontFamily, 'Fraunces');
       expect(text.style?.color, Colors.white);
+    });
+
+    testWidgets('hides Skip on the welcome page', (tester) async {
+      await _pumpWelcome(tester);
+
+      expect(find.text('Skip'), findsNothing);
+    });
+
+    testWidgets('settles the wordmark near the upper quarter at a larger size', (
+      tester,
+    ) async {
+      await _pumpWelcome(tester);
+      await tester.pumpAndSettle();
+
+      final page = tester.getRect(find.byType(PageView));
+      final y = tester.getCenter(find.text('burrow')).dy;
+      expect(y, closeTo(page.top + page.height / 4, 40));
+
+      final text = tester.widget<Text>(find.text('burrow'));
+      expect(text.style?.fontSize, greaterThan(48));
     });
 
     testWidgets('reduced motion shows the wordmark already settled', (
