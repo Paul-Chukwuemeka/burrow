@@ -85,7 +85,7 @@ void main() {
       expect(find.text('Skip'), findsNothing);
     });
 
-    testWidgets('settles the wordmark near the upper quarter at a larger size', (
+    testWidgets('settles the wordmark near the upper fifth at a larger size', (
       tester,
     ) async {
       await _pumpWelcome(tester);
@@ -93,7 +93,7 @@ void main() {
 
       final page = tester.getRect(find.byType(PageView));
       final y = tester.getCenter(find.text('burrow')).dy;
-      expect(y, closeTo(page.top + page.height / 4, 40));
+      expect(y, closeTo(page.top + page.height / 5, 20));
 
       final text = tester.widget<Text>(find.text('burrow'));
       expect(text.style?.fontSize, greaterThan(48));
