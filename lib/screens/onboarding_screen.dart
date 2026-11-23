@@ -194,7 +194,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 : null,
           ),
           const Spacer(),
-          if (!_ctrl.isLastPage)
+          if (!_ctrl.isFirstPage && !_ctrl.isLastPage)
             TextButton(
               style: TextButton.styleFrom(foregroundColor: Colors.white),
               onPressed: () {
@@ -220,14 +220,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // -------------------------------------------------------------------------
 
   /// Splash-green welcome: the wordmark starts centred, then rises to the
-  /// upper third with its tagline pinned underneath. No illustration.
+  /// upper quarter with its tagline pinned underneath. No illustration.
   Widget _welcomePage(BuildContext context) {
     return ColoredBox(
       color: Burrow.brandGreen,
       child: TweenAnimationBuilder<AlignmentGeometry>(
         tween: Tween<AlignmentGeometry>(
           begin: Alignment.center,
-          end: const Alignment(0, -0.33),
+          end: const Alignment(0, -0.5),
         ),
         duration: motionDuration(context, const Duration(milliseconds: 900)),
         curve: Easing.emphasizedDecelerate,
@@ -241,7 +241,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontFamily: 'Fraunces',
-                fontSize: 48,
+                fontSize: 64,
                 height: 1.0,
                 fontWeight: FontWeight.w600,
                 letterSpacing: -0.5,

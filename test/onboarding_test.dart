@@ -70,8 +70,8 @@ void main() {
 
       expect(find.text('Tuck in'), findsOneWidget);
       expect(find.text('a cozy den for all your books.'), findsOneWidget);
-      // Skip and no back arrow on the first page.
-      expect(find.text('Skip'), findsOneWidget);
+      // No Skip and no back arrow on the first page.
+      expect(find.text('Skip'), findsNothing);
       expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);
     });
 
@@ -85,11 +85,13 @@ void main() {
       expect(find.text('Find my books'), findsOneWidget);
     });
 
-    testWidgets('Skip on welcome lands on the import empty state', (
+    testWidgets('Skip on the permission page lands on the import empty state', (
       tester,
     ) async {
       await _pumpOnboarding(tester, _library());
 
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Skip'));
       await tester.pumpAndSettle();
 
