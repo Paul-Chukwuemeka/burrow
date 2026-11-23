@@ -7,6 +7,9 @@ import '../models/book.dart';
 /// One place for the shape scale, format tonal roles and layout constants so
 /// screens stay coherent instead of drifting into uniform radii everywhere.
 abstract final class Burrow {
+  /// Brand green from the splash screen. Carries through onboarding.
+  static const Color brandGreen = Color(0xFF2E6E4E);
+
   // -- Shape scale (deliberately non-uniform across component classes) ------
   /// Extra-small: progress-bar tracks, format badges, small pills.
   static const double shapeXs = 6;

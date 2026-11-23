@@ -1,0 +1,155 @@
+import 'package:burrow/screens/onboarding_screen.dart';
+import 'package:burrow/services/library_service.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Future<void> _pumpWelcome(
+  WidgetTester tester, {
+  Future<bool> Function()? permission,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: OnboardingScreen(
+        library: LibraryService()..debugAddAll(const []),
+        onDone: (_, {openBook}) {},
+        requestPermission: permission ?? () async => true,
+        scanDevice: () async => const <String>[],
+        scanFolder: () async => const <String>[],
+        pickFile: () async => const <String>[],
+      ),
+    ),
+  );
+  await tester.pump(Duration.zero);
+}
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  group('Onboarding welcome page', () {
+    testWidgets('drops the den illustration', (tester) async {
+      await _pumpWelcome(tester);
+
+      // The bedtime lamp was part of the den graphic on the old welcome page.
+      expect(find.byIcon(Icons.bedtime_rounded), findsNothing);
+    });
+
+    testWidgets('starts the wordmark centered and animates it to the upper third', (
+      tester,
+    ) async {
+      await _pumpWelcome(tester);
+
+      final page = tester.getRect(find.byType(PageView));
+      final startY = tester.getCenter(find.text('burrow')).dy;
+      expect(startY, closeTo(page.center.dy, 40));
+
+      await tester.pumpAndSettle();
+
+      final endY = tester.getCenter(find.text('burrow')).dy;
+      expect(endY, lessThan(startY - page.height / 10));
+      expect(endY, lessThan(page.center.dy - 40));
+      expect(endY, lessThan(page.top + page.height / 3 + 80));
+    });
+
+    testWidgets('keeps the subtext below the wordmark', (tester) async {
+      await _pumpWelcome(tester);
+
+      final wordmarkY = tester.getCenter(find.text('burrow')).dy;
+      final subtextY = tester
+          .getCenter(find.text('a cozy den for all your books.'))
+          .dy;
+      expect(subtextY, greaterThan(wordmarkY));
+    });
+
+    testWidgets('uses the splash green background and white Fraunces wordmark', (
+      tester,
+    ) async {
+      await _pumpWelcome(tester);
+
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is ColoredBox && w.color == const Color(0xFF2E6E4E),
+        ),
+        findsOneWidget,
+      );
+
+      final text = tester.widget<Text>(find.text('burrow'));
+      expect(text.style?.fontFamily, 'Fraunces');
+      expect(text.style?.color, Colors.white);
+    });
+
+    testWidgets('reduced motion shows the wordmark already settled', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData.fromView(
+            tester.view,
+          ).copyWith(disableAnimations: true),
+          child: MaterialApp(
+            home: OnboardingScreen(
+              library: LibraryService()..debugAddAll(const []),
+              onDone: (_, {openBook}) {},
+              requestPermission: () async => true,
+              scanDevice: () async => const <String>[],
+              scanFolder: () async => const <String>[],
+              pickFile: () async => const <String>[],
+            ),
+          ),
+        ),
+      );
+      await tester.pump(Duration.zero);
+
+      final page = tester.getRect(find.byType(PageView));
+      final settledY = tester.getCenter(find.text('burrow')).dy;
+      expect(settledY, lessThan(page.center.dy - 40));
+
+      await tester.pump(const Duration(milliseconds: 1200));
+      expect(
+        tester.getCenter(find.text('burrow')).dy,
+        closeTo(settledY, 1),
+      );
+    });
+
+    testWidgets('green background carries to later onboarding pages', (
+      tester,
+    ) async {
+      await _pumpWelcome(tester);
+
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('let burrow find your books'), findsOneWidget);
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      expect(scaffold.backgroundColor, const Color(0xFF2E6E4E));
+    });
+
+    testWidgets('permission denied hint stays readable on green', (tester) async {
+      await _pumpWelcome(tester, permission: () async => false);
+
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+
+      final title = tester.widget<Text>(find.text('storage access denied'));
+      expect(title.style?.color, Colors.white);
+
+      final hint = tester.widget<Text>(
+        find.text(
+          'you can still add books one at a time, or pick a folder instead.',
+        ),
+      );
+      expect(hint.style?.color, const Color(0xCCFFFFFF));
+
+      final settings = tester.widget<TextButton>(
+        find.widgetWithText(TextButton, 'Open settings'),
+      );
+      expect(settings.style?.foregroundColor?.resolve({}), Colors.white);
+    });
+  });
+}

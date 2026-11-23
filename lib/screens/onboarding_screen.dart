@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/book.dart';
+import '../theme/burrow_tokens.dart';
 import '../theme/motion.dart';
 
 import '../services/library_service.dart';
@@ -128,11 +129,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
     if (_openedBook != null) return const SizedBox.shrink();
     return Scaffold(
-      backgroundColor: scheme.surface,
+      backgroundColor: Burrow.brandGreen,
       body: SafeArea(
         child: Column(
           children: [
@@ -182,6 +181,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ? IconButton(
                     icon: const Icon(Icons.arrow_back_rounded),
                     tooltip: 'Back',
+                    color: Colors.white,
                     onPressed: () {
                       _ctrl.goBack();
                       _page.animateToPage(
@@ -196,6 +196,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           const Spacer(),
           if (!_ctrl.isLastPage)
             TextButton(
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
               onPressed: () {
                 _analytics.skippedFrom(_ctrl.currentPageIndex);
                 _ctrl.skipToEnd();
@@ -218,7 +219,53 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // Page bodies
   // -------------------------------------------------------------------------
 
+  /// Splash-green welcome: the wordmark starts centred, then rises to the
+  /// upper third with its tagline pinned underneath. No illustration.
+  Widget _welcomePage(BuildContext context) {
+    return ColoredBox(
+      color: Burrow.brandGreen,
+      child: TweenAnimationBuilder<AlignmentGeometry>(
+        tween: Tween<AlignmentGeometry>(
+          begin: Alignment.center,
+          end: const Alignment(0, -0.33),
+        ),
+        duration: motionDuration(context, const Duration(milliseconds: 900)),
+        curve: Easing.emphasizedDecelerate,
+        builder: (context, alignment, child) =>
+            Align(alignment: alignment, child: child),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              _title(0),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontFamily: 'Fraunces',
+                fontSize: 48,
+                height: 1.0,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.5,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              _subtitle(0),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Color(0xCCFFFFFF),
+                fontSize: 15,
+                height: 1.45,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _pageBody(BuildContext context, int i) {
+    if (i == 0) return _welcomePage(context);
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 28),
       child: Column(
@@ -227,7 +274,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           buildStage(
             context,
             i,
-            animateEntrance: i == 0,
             showPermissionCheck: i == 1 && _ctrl.permissionGranted,
             showScanCheck: i == 2 && _ctrl.scanStatus == ScanStatus.done,
           ),
@@ -275,28 +321,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   };
 
   Widget _headline(BuildContext context, int i) {
-    final scheme = Theme.of(context).colorScheme;
-    final isWordmark = i == 0;
     return Text(
       _title(i),
       textAlign: TextAlign.center,
-      style: TextStyle(
-        fontSize: isWordmark ? 56 : 34,
-        height: isWordmark ? 1.0 : 1.1,
+      style: const TextStyle(
+        fontSize: 34,
+        height: 1.1,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.6,
-        color: scheme.onSurface,
+        color: Colors.white,
       ),
     );
   }
 
   Widget _body(BuildContext context, int i) {
-    final scheme = Theme.of(context).colorScheme;
     return Text(
       _subtitle(i),
       textAlign: TextAlign.center,
       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-        color: scheme.onSurfaceVariant,
+        color: const Color(0xCCFFFFFF),
         fontSize: 15,
         height: 1.45,
       ),
@@ -319,7 +362,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // -------------------------------------------------------------------------
 
   Widget _controls(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -336,8 +378,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 margin: const EdgeInsets.symmetric(horizontal: 4),
                 decoration: BoxDecoration(
                   color: i == _ctrl.currentPageIndex
-                      ? scheme.primary
-                      : scheme.outlineVariant.withValues(alpha: 0.5),
+                      ? Colors.white
+                      : Colors.white.withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(99),
                 ),
               ),

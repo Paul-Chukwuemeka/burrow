@@ -57,19 +57,19 @@ class _PermissionDeniedHint extends StatelessWidget {
         Text(
           'storage access denied',
           textAlign: TextAlign.center,
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w600,
-            color: scheme.onSurface,
+            color: Colors.white,
           ),
         ),
         const SizedBox(height: 6),
         Text(
           'you can still add books one at a time, or pick a folder instead.',
           textAlign: TextAlign.center,
-          style: TextStyle(
+          style: const TextStyle(
             fontSize: 13,
-            color: scheme.onSurfaceVariant,
+            color: Color(0xCCFFFFFF),
             height: 1.4,
           ),
         ),
@@ -82,7 +82,7 @@ class _PermissionDeniedHint extends StatelessWidget {
           icon: const Icon(Icons.settings_rounded, size: 16),
           label: const Text('Open settings'),
           style: TextButton.styleFrom(
-            foregroundColor: scheme.primary,
+            foregroundColor: Colors.white,
             textStyle: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
