@@ -4,13 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Future<void> _pumpWelcome(WidgetTester tester) async {
+Future<void> _pumpWelcome(
+  WidgetTester tester, {
+  Future<bool> Function()? permission,
+}) async {
   await tester.pumpWidget(
     MaterialApp(
       home: OnboardingScreen(
         library: LibraryService()..debugAddAll(const []),
         onDone: (_, {openBook}) {},
-        requestPermission: () async => true,
+        requestPermission: permission ?? () async => true,
         scanDevice: () async => const <String>[],
         scanFolder: () async => const <String>[],
         pickFile: () async => const <String>[],
@@ -75,6 +78,78 @@ void main() {
       final text = tester.widget<Text>(find.text('burrow'));
       expect(text.style?.fontFamily, 'Fraunces');
       expect(text.style?.color, Colors.white);
+    });
+
+    testWidgets('reduced motion shows the wordmark already settled', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData.fromView(
+            tester.view,
+          ).copyWith(disableAnimations: true),
+          child: MaterialApp(
+            home: OnboardingScreen(
+              library: LibraryService()..debugAddAll(const []),
+              onDone: (_, {openBook}) {},
+              requestPermission: () async => true,
+              scanDevice: () async => const <String>[],
+              scanFolder: () async => const <String>[],
+              pickFile: () async => const <String>[],
+            ),
+          ),
+        ),
+      );
+      await tester.pump(Duration.zero);
+
+      final page = tester.getRect(find.byType(PageView));
+      final settledY = tester.getCenter(find.text('burrow')).dy;
+      expect(settledY, lessThan(page.center.dy - 40));
+
+      await tester.pump(const Duration(milliseconds: 1200));
+      expect(
+        tester.getCenter(find.text('burrow')).dy,
+        closeTo(settledY, 1),
+      );
+    });
+
+    testWidgets('green background carries to later onboarding pages', (
+      tester,
+    ) async {
+      await _pumpWelcome(tester);
+
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('let burrow find your books'), findsOneWidget);
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
+      expect(scaffold.backgroundColor, const Color(0xFF2E6E4E));
+    });
+
+    testWidgets('permission denied hint stays readable on green', (tester) async {
+      await _pumpWelcome(tester, permission: () async => false);
+
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+
+      final title = tester.widget<Text>(find.text('storage access denied'));
+      expect(title.style?.color, Colors.white);
+
+      final hint = tester.widget<Text>(
+        find.text(
+          'you can still add books one at a time, or pick a folder instead.',
+        ),
+      );
+      expect(hint.style?.color, const Color(0xCCFFFFFF));
+
+      final settings = tester.widget<TextButton>(
+        find.widgetWithText(TextButton, 'Open settings'),
+      );
+      expect(settings.style?.foregroundColor?.resolve({}), Colors.white);
     });
   });
 }

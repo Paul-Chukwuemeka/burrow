@@ -321,13 +321,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   };
 
   Widget _headline(BuildContext context, int i) {
-    final isWordmark = i == 0;
     return Text(
       _title(i),
       textAlign: TextAlign.center,
-      style: TextStyle(
-        fontSize: isWordmark ? 56 : 34,
-        height: isWordmark ? 1.0 : 1.1,
+      style: const TextStyle(
+        fontSize: 34,
+        height: 1.1,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.6,
         color: Colors.white,
