@@ -412,10 +412,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _single(Widget cta) =>
       FractionallySizedBox(widthFactor: 0.75, child: cta);
 
-  /// M3 Expressive standard button group: related actions share one row with
-  /// 8dp between them, wide enough for both labels on a narrow phone.
+  /// M3 Expressive standard button group: related actions share the same
+  /// three-quarter width as a lone action, with 8dp between them.
   Widget _group(Widget cta) =>
-      FractionallySizedBox(widthFactor: 0.9, child: cta);
+      FractionallySizedBox(widthFactor: 0.75, child: cta);
 
   Future<void> _openFile() async {
     final opened = await _ctrl.pickAndImport();

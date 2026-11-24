@@ -103,6 +103,28 @@ void main() {
       expect(open.center.dx, lessThan(folder.center.dx));
     });
 
+    testWidgets('file and folder group shares the three-quarter width', (
+      tester,
+    ) async {
+      await _pumpOnboarding(tester, _library());
+
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+
+      final section = tester.getRect(
+        find.byWidgetPredicate(
+          (w) => w is ColoredBox && w.color == const Color(0xFF2E6E4E),
+        ),
+      );
+      final buttons = find.byType(OutlinedButton);
+      final open = tester.getRect(buttons.at(0));
+      final folder = tester.getRect(buttons.at(1));
+
+      expect(open.left, closeTo(section.left + section.width * 0.125, 1));
+      expect(folder.right, closeTo(section.right - section.width * 0.125, 1));
+      expect(folder.left - open.right, closeTo(8, 1));
+    });
+
     testWidgets('open file imports and opens the book from the permission page', (
       tester,
     ) async {
