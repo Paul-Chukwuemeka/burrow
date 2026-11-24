@@ -168,6 +168,46 @@ class _BurrowAppState extends State<BurrowApp> {
     );
   }
 
+  void _onOnboardingDone(
+    BuildContext context,
+    LibraryService library,
+    Book? openBook,
+  ) {
+    library.markOnboardingComplete();
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => LibraryScreen(
+          library: library,
+          autoScanOnOpen: widget.autoScanOnOpen,
+          onReturnToOnboarding: (ctx) => _showOnboarding(ctx),
+        ),
+      ),
+    );
+    if (openBook != null) {
+      // Pick-file flow: land directly in the chosen book.
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ReaderScreen(book: openBook, library: library),
+        ),
+      );
+    }
+  }
+
+  /// Testing seam: return to the welcome flow from the blocked library.
+  void _showOnboarding(BuildContext context) {
+    final library = _library;
+    if (library == null || !context.mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => OnboardingScreen(
+          library: library,
+          onDone: (ctx, {openBook}) =>
+              _onOnboardingDone(ctx, library, openBook),
+        ),
+      ),
+    );
+  }
+
   Future<Widget> _buildHome(BuildContext context) async {
     // Heavy initialization runs while the splash is visible.
     // Never throw: a rejected future bricks the splash (infinite spinner),
@@ -206,30 +246,13 @@ class _BurrowAppState extends State<BurrowApp> {
           library: library,
           autoScanOnOpen: widget.autoScanOnOpen,
           openOnLaunch: _launchResumeCandidate(library),
+          onReturnToOnboarding: _showOnboarding,
         );
       }
       return OnboardingScreen(
         library: library,
-        onDone: (context, {openBook}) {
-          library.markOnboardingComplete();
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(
-              builder: (_) => LibraryScreen(
-                library: library,
-                autoScanOnOpen: widget.autoScanOnOpen,
-              ),
-            ),
-          );
-          if (openBook != null) {
-            // Pick-file flow: land directly in the chosen book.
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) =>
-                    ReaderScreen(book: openBook, library: library),
-              ),
-            );
-          }
-        },
+        onDone: (context, {openBook}) =>
+            _onOnboardingDone(context, library, openBook),
       );
     } catch (e) {
       debugPrint('Startup failed: $e');
