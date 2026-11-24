@@ -86,6 +86,19 @@ void main() {
       expect(find.text('Find my books'), findsOneWidget);
     });
 
+    testWidgets('uses one page with animated content', (tester) async {
+      await _pumpOnboarding(tester, _library());
+
+      expect(find.byType(PageView), findsNothing);
+      expect(find.byKey(const Key('onboarding-step-body')), findsOneWidget);
+      expect(find.byType(AnimatedSwitcher), findsWidgets);
+
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      expect(find.text('let burrow find your books'), findsOneWidget);
+      expect(find.byKey(const Key('onboarding-step-body')), findsOneWidget);
+    });
+
     testWidgets('the progress ring animates as it fills', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -116,7 +129,7 @@ void main() {
       await _pumpOnboarding(tester, _library());
 
       await tester.fling(
-        find.byType(PageView),
+        find.byKey(const Key('onboarding-step-body')),
         const Offset(-320, 0),
         1200,
       );
@@ -128,7 +141,7 @@ void main() {
       expect(find.text('let burrow find your books'), findsOneWidget);
 
       await tester.fling(
-        find.byType(PageView),
+        find.byKey(const Key('onboarding-step-body')),
         const Offset(-320, 0),
         1200,
       );

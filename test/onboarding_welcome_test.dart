@@ -41,7 +41,7 @@ void main() {
     ) async {
       await _pumpWelcome(tester);
 
-      final page = tester.getRect(find.byType(PageView));
+      final page = tester.getRect(find.byKey(const Key('onboarding-step-body')));
       final startY = tester.getCenter(find.text('burrow')).dy;
       expect(startY, closeTo(page.center.dy, 40));
 
@@ -223,7 +223,7 @@ void main() {
       await _pumpWelcome(tester);
       await tester.pumpAndSettle();
 
-      final page = tester.getRect(find.byType(PageView));
+      final page = tester.getRect(find.byKey(const Key('onboarding-step-body')));
       final y = tester.getCenter(find.text('burrow')).dy;
       expect(y, closeTo(page.top + page.height / 5, 20));
 
@@ -253,7 +253,7 @@ void main() {
       );
       await tester.pump(Duration.zero);
 
-      final page = tester.getRect(find.byType(PageView));
+      final page = tester.getRect(find.byKey(const Key('onboarding-step-body')));
       final settledY = tester.getCenter(find.text('burrow')).dy;
       expect(settledY, lessThan(page.center.dy - 40));
 

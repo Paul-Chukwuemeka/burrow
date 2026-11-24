@@ -56,7 +56,7 @@ class OnboardingScreen extends StatefulWidget {
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
   late final OnboardingFlowController _ctrl;
-  late final PageController _page;
+  int _shownPage = 0;
   final _analytics = OnboardingAnalytics.instance;
   DateTime? _flowStartedAt;
 
@@ -73,7 +73,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       pickFile: widget.pickFile,
       importPaths: widget.importPaths ?? BookImporter.importPaths,
     );
-    _page = PageController();
     _ctrl.addListener(_onControllerUpdate);
     _analytics.onboardingStarted();
     _analytics.pageViewed(0, 'welcome');
@@ -83,7 +82,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void dispose() {
     _ctrl.removeListener(_onControllerUpdate);
     _ctrl.dispose();
-    _page.dispose();
     super.dispose();
   }
 
@@ -94,15 +92,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _finishOnce();
       return;
     }
-    // Sync the PageView to the controller's current index.
-    if (_page.hasClients && _page.page?.round() != _ctrl.currentPageIndex) {
-      _page.animateToPage(
-        _ctrl.currentPageIndex,
-        duration: motionDuration(context, const Duration(milliseconds: 520)),
-        curve: Easing.emphasizedDecelerate,
-      );
+    if (_shownPage != _ctrl.currentPageIndex) {
+      _shownPage = _ctrl.currentPageIndex;
+      _analytics.pageViewed(_shownPage, _pageName(_shownPage));
+      if (_shownPage == 3) _ctrl.runPendingScan();
     }
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   LibraryService get _lib => widget.library;
@@ -145,18 +140,30 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           children: [
             _topBar(context),
             Expanded(
-              child: PageView.builder(
-                controller: _page,
-                // Pages move only through the on-screen buttons, so a stray
-                // horizontal drag cannot skip a step.
-                physics: const NeverScrollableScrollPhysics(),
-                onPageChanged: (i) {
-                  _ctrl.goTo(i);
-                  _analytics.pageViewed(i, _pageName(i));
-                  if (i == 3) _ctrl.runPendingScan();
-                },
-                itemCount: _ctrl.pageCount,
-                itemBuilder: (context, i) => _pageBody(context, i),
+              child: KeyedSubtree(
+                key: const Key('onboarding-step-body'),
+                child: AnimatedSwitcher(
+                  duration: motionDuration(
+                    context,
+                    const Duration(milliseconds: 420),
+                  ),
+                  switchInCurve: Easing.emphasizedDecelerate,
+                  switchOutCurve: Curves.easeOut,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 0.03),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  ),
+                  child: KeyedSubtree(
+                    key: ValueKey<int>(_ctrl.currentPageIndex),
+                    child: _pageBody(context, _ctrl.currentPageIndex),
+                  ),
+                ),
               ),
             ),
             if (_ctrl.isScanRunning)
@@ -194,11 +201,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     color: Colors.black,
                     onPressed: () {
                       _ctrl.goBack();
-                      _page.animateToPage(
-                        _ctrl.currentPageIndex,
-                        duration: motionDuration(context, const Duration(milliseconds: 520)),
-                        curve: Easing.emphasizedDecelerate,
-                      );
                     },
                   )
                 : null,
@@ -210,11 +212,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               onPressed: () {
                 _analytics.skippedFrom(_ctrl.currentPageIndex);
                 _ctrl.skipToEnd();
-                _page.animateToPage(
-                  _ctrl.currentPageIndex,
-                  duration: motionDuration(context, const Duration(milliseconds: 520)),
-                  curve: Easing.emphasizedDecelerate,
-                );
               },
               child: const Text('Skip'),
             )
@@ -405,9 +402,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           child: Center(
             child: Padding(
               padding: EdgeInsets.fromLTRB(0, 16, 0, 16 + bottomInset),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: _ctas(context),
+              child: AnimatedSwitcher(
+                duration: motionDuration(
+                  context,
+                  const Duration(milliseconds: 300),
+                ),
+                switchInCurve: Easing.emphasizedDecelerate,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: child,
+                ),
+                child: KeyedSubtree(
+                  key: ValueKey<int>(_ctrl.currentPageIndex),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: _ctas(context),
+                  ),
+                ),
               ),
             ),
           ),
@@ -513,14 +524,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         _single(
           buildCta(context, 'Tuck in', () {
             _ctrl.nextPage();
-            _page.animateToPage(
-              _ctrl.currentPageIndex,
-              duration: motionDuration(
-                context,
-                const Duration(milliseconds: 520),
-              ),
-              curve: Easing.emphasizedDecelerate,
-            );
           }),
         ),
       ],
@@ -529,14 +532,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           _ctrl.permissionGranted
               ? buildCta(context, 'Continue', () {
                   _ctrl.nextPage();
-                  _page.animateToPage(
-                    _ctrl.currentPageIndex,
-                    duration: motionDuration(
-                      context,
-                      const Duration(milliseconds: 520),
-                    ),
-                    curve: Easing.emphasizedDecelerate,
-                  );
                 })
               : buildCta(context, 'Find my books', () {
                   _analytics.permissionGranted();
@@ -550,14 +545,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         _single(
           buildCta(context, 'Next', () {
             _ctrl.nextPage();
-            _page.animateToPage(
-              _ctrl.currentPageIndex,
-              duration: motionDuration(
-                context,
-                const Duration(milliseconds: 520),
-              ),
-              curve: Easing.emphasizedDecelerate,
-            );
           }),
         ),
       ],
