@@ -116,13 +116,67 @@ void main() {
           (w) => w is ColoredBox && w.color == const Color(0xFF2E6E4E),
         ),
       );
-      final buttons = find.byType(OutlinedButton);
-      final open = tester.getRect(buttons.at(0));
-      final folder = tester.getRect(buttons.at(1));
+      final open = tester.getRect(
+        find.widgetWithText(FilledButton, 'Open file'),
+      );
+      final folder = tester.getRect(
+        find.widgetWithText(FilledButton, 'Choose a folder'),
+      );
 
       expect(open.left, closeTo(section.left + section.width * 0.125, 1));
       expect(folder.right, closeTo(section.right - section.width * 0.125, 1));
-      expect(folder.left - open.right, closeTo(8, 1));
+      expect(folder.left - open.right, closeTo(2, 1));
+    });
+
+    testWidgets('file and folder form a connected group with icons', (
+      tester,
+    ) async {
+      await _pumpOnboarding(tester, _library());
+
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.widgetWithText(FilledButton, 'Open file'),
+          matching: find.byIcon(Icons.file_open_outlined),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.widgetWithText(FilledButton, 'Choose a folder'),
+          matching: find.byIcon(Icons.folder_open_rounded),
+        ),
+        findsOneWidget,
+      );
+
+      final open = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Open file'),
+      );
+      final folder = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Choose a folder'),
+      );
+
+      expect(open.style!.backgroundColor!.resolve({}), Colors.white);
+      expect(
+        open.style!.foregroundColor!.resolve({}),
+        const Color(0xFF2E6E4E),
+      );
+      expect(folder.style!.backgroundColor!.resolve({})!.a, lessThan(1));
+
+      final openShape =
+          (open.style!.shape!.resolve({})! as RoundedSuperellipseBorder)
+              .borderRadius
+              .resolve(TextDirection.ltr);
+      expect(openShape.topLeft.x, 28);
+      expect(openShape.topRight.x, 8);
+      final folderShape =
+          (folder.style!.shape!.resolve({})! as RoundedSuperellipseBorder)
+              .borderRadius
+              .resolve(TextDirection.ltr);
+      expect(folderShape.topLeft.x, 8);
+      expect(folderShape.topRight.x, 28);
     });
 
     testWidgets('open file imports and opens the book from the permission page', (
