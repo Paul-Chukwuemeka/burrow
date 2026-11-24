@@ -62,14 +62,14 @@ void main() {
       expect(subtextY, greaterThan(wordmarkY));
     });
 
-    testWidgets('uses a white background and dark Fraunces wordmark', (
+    testWidgets('uses an off-white background and dark Fraunces wordmark', (
       tester,
     ) async {
       await _pumpWelcome(tester);
 
       expect(
         find.byWidgetPredicate(
-          (w) => w is ColoredBox && w.color == Colors.white,
+          (w) => w is ColoredBox && w.color == const Color(0xFFF7F5F0),
         ),
         findsOneWidget,
       );
@@ -189,7 +189,7 @@ void main() {
       );
     });
 
-    testWidgets('white background carries to later onboarding pages', (
+    testWidgets('off-white background carries to later onboarding pages', (
       tester,
     ) async {
       await _pumpWelcome(tester);
@@ -199,7 +199,7 @@ void main() {
 
       expect(find.text('let burrow find your books'), findsOneWidget);
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-      expect(scaffold.backgroundColor, Colors.white);
+      expect(scaffold.backgroundColor, const Color(0xFFF7F5F0));
     });
 
     testWidgets('permission denied hint stays readable on white', (tester) async {

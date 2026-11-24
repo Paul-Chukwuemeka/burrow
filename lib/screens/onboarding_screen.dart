@@ -17,6 +17,9 @@ import '../widgets/onboarding/theme_picker.dart';
 export '../services/onboarding_flow_controller.dart'
     show PickFilesFn, ScanFn, PermissionFn, ImportPathsFn;
 
+/// Warm off-white surface behind the onboarding pages.
+const Color _onboardingSurface = Color(0xFFF7F5F0);
+
 /// First-run welcome flow. Establishes the app's personality, seeds reader
 /// preferences (theme + typeface) and gets the user to their first book with
 /// as little friction as possible. Skipping optional steps lands you on the
@@ -131,7 +134,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) {
     if (_openedBook != null) return const SizedBox.shrink();
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: _onboardingSurface,
       body: SafeArea(
         child: Column(
           children: [
@@ -219,11 +222,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // Page bodies
   // -------------------------------------------------------------------------
 
-  /// White welcome: the wordmark starts centred, then rises to the
+  /// Off-white welcome: the wordmark starts centred, then rises to the
   /// upper fifth with its tagline pinned underneath. No illustration.
   Widget _welcomePage(BuildContext context) {
     return ColoredBox(
-      color: Colors.white,
+      color: _onboardingSurface,
       child: TweenAnimationBuilder<AlignmentGeometry>(
         tween: Tween<AlignmentGeometry>(
           begin: Alignment.center,
