@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/burrow_tokens.dart';
+
 enum ScanStatus { none, running, done, error }
 
 class ImportBody extends StatelessWidget {
@@ -60,7 +62,7 @@ class _PermissionDeniedHint extends StatelessWidget {
           style: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w600,
-            color: Colors.white,
+            color: Colors.black,
           ),
         ),
         const SizedBox(height: 6),
@@ -69,7 +71,7 @@ class _PermissionDeniedHint extends StatelessWidget {
           textAlign: TextAlign.center,
           style: const TextStyle(
             fontSize: 13,
-            color: Color(0xCCFFFFFF),
+            color: Color(0xB3000000),
             height: 1.4,
           ),
         ),
@@ -82,7 +84,7 @@ class _PermissionDeniedHint extends StatelessWidget {
           icon: const Icon(Icons.settings_rounded, size: 16),
           label: const Text('Open settings'),
           style: TextButton.styleFrom(
-            foregroundColor: Colors.white,
+            foregroundColor: Burrow.brandGreen,
             textStyle: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
