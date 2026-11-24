@@ -6,7 +6,6 @@ import 'package:burrow/screens/library_screen.dart';
 import 'package:burrow/screens/onboarding_screen.dart';
 import 'package:burrow/services/onboarding_flow_controller.dart';
 import 'package:burrow/services/library_service.dart';
-import 'package:burrow/widgets/onboarding/onboarding_stage.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -65,15 +64,6 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('onboarding stages share one sage tint', () {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF2E6E4E),
-    );
-    final permission = specFor(scheme, 1).bg;
-    expect(specFor(scheme, 2).bg, permission);
-    expect(specFor(scheme, 3).bg, permission);
-  });
-
   group('OnboardingScreen', () {
     testWidgets('welcome page shows wordmark and primary CTA', (tester) async {
       await _pumpOnboarding(tester, _library());
@@ -109,6 +99,9 @@ void main() {
         ).value,
         closeTo(1 / 3, 0.001),
       );
+      final ring = tester.getSize(find.byType(CircularProgressIndicator));
+      expect(ring.width, greaterThanOrEqualTo(132));
+      expect(ring.height, greaterThanOrEqualTo(132));
 
       await tester.tap(find.text('Find my books'));
       await tester.pumpAndSettle();

@@ -46,33 +46,37 @@ Widget buildStage(
   final scheme = Theme.of(context).colorScheme;
   final s = specFor(scheme, i);
 
-  Widget stage = AnimatedContainer(
-    duration: motionDuration(context, const Duration(milliseconds: 540)),
-    curve: Easing.emphasizedDecelerate,
-    width: s.w,
-    height: s.h,
-    decoration: ShapeDecoration(
-      color: s.bg,
-      shape: RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.circular(s.radius),
+  final showCheck = showScanCheck || showPermissionCheck;
+  Widget stage;
+  if (progress != null) {
+    // No container behind the ring: the progress itself is the visual.
+    stage = _progressCircle(scheme, progress, showCheck: showCheck);
+  } else {
+    stage = AnimatedContainer(
+      duration: motionDuration(context, const Duration(milliseconds: 540)),
+      curve: Easing.emphasizedDecelerate,
+      width: s.w,
+      height: s.h,
+      decoration: ShapeDecoration(
+        color: s.bg,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(s.radius),
+        ),
       ),
-    ),
-    child: Stack(
-      alignment: Alignment.center,
-      children: [
-        if (progress != null)
-          _progressCircle(scheme, progress)
-        else
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
           Image.asset(
             'assets/onboarding_books.png',
             key: const Key('onboarding-stage-art'),
             width: 150,
             fit: BoxFit.contain,
           ),
-        if (showScanCheck || showPermissionCheck) _checkBadge(scheme),
-      ],
-    ),
-  );
+          if (showCheck) _checkBadge(scheme),
+        ],
+      ),
+    );
+  }
 
   if (animateEntrance) {
     stage = _EntranceAnimation(child: stage);
@@ -81,32 +85,43 @@ Widget buildStage(
   return stage;
 }
 
-Widget _progressCircle(ColorScheme scheme, double progress) {
-  final percent = (progress.clamp(0.0, 1.0) * 100).round();
+Widget _progressCircle(
+  ColorScheme scheme,
+  double progress, {
+  bool showCheck = false,
+}) {
+  final value = progress.clamp(0.0, 1.0);
+  final percent = (value * 100).round();
   return Semantics(
     label: 'Onboarding progress',
     value: '$percent percent',
     child: SizedBox(
-      width: 96,
-      height: 96,
+      key: const Key('onboarding-progress'),
+      width: 144,
+      height: 144,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          CircularProgressIndicator(
-            value: progress.clamp(0.0, 1.0),
-            strokeWidth: 7,
-            strokeCap: StrokeCap.round,
-            color: scheme.primary,
-            backgroundColor: scheme.primary.withValues(alpha: 0.18),
+          // Positioned.fill makes the ring take the full 144dp. Without it the
+          // indicator falls back to its 36dp minimum and hides behind the text.
+          Positioned.fill(
+            child: CircularProgressIndicator(
+              value: value,
+              strokeWidth: 10,
+              strokeCap: StrokeCap.round,
+              color: scheme.primary,
+              backgroundColor: scheme.primary.withValues(alpha: 0.2),
+            ),
           ),
           Text(
             '$percent%',
             style: TextStyle(
-              fontSize: 20,
+              fontSize: 28,
               fontWeight: FontWeight.w700,
               color: scheme.primary,
             ),
           ),
+          if (showCheck) _checkBadge(scheme),
         ],
       ),
     ),
