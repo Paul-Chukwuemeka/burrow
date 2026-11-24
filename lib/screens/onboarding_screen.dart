@@ -139,6 +139,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         child: Column(
           children: [
             _topBar(context),
+            _progressHeader(context),
             Expanded(
               child: KeyedSubtree(
                 key: const Key('onboarding-step-body'),
@@ -285,21 +286,30 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
+  /// The progress ring lives above the scrolling step body, so it keeps one
+  /// fixed place and does not move when the headline or extras change.
+  Widget _progressHeader(BuildContext context) {
+    final i = _ctrl.currentPageIndex;
+    if (i == 0) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 12),
+      child: buildStage(
+        context,
+        i,
+        progress: i / (_ctrl.pageCount - 1),
+        showPermissionCheck: i == 1 && _ctrl.permissionGranted,
+        showScanCheck: i == 2 && _ctrl.scanStatus == ScanStatus.done,
+      ),
+    );
+  }
+
   Widget _pageBody(BuildContext context, int i) {
     if (i == 0) return _welcomePage(context);
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 28),
       child: Column(
         children: [
-          const SizedBox(height: 28),
-          buildStage(
-            context,
-            i,
-            progress: i / (_ctrl.pageCount - 1),
-            showPermissionCheck: i == 1 && _ctrl.permissionGranted,
-            showScanCheck: i == 2 && _ctrl.scanStatus == ScanStatus.done,
-          ),
-          const SizedBox(height: 40),
+          const SizedBox(height: 12),
           _headline(context, i),
           const SizedBox(height: 12),
           _body(context, i),
