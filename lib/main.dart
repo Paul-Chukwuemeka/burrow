@@ -19,11 +19,13 @@ import 'services/dictionary_service.dart';
 import 'services/epub/rust_status.dart';
 import 'services/import_helper.dart';
 import 'services/library_service.dart';
+import 'services/system_ui.dart';
 import 'src/rust/frb_generated.dart';
 import 'theme/burrow_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await applyDefaultSystemUi();
   // The default content engine is the native Rust parser. Its FFI binding must
   // be initialized on this isolate before any engine call — without this
   // every EPUB open and OPF metadata extraction fails with

@@ -39,6 +39,7 @@ import '../services/epub_css_parser.dart';
 import '../services/highlight_exporter.dart';
 import '../services/library_service.dart';
 import '../services/neural_tts_platform.dart';
+import '../services/system_ui.dart';
 import '../services/paginator.dart';
 import '../services/read_aloud_platform.dart';
 import '../utils/comic_issues.dart';
@@ -513,7 +514,7 @@ class ReaderScreenState extends State<ReaderScreen>
     _doc = null;
     WakelockPlus.disable();
     BrightnessController.instance.reset();
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    unawaited(applyDefaultSystemUi());
     SystemChrome.setPreferredOrientations([]);
     super.dispose();
   }
