@@ -361,9 +361,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // Controls
   // -------------------------------------------------------------------------
 
-  /// Bottom quarter of the screen, in splash green, holding the page's CTA.
+  /// Bottom third of the screen, in splash green, holding the page's CTA.
   Widget _controls(BuildContext context) {
-    final height = MediaQuery.of(context).size.height / 4;
+    final height = MediaQuery.of(context).size.height / 3;
     return ColoredBox(
       color: Burrow.brandGreen,
       child: ConstrainedBox(

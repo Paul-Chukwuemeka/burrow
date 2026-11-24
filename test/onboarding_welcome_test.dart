@@ -91,7 +91,7 @@ void main() {
       expect(find.byType(AnimatedContainer), findsNothing);
     });
 
-    testWidgets('puts the primary button in a green bottom quarter', (
+    testWidgets('puts the primary button in a green bottom third', (
       tester,
     ) async {
       await _pumpWelcome(tester);
@@ -103,7 +103,7 @@ void main() {
           (w) => w is ColoredBox && w.color == const Color(0xFF2E6E4E),
         ),
       );
-      expect(section.height, closeTo(screen.height / 4, 8));
+      expect(section.height, closeTo(screen.height / 3, 8));
       expect(section.bottom, closeTo(screen.bottom, 8));
 
       final button = tester.getRect(find.byType(FilledButton));
