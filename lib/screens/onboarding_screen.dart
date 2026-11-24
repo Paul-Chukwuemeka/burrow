@@ -171,8 +171,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   String _pageName(int i) => switch (i) {
     0 => 'welcome',
     1 => 'permission',
-    2 => 'scan',
-    3 => 'theme',
+    2 => 'theme',
+    3 => 'scan',
     4 => 'import',
     _ => 'unknown',
   };
@@ -310,8 +310,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           const SizedBox(height: 12),
           _body(context, i),
           const SizedBox(height: 28),
-          if (i == 2) _scanStatusBody(context),
-          if (i == 3) _preferences(context),
+          if (i == 2) _preferences(context),
+          if (i == 3) _scanStatusBody(context),
           if (i == 4) _importBody(context),
           const SizedBox(height: 40),
         ],
@@ -322,7 +322,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   String _title(int i) => switch (i) {
     0 => 'burrow',
     1 => 'let burrow find your books',
-    2 => switch (_ctrl.scanStatus) {
+    2 => 'make it yours',
+    3 => switch (_ctrl.scanStatus) {
       ScanStatus.running => 'scanning your documents…',
       ScanStatus.done =>
         _ctrl.scanPaths.isEmpty
@@ -331,7 +332,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ScanStatus.error => 'scan interrupted',
       ScanStatus.none => 'find your documents',
     },
-    3 => 'make it yours',
     4 => switch (_ctrl.scanStatus) {
       ScanStatus.running => 'settling in…',
       ScanStatus.done =>
@@ -347,14 +347,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   String _subtitle(int i) => switch (i) {
     0 => 'a cozy den for all your books.',
     1 => 'we only look for your books — nothing leaves your device.',
-    2 => switch (_ctrl.scanStatus) {
+    2 => 'what feels like reading?',
+    3 => switch (_ctrl.scanStatus) {
       ScanStatus.running => 'stay right here until the scan finishes.',
       ScanStatus.done =>
         '${_ctrl.added} added${_ctrl.failed > 0 ? ' · ${_ctrl.failed} unreadable' : ''}.',
       ScanStatus.error => 'you can still add books one at a time.',
       ScanStatus.none => 'we will look through your device for documents.',
     },
-    3 => 'what feels like reading?',
     4 => switch (_ctrl.scanStatus) {
       ScanStatus.running => 'scanning your device…',
       ScanStatus.done =>
@@ -416,7 +416,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
         const SizedBox(width: 8),
         Text(
-          _subtitle(2),
+          _subtitle(3),
           style: const TextStyle(fontSize: 13, color: Color(0xB3000000)),
         ),
       ],
@@ -581,7 +581,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         const SizedBox(height: 10),
         _group(_fileFolderGroup(context)),
       ],
-      2 => switch (_ctrl.scanStatus) {
+      2 => [
+        _single(
+          buildCta(context, 'Next', () {
+            _ctrl.nextPage();
+          }),
+        ),
+      ],
+      3 => switch (_ctrl.scanStatus) {
         ScanStatus.running => [
           _single(
             buildCta(context, 'Scanning…', null, variant: CtaVariant.disabled),
@@ -612,13 +619,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ],
       },
-      3 => [
-        _single(
-          buildCta(context, 'Next', () {
-            _ctrl.nextPage();
-          }),
-        ),
-      ],
       4 => switch (_ctrl.scanStatus) {
         ScanStatus.running => [
           _single(
