@@ -364,16 +364,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// Bottom third of the screen, in splash green, holding the page's CTA.
   Widget _controls(BuildContext context) {
     final height = MediaQuery.of(context).size.height / 3;
-    return ColoredBox(
-      color: Burrow.brandGreen,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: height),
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: _ctas(context),
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(Burrow.shapeXl),
+      ),
+      child: ColoredBox(
+        color: Burrow.brandGreen,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: height),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: _ctas(context),
+              ),
             ),
           ),
         ),

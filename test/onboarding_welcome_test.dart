@@ -111,6 +111,24 @@ void main() {
       expect(button.center.dy, lessThan(section.bottom));
     });
 
+    testWidgets('rounds only the top edges of the green section', (
+      tester,
+    ) async {
+      await _pumpWelcome(tester);
+
+      final section = find.byWidgetPredicate(
+        (w) => w is ColoredBox && w.color == const Color(0xFF2E6E4E),
+      );
+      final clip = tester.widget<ClipRRect>(
+        find.ancestor(of: section, matching: find.byType(ClipRRect)),
+      );
+      final corners = clip.borderRadius.resolve(TextDirection.ltr);
+      expect(corners.topLeft.x, greaterThan(0));
+      expect(corners.topRight.x, greaterThan(0));
+      expect(corners.bottomLeft.x, 0);
+      expect(corners.bottomRight.x, 0);
+    });
+
     testWidgets('keeps the primary button readable on the green section', (
       tester,
     ) async {
