@@ -15,9 +15,8 @@ class StageSpec {
   final Color bg;
 }
 
-/// One sage container tint keeps the shared botanical artwork at home on
-/// every step. These are the design's light and dark secondary-container
-/// roles, so the green books sit on a calm sibling colour in both themes.
+/// One sage container tint frames each step. These are the design's light and
+/// dark secondary-container roles, so the stage stays calm in both themes.
 Color stageTint(ColorScheme scheme) => switch (scheme.brightness) {
   Brightness.light => const Color(0xFFD2E8D5),
   Brightness.dark => const Color(0xFF384B3D),
@@ -31,15 +30,15 @@ StageSpec specFor(ColorScheme s, int i) => switch (i) {
   _ => StageSpec(w: 174, h: 152, radius: 30, bg: stageTint(s)),
 };
 
-/// The shared-element "den": one container that morphs its size, shape and
-/// fill between pages so the flow reads as a single object travelling
-/// through (den → folder → book → pages → shelf).
+/// One container that morphs its size and shape between pages. On page 2 and
+/// later it carries a progress ring instead of the welcome artwork.
 ///
-/// When [animateEntrance] is true (default for page 0), the stage fades in
-/// and scales from 0.9 to 1.0 on first build.
+/// When [animateEntrance] is true, the stage fades in and scales from 0.9 to
+/// 1.0 on first build.
 Widget buildStage(
   BuildContext context,
   int i, {
+  double? progress,
   bool showPermissionCheck = false,
   bool showScanCheck = false,
   bool animateEntrance = false,
@@ -61,14 +60,15 @@ Widget buildStage(
     child: Stack(
       alignment: Alignment.center,
       children: [
-        // The same botanical artwork carries through every step, so the flow
-        // reads as one continuing story instead of switching icon styles.
-        Image.asset(
-          'assets/onboarding_books.png',
-          key: const Key('onboarding-stage-art'),
-          width: 150,
-          fit: BoxFit.contain,
-        ),
+        if (progress != null)
+          _progressCircle(scheme, progress)
+        else
+          Image.asset(
+            'assets/onboarding_books.png',
+            key: const Key('onboarding-stage-art'),
+            width: 150,
+            fit: BoxFit.contain,
+          ),
         if (showScanCheck || showPermissionCheck) _checkBadge(scheme),
       ],
     ),
@@ -79,6 +79,38 @@ Widget buildStage(
   }
 
   return stage;
+}
+
+Widget _progressCircle(ColorScheme scheme, double progress) {
+  final percent = (progress.clamp(0.0, 1.0) * 100).round();
+  return Semantics(
+    label: 'Onboarding progress',
+    value: '$percent percent',
+    child: SizedBox(
+      width: 96,
+      height: 96,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          CircularProgressIndicator(
+            value: progress.clamp(0.0, 1.0),
+            strokeWidth: 7,
+            strokeCap: StrokeCap.round,
+            color: scheme.primary,
+            backgroundColor: scheme.primary.withValues(alpha: 0.18),
+          ),
+          Text(
+            '$percent%',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: scheme.primary,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 Widget _checkBadge(ColorScheme scheme) {

@@ -300,6 +300,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           buildStage(
             context,
             i,
+            progress: i / (_ctrl.pageCount - 1),
             showPermissionCheck: i == 1 && _ctrl.permissionGranted,
             showScanCheck: i == 2 && _ctrl.scanStatus == ScanStatus.done,
           ),
