@@ -85,6 +85,22 @@ void main() {
       expect(find.text('Skip'), findsNothing);
     });
 
+    testWidgets('shows the book-stack illustration below the subtext', (
+      tester,
+    ) async {
+      await _pumpWelcome(tester);
+      await tester.pumpAndSettle();
+
+      final art = find.byKey(const Key('welcome-illustration'));
+      expect(art, findsOneWidget);
+      expect(
+        tester.getCenter(art).dy,
+        greaterThan(
+          tester.getCenter(find.text('a cozy den for all your books.')).dy,
+        ),
+      );
+    });
+
     testWidgets('has no step indicator dots', (tester) async {
       await _pumpWelcome(tester);
 
