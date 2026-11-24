@@ -79,7 +79,7 @@ Widget buildCta(
       minimumSize: minSize,
       foregroundColor: Colors.white,
       side: BorderSide(color: Colors.white.withValues(alpha: 0.5)),
-      textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
     ).copyWith(shape: ExpressiveButtons.shape),
     CtaVariant.text => TextButton.styleFrom(
       minimumSize: const Size.fromHeight(ExpressiveButtons.smallHeight),
@@ -94,26 +94,35 @@ Widget buildCta(
     ).copyWith(shape: ExpressiveButtons.shape),
   };
 
+  // One line keeps a grouped pair the same height. The ellipsis is a safety
+  // net for very narrow screens, not the normal rendering.
+  final text = Text(
+    label,
+    maxLines: 1,
+    overflow: TextOverflow.ellipsis,
+    textAlign: TextAlign.center,
+  );
+
   final button = switch (variant) {
     CtaVariant.filled => FilledButton(
       onPressed: onTap,
       style: style,
-      child: Text(label),
+      child: text,
     ),
     CtaVariant.outlined => OutlinedButton(
       onPressed: onTap,
       style: style,
-      child: Text(label),
+      child: text,
     ),
     CtaVariant.text => TextButton(
       onPressed: onTap,
       style: style,
-      child: Text(label),
+      child: text,
     ),
     CtaVariant.disabled => FilledButton(
       onPressed: null,
       style: style,
-      child: Text(label),
+      child: text,
     ),
   };
 

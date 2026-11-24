@@ -85,6 +85,61 @@ void main() {
       expect(find.text('Find my books'), findsOneWidget);
     });
 
+    testWidgets('permission page offers file and folder side by side', (
+      tester,
+    ) async {
+      await _pumpOnboarding(tester, _library());
+
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Open file'), findsOneWidget);
+      expect(find.text('Choose a folder'), findsOneWidget);
+      expect(find.text('Skip for now'), findsNothing);
+
+      final open = tester.getRect(find.text('Open file'));
+      final folder = tester.getRect(find.text('Choose a folder'));
+      expect(open.center.dy, closeTo(folder.center.dy, 1));
+      expect(open.center.dx, lessThan(folder.center.dx));
+    });
+
+    testWidgets('open file imports and opens the book from the permission page', (
+      tester,
+    ) async {
+      Book? openedBook;
+      var done = false;
+      await _pumpOnboarding(
+        tester,
+        _StubLibrary(),
+        pickFile: () async => ['/books/direct.ib'],
+        importPaths: (lib, paths) async => (
+          <Book>[
+            Book(
+              id: 'direct',
+              title: 'Direct',
+              author: '',
+              path: '/books/direct.ib',
+              format: BookFormat.epub,
+              addedAt: 0,
+            ),
+          ],
+          0,
+        ),
+        onDone: (_, {openBook}) {
+          done = true;
+          openedBook = openBook;
+        },
+      );
+
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open file'));
+      await tester.pumpAndSettle();
+
+      expect(done, isTrue);
+      expect(openedBook?.id, 'direct');
+    });
+
     testWidgets('Skip on the permission page lands on the import empty state', (
       tester,
     ) async {
@@ -217,7 +272,7 @@ void main() {
 
       await tester.tap(find.text('Tuck in'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Choose a folder instead'));
+      await tester.tap(find.text('Choose a folder'));
       await tester.pumpAndSettle();
 
       expect(find.text('found 1 books'), findsOneWidget);
@@ -258,7 +313,7 @@ void main() {
       // Skip into the import page without scanning anything.
       await tester.tap(find.text('Tuck in'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Skip for now'));
+      await tester.tap(find.text('Skip'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Add your first book'));
       await tester.pumpAndSettle();

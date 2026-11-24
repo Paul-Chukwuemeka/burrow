@@ -399,10 +399,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final cta in _ctas(context))
-                    FractionallySizedBox(widthFactor: 0.75, child: cta),
-                ],
+                children: _ctas(context),
               ),
             ),
           ),
@@ -411,90 +408,136 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
+  /// A lone action sits at three quarters of the screen width.
+  Widget _single(Widget cta) =>
+      FractionallySizedBox(widthFactor: 0.75, child: cta);
+
+  /// M3 Expressive standard button group: related actions share one row with
+  /// 8dp between them, wide enough for both labels on a narrow phone.
+  Widget _group(Widget cta) =>
+      FractionallySizedBox(widthFactor: 0.9, child: cta);
+
+  Future<void> _openFile() async {
+    final opened = await _ctrl.pickAndImport();
+    if (opened != null) _finishOnce(openBook: opened);
+  }
+
   List<Widget> _ctas(BuildContext context) {
     return switch (_ctrl.currentPageIndex) {
       0 => [
-        buildCta(context, 'Tuck in', () {
-          _ctrl.nextPage();
-          _page.animateToPage(
-            _ctrl.currentPageIndex,
-            duration: motionDuration(context, const Duration(milliseconds: 520)),
-            curve: Easing.emphasizedDecelerate,
-          );
-        }),
+        _single(
+          buildCta(context, 'Tuck in', () {
+            _ctrl.nextPage();
+            _page.animateToPage(
+              _ctrl.currentPageIndex,
+              duration: motionDuration(
+                context,
+                const Duration(milliseconds: 520),
+              ),
+              curve: Easing.emphasizedDecelerate,
+            );
+          }),
+        ),
       ],
       1 => [
-        _ctrl.permissionGranted
-            ? buildCta(context, 'Continue', () {
-                _ctrl.nextPage();
-                _page.animateToPage(
-                  _ctrl.currentPageIndex,
-                  duration: motionDuration(context, const Duration(milliseconds: 520)),
-                  curve: Easing.emphasizedDecelerate,
-                );
-              })
-            : buildCta(context, 'Find my books', () {
-                _analytics.permissionGranted();
-                _ctrl.grantAndProceed();
-              }),
-        const SizedBox(height: 10),
-        buildCta(
-          context,
-          'Choose a folder instead',
-          _ctrl.startFolderScan,
-          variant: CtaVariant.outlined,
+        _single(
+          _ctrl.permissionGranted
+              ? buildCta(context, 'Continue', () {
+                  _ctrl.nextPage();
+                  _page.animateToPage(
+                    _ctrl.currentPageIndex,
+                    duration: motionDuration(
+                      context,
+                      const Duration(milliseconds: 520),
+                    ),
+                    curve: Easing.emphasizedDecelerate,
+                  );
+                })
+              : buildCta(context, 'Find my books', () {
+                  _analytics.permissionGranted();
+                  _ctrl.grantAndProceed();
+                }),
         ),
-        const SizedBox(height: 6),
-        buildCta(context, 'Skip for now', () {
-          _analytics.skippedFrom(1);
-          _ctrl.skipToEnd();
-          _page.animateToPage(
-            _ctrl.currentPageIndex,
-            duration: motionDuration(context, const Duration(milliseconds: 520)),
-            curve: Easing.emphasizedDecelerate,
-          );
-        }, variant: CtaVariant.text),
+        const SizedBox(height: 10),
+        _group(
+          Row(
+            children: [
+              Expanded(
+                child: buildCta(
+                  context,
+                  'Open file',
+                  _openFile,
+                  variant: CtaVariant.outlined,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: buildCta(
+                  context,
+                  'Choose a folder',
+                  _ctrl.startFolderScan,
+                  variant: CtaVariant.outlined,
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
       2 => [
-        buildCta(context, 'Next', () {
-          _ctrl.nextPage();
-          _page.animateToPage(
-            _ctrl.currentPageIndex,
-            duration: motionDuration(context, const Duration(milliseconds: 520)),
-            curve: Easing.emphasizedDecelerate,
-          );
-        }),
+        _single(
+          buildCta(context, 'Next', () {
+            _ctrl.nextPage();
+            _page.animateToPage(
+              _ctrl.currentPageIndex,
+              duration: motionDuration(
+                context,
+                const Duration(milliseconds: 520),
+              ),
+              curve: Easing.emphasizedDecelerate,
+            );
+          }),
+        ),
       ],
       3 => switch (_ctrl.scanStatus) {
         ScanStatus.running => [
-          buildCta(context, 'Browse library', () {
-            _ctrl.handOffScanToLibrary();
-            // Scan callbacks can concurrently fire _finishOnce(); guard the
-            // CTA the same way so onDone navigation never runs twice.
-            _finishOnce();
-          }),
+          _single(
+            buildCta(context, 'Browse library', () {
+              _ctrl.handOffScanToLibrary();
+              // Scan callbacks can concurrently fire _finishOnce(); guard the
+              // CTA the same way so onDone navigation never runs twice.
+              _finishOnce();
+            }),
+          ),
           const SizedBox(height: 6),
-          buildCta(context, 'Scanning…', null, variant: CtaVariant.text),
+          _single(
+            buildCta(context, 'Scanning…', null, variant: CtaVariant.text),
+          ),
         ],
         ScanStatus.done ||
-        ScanStatus.error => [buildCta(context, 'Open your burrow', _finish)],
+        ScanStatus.error => [
+          _single(buildCta(context, 'Open your burrow', _finish)),
+        ],
         ScanStatus.none => [
-          buildCta(context, 'Add your first book', () async {
-            // Pick-file is not a scan: import, open the first book and
-            // leave onboarding immediately.
-            final opened = await _ctrl.pickAndImport();
-            if (opened != null) _finishOnce(openBook: opened);
-          }),
+          _single(
+            buildCta(context, 'Add your first book', () async {
+              // Pick-file is not a scan: import, open the first book and
+              // leave onboarding immediately.
+              final opened = await _ctrl.pickAndImport();
+              if (opened != null) _finishOnce(openBook: opened);
+            }),
+          ),
           const SizedBox(height: 6),
-          buildCta(
-            context,
-            'Open your burrow',
-            _finish,
-            variant: CtaVariant.text,
+          _single(
+            buildCta(
+              context,
+              'Open your burrow',
+              _finish,
+              variant: CtaVariant.text,
+            ),
           ),
         ],
       },
-      _ => [buildCta(context, 'Open your burrow', _finish)],
+      _ => [_single(buildCta(context, 'Open your burrow', _finish))],
     };
   }
 }
