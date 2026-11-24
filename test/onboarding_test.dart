@@ -86,6 +86,31 @@ void main() {
       expect(find.text('Find my books'), findsOneWidget);
     });
 
+    testWidgets('the ring sits at the top and holds its place', (tester) async {
+      await _pumpOnboarding(tester, _library());
+
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+
+      final body = find.byKey(const Key('onboarding-step-body'));
+      final ring = find.byKey(const Key('onboarding-progress'));
+      final firstRing = tester.getRect(ring);
+      final firstBody = tester.getRect(body);
+
+      expect(firstRing.bottom, lessThanOrEqualTo(firstBody.top));
+      expect(firstRing.center.dy, lessThan(firstBody.top));
+
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+
+      final secondRing = tester.getRect(ring);
+      expect(secondRing.center.dy, closeTo(firstRing.center.dy, 1));
+      expect(
+        tester.getRect(body).top,
+        closeTo(firstBody.top, 1),
+      );
+    });
+
     testWidgets('the ring does not slide during a step transition', (
       tester,
     ) async {
