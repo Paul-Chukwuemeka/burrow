@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/book.dart';
+import '../theme/burrow_tokens.dart';
 import '../theme/motion.dart';
 
 import '../services/library_service.dart';
@@ -360,34 +361,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // Controls
   // -------------------------------------------------------------------------
 
+  /// Bottom quarter of the screen, in splash green, holding the page's CTA.
   Widget _controls(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const SizedBox(height: 12),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var i = 0; i < _ctrl.pageCount; i++)
-              AnimatedContainer(
-                duration: motionDuration(context, const Duration(milliseconds: 260)),
-                curve: Easing.emphasizedDecelerate,
-                width: i == _ctrl.currentPageIndex ? 24 : 8,
-                height: 8,
-                margin: const EdgeInsets.symmetric(horizontal: 4),
-                decoration: BoxDecoration(
-                  color: i == _ctrl.currentPageIndex
-                      ? Colors.black
-                      : Colors.black.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-              ),
-          ],
+    final height = MediaQuery.of(context).size.height / 4;
+    return ColoredBox(
+      color: Burrow.brandGreen,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: height),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: _ctas(context),
+            ),
+          ),
         ),
-        const SizedBox(height: 20),
-        ..._ctas(context),
-        const SizedBox(height: 24),
-      ],
+      ),
     );
   }
 

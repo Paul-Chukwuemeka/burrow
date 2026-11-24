@@ -85,6 +85,45 @@ void main() {
       expect(find.text('Skip'), findsNothing);
     });
 
+    testWidgets('has no step indicator dots', (tester) async {
+      await _pumpWelcome(tester);
+
+      expect(find.byType(AnimatedContainer), findsNothing);
+    });
+
+    testWidgets('puts the primary button in a green bottom quarter', (
+      tester,
+    ) async {
+      await _pumpWelcome(tester);
+      await tester.pumpAndSettle();
+
+      final screen = tester.getRect(find.byType(Scaffold));
+      final section = tester.getRect(
+        find.byWidgetPredicate(
+          (w) => w is ColoredBox && w.color == const Color(0xFF2E6E4E),
+        ),
+      );
+      expect(section.height, closeTo(screen.height / 4, 8));
+      expect(section.bottom, closeTo(screen.bottom, 8));
+
+      final button = tester.getRect(find.byType(FilledButton));
+      expect(button.center.dy, greaterThan(section.top));
+      expect(button.center.dy, lessThan(section.bottom));
+    });
+
+    testWidgets('keeps the primary button readable on the green section', (
+      tester,
+    ) async {
+      await _pumpWelcome(tester);
+
+      final button = tester.widget<FilledButton>(find.byType(FilledButton));
+      expect(button.style?.backgroundColor?.resolve({}), Colors.white);
+      expect(
+        button.style?.foregroundColor?.resolve({}),
+        const Color(0xFF2E6E4E),
+      );
+    });
+
     testWidgets('settles the wordmark near the upper fifth at a larger size', (
       tester,
     ) async {

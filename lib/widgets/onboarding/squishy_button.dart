@@ -70,28 +70,28 @@ Widget buildCta(
   final style = switch (variant) {
     CtaVariant.filled => FilledButton.styleFrom(
       minimumSize: minSize,
-      backgroundColor: Burrow.brandGreen,
-      foregroundColor: Colors.white,
+      backgroundColor: Colors.white,
+      foregroundColor: Burrow.brandGreen,
       shape: RoundedSuperellipseBorder(borderRadius: Burrow.r(Burrow.shapeLg)),
       textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
     ),
     CtaVariant.outlined => OutlinedButton.styleFrom(
       minimumSize: const Size(260, 50),
       shape: RoundedSuperellipseBorder(borderRadius: Burrow.r(Burrow.shapeLg)),
-      foregroundColor: Colors.black,
-      side: BorderSide(color: Colors.black.withValues(alpha: 0.3)),
+      foregroundColor: Colors.white,
+      side: BorderSide(color: Colors.white.withValues(alpha: 0.5)),
       textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
     ),
     CtaVariant.text => TextButton.styleFrom(
       minimumSize: const Size(260, 44),
-      foregroundColor: const Color(0xB3000000),
+      foregroundColor: const Color(0xCCFFFFFF),
       textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
     ),
     CtaVariant.disabled => FilledButton.styleFrom(
       minimumSize: minSize,
       shape: RoundedSuperellipseBorder(borderRadius: Burrow.r(Burrow.shapeLg)),
-      disabledBackgroundColor: Colors.black.withValues(alpha: 0.08),
-      disabledForegroundColor: Colors.black.withValues(alpha: 0.38),
+      disabledBackgroundColor: Colors.white.withValues(alpha: 0.18),
+      disabledForegroundColor: Colors.white.withValues(alpha: 0.6),
       textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
     ),
   };
