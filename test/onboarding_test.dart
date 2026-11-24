@@ -85,6 +85,37 @@ void main() {
       expect(find.text('Find my books'), findsOneWidget);
     });
 
+    testWidgets('pages only advance through their buttons, not swipes', (
+      tester,
+    ) async {
+      await _pumpOnboarding(tester, _library());
+
+      await tester.fling(
+        find.byType(PageView),
+        const Offset(-320, 0),
+        1200,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('a cozy den for all your books.'), findsOneWidget);
+
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      expect(find.text('let burrow find your books'), findsOneWidget);
+
+      await tester.fling(
+        find.byType(PageView),
+        const Offset(-320, 0),
+        1200,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('let burrow find your books'), findsOneWidget);
+      expect(find.text('make it yours'), findsNothing);
+
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+      expect(find.text('make it yours'), findsOneWidget);
+    });
+
     testWidgets('later steps show a progress circle instead of artwork', (
       tester,
     ) async {
@@ -93,15 +124,16 @@ void main() {
       await tester.tap(find.text('Tuck in'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('onboarding-stage-art')), findsNothing);
-      expect(
-        tester.widget<CircularProgressIndicator>(
-          find.byType(CircularProgressIndicator),
-        ).value,
-        closeTo(1 / 3, 0.001),
+      final indicator = tester.widget<CircularProgressIndicator>(
+        find.byType(CircularProgressIndicator),
       );
+      expect(indicator.value, closeTo(1 / 3, 0.001));
+      expect(indicator.strokeWidth, greaterThanOrEqualTo(14));
       final ring = tester.getSize(find.byType(CircularProgressIndicator));
       expect(ring.width, greaterThanOrEqualTo(132));
       expect(ring.height, greaterThanOrEqualTo(132));
+      // The ring carries the progress; no percentage label inside it.
+      expect(find.textContaining('%'), findsNothing);
 
       await tester.tap(find.text('Find my books'));
       await tester.pumpAndSettle();

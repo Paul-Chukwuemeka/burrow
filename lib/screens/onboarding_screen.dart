@@ -147,7 +147,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             Expanded(
               child: PageView.builder(
                 controller: _page,
-                physics: const BouncingScrollPhysics(),
+                // Pages move only through the on-screen buttons, so a stray
+                // horizontal drag cannot skip a step.
+                physics: const NeverScrollableScrollPhysics(),
                 onPageChanged: (i) {
                   _ctrl.goTo(i);
                   _analytics.pageViewed(i, _pageName(i));
