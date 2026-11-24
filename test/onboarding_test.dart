@@ -86,6 +86,25 @@ void main() {
       expect(find.text('Find my books'), findsOneWidget);
     });
 
+    testWidgets('the ring does not slide during a step transition', (
+      tester,
+    ) async {
+      await _pumpOnboarding(tester, _library());
+
+      await tester.tap(find.text('Tuck in'));
+      await tester.pump();
+
+      final body = find.byKey(const Key('onboarding-step-body'));
+      expect(
+        find.descendant(of: body, matching: find.byType(SlideTransition)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: body, matching: find.byType(FadeTransition)),
+        findsWidgets,
+      );
+    });
+
     testWidgets('uses one page with animated content', (tester) async {
       await _pumpOnboarding(tester, _library());
 
