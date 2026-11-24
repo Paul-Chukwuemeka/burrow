@@ -40,6 +40,13 @@ import 'settings_screen.dart';
 import 'smart_group_screen.dart';
 import 'stats_screen.dart';
 
+/// Temporary guard while onboarding is under test. The library is blocked by
+/// default; build with --dart-define=BURROW_UNBLOCK_LIBRARY=true to open it.
+/// The test harness clears this flag so widget tests still exercise the
+/// library.
+bool blockLibraryForOnboardingTest =
+    !const bool.fromEnvironment('BURROW_UNBLOCK_LIBRARY', defaultValue: false);
+
 enum _ReadingStatus { all, reading, finished, new_ }
 
 class LibraryScreen extends StatefulWidget {
@@ -1650,6 +1657,17 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   @override
   Widget build(BuildContext context) {
+    if (blockLibraryForOnboardingTest) {
+      return const Scaffold(
+        body: Center(
+          child: Text(
+            'Library blocked while testing onboarding',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
+
     final allBooks = widget.library.activeBooks;
     final books = _visibleBooks;
     final recent =

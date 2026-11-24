@@ -9,10 +9,15 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:burrow/screens/library_screen.dart';
+
 /// The host dynamic library stem produced by `cargo build --release`.
 const _stem = 'rust_lib_burrow';
 
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
+  // The app blocks the library during onboarding testing. Tests that exercise
+  // the library need it open.
+  blockLibraryForOnboardingTest = false;
   await _ensureHostRustLib();
   await testMain();
 }
