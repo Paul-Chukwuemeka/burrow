@@ -153,6 +153,23 @@ void main() {
       expect(corners.bottomRight.x, 0);
     });
 
+    testWidgets('sizes the primary action to three quarters of the width', (
+      tester,
+    ) async {
+      await _pumpWelcome(tester);
+      await tester.pumpAndSettle();
+
+      final section = tester.getRect(
+        find.byWidgetPredicate(
+          (w) => w is ColoredBox && w.color == const Color(0xFF2E6E4E),
+        ),
+      );
+      final button = tester.getRect(find.byType(FilledButton));
+
+      expect(button.width, closeTo(section.width * 0.75, 1));
+      expect(button.center.dx, closeTo(section.center.dx, 1));
+    });
+
     testWidgets('keeps the primary button readable on the green section', (
       tester,
     ) async {

@@ -66,7 +66,7 @@ Widget buildCta(
   VoidCallback? onTap, {
   CtaVariant variant = CtaVariant.filled,
 }) {
-  const minSize = Size(260, ExpressiveButtons.mediumHeight);
+  const minSize = Size.fromHeight(ExpressiveButtons.mediumHeight);
 
   final style = switch (variant) {
     CtaVariant.filled => FilledButton.styleFrom(
@@ -82,7 +82,7 @@ Widget buildCta(
       textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
     ).copyWith(shape: ExpressiveButtons.shape),
     CtaVariant.text => TextButton.styleFrom(
-      minimumSize: const Size(260, ExpressiveButtons.smallHeight),
+      minimumSize: const Size.fromHeight(ExpressiveButtons.smallHeight),
       foregroundColor: const Color(0xCCFFFFFF),
       textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
     ),
