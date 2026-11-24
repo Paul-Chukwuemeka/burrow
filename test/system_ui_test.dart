@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('default system UI hides the status and navigation bars', () async {
+  test('default system UI shows the status bar', () async {
     final calls = <MethodCall>[];
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -21,6 +21,6 @@ void main() {
 
     expect(calls, hasLength(1));
     expect(calls.single.method, 'SystemChrome.setEnabledSystemUIMode');
-    expect(calls.single.arguments, 'SystemUiMode.immersiveSticky');
+    expect(calls.single.arguments, 'SystemUiMode.edgeToEdge');
   });
 }

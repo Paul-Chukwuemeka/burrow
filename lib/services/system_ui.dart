@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// App-wide system UI default: immersive, so neither the status bar nor the
-/// navigation bar takes space from the screen. Applied at startup and restored
-/// when a screen that takes over the system UI (the reader) goes away.
+/// App-wide system UI default: show the status and navigation bars, and let
+/// the app draw edge to edge behind them. Applied at startup and restored when
+/// a screen that takes over the system UI (the reader) goes away.
 Future<void> applyDefaultSystemUi() {
-  return SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  return SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 }
 
 /// MaterialApp builder that lets every screen draw edge to edge. SafeArea and
