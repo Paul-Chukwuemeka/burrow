@@ -6,6 +6,7 @@ import 'package:burrow/screens/library_screen.dart';
 import 'package:burrow/screens/onboarding_screen.dart';
 import 'package:burrow/services/onboarding_flow_controller.dart';
 import 'package:burrow/services/library_service.dart';
+import 'package:burrow/widgets/onboarding/onboarding_stage.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -83,6 +84,30 @@ void main() {
 
       expect(find.text('let burrow find your books'), findsOneWidget);
       expect(find.text('Find my books'), findsOneWidget);
+    });
+
+    testWidgets('the progress ring animates as it fills', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => buildStage(context, 1, progress: 1 / 3),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      final early = tester.widget<CircularProgressIndicator>(
+        find.byType(CircularProgressIndicator),
+      ).value;
+      expect(early, lessThan(1 / 3));
+
+      await tester.pumpAndSettle();
+      final settled = tester.widget<CircularProgressIndicator>(
+        find.byType(CircularProgressIndicator),
+      ).value;
+      expect(settled, closeTo(1 / 3, 0.001));
     });
 
     testWidgets('pages only advance through their buttons, not swipes', (
