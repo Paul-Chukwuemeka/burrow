@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/book.dart';
+import '../theme/burrow_tokens.dart';
 import '../theme/motion.dart';
 
 import '../services/library_service.dart';
@@ -15,6 +16,9 @@ import '../widgets/onboarding/theme_picker.dart';
 
 export '../services/onboarding_flow_controller.dart'
     show PickFilesFn, ScanFn, PermissionFn, ImportPathsFn;
+
+/// Warm off-white surface behind the onboarding pages.
+const Color _onboardingSurface = Color(0xFFF7F5F0);
 
 /// First-run welcome flow. Establishes the app's personality, seeds reader
 /// preferences (theme + typeface) and gets the user to their first book with
@@ -130,7 +134,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) {
     if (_openedBook != null) return const SizedBox.shrink();
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: _onboardingSurface,
       body: SafeArea(
         child: Column(
           children: [
@@ -218,11 +222,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // Page bodies
   // -------------------------------------------------------------------------
 
-  /// White welcome: the wordmark starts centred, then rises to the
+  /// Off-white welcome: the wordmark starts centred, then rises to the
   /// upper fifth with its tagline pinned underneath. No illustration.
   Widget _welcomePage(BuildContext context) {
     return ColoredBox(
-      color: Colors.white,
+      color: _onboardingSurface,
       child: TweenAnimationBuilder<AlignmentGeometry>(
         tween: Tween<AlignmentGeometry>(
           begin: Alignment.center,
@@ -360,34 +364,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // Controls
   // -------------------------------------------------------------------------
 
+  /// Bottom third of the screen, in splash green, holding the page's CTA.
   Widget _controls(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const SizedBox(height: 12),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var i = 0; i < _ctrl.pageCount; i++)
-              AnimatedContainer(
-                duration: motionDuration(context, const Duration(milliseconds: 260)),
-                curve: Easing.emphasizedDecelerate,
-                width: i == _ctrl.currentPageIndex ? 24 : 8,
-                height: 8,
-                margin: const EdgeInsets.symmetric(horizontal: 4),
-                decoration: BoxDecoration(
-                  color: i == _ctrl.currentPageIndex
-                      ? Colors.black
-                      : Colors.black.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(99),
-                ),
+    final height = MediaQuery.of(context).size.height / 3;
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(Burrow.shapeXl),
+      ),
+      child: ColoredBox(
+        color: Burrow.brandGreen,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: height),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: _ctas(context),
               ),
-          ],
+            ),
+          ),
         ),
-        const SizedBox(height: 20),
-        ..._ctas(context),
-        const SizedBox(height: 24),
-      ],
+      ),
     );
   }
 
