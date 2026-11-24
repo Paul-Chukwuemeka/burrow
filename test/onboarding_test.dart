@@ -95,7 +95,7 @@ void main() {
         tester.widget<CircularProgressIndicator>(
           find.byType(CircularProgressIndicator),
         ).value,
-        closeTo(1 / 4, 0.001),
+        closeTo(1 / 3, 0.001),
       );
 
       await tester.tap(find.text('Find my books'));
@@ -107,15 +107,15 @@ void main() {
             find.byType(CircularProgressIndicator),
           )
           .value!;
-      expect(mid, greaterThan(1 / 4));
-      expect(mid, lessThan(2 / 4));
+      expect(mid, greaterThan(1 / 3));
+      expect(mid, lessThan(2 / 3));
 
       await tester.pumpAndSettle();
       expect(
         tester.widget<CircularProgressIndicator>(
           find.byType(CircularProgressIndicator),
         ).value,
-        closeTo(2 / 4, 0.001),
+        closeTo(2 / 3, 0.001),
       );
     });
 
@@ -128,7 +128,7 @@ void main() {
       await tester.tap(find.text('Find my books'));
       await tester.pump();
 
-      var previous = 1 / 4;
+      var previous = 1 / 3;
       final deltas = <double>[];
       for (var frame = 0; frame < 30; frame++) {
         await tester.pump(const Duration(milliseconds: 16));
@@ -274,7 +274,7 @@ void main() {
       final indicator = tester.widget<CircularProgressIndicator>(
         find.byType(CircularProgressIndicator),
       );
-      expect(indicator.value, closeTo(1 / 4, 0.001));
+      expect(indicator.value, closeTo(1 / 3, 0.001));
       expect(indicator.strokeWidth, greaterThanOrEqualTo(14));
       final ring = tester.getSize(find.byType(CircularProgressIndicator));
       expect(ring.width, greaterThanOrEqualTo(132));
@@ -289,7 +289,7 @@ void main() {
         tester.widget<CircularProgressIndicator>(
           find.byType(CircularProgressIndicator),
         ).value,
-        closeTo(2 / 4, 0.001),
+        closeTo(2 / 3, 0.001),
       );
 
       await tester.tap(find.text('Scan documents'));
@@ -300,7 +300,7 @@ void main() {
         tester.widget<CircularProgressIndicator>(
           find.byType(CircularProgressIndicator),
         ).value,
-        closeTo(3 / 4, 0.001),
+        closeTo(1.0, 0.001),
       );
 
       await tester.tap(find.text('Next'));

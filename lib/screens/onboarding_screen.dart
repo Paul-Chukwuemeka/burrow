@@ -290,7 +290,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       child: buildStage(
         context,
         i,
-        progress: i / (_ctrl.pageCount - 1),
+        // Three milestones: permission, scanning, then the flow is complete.
+        // The extra import page shares the final value.
+        progress: (i > 3 ? 3 : i) / 3,
         showPermissionCheck: i == 1 && _ctrl.permissionGranted,
         showScanCheck: i == 2 && _ctrl.scanStatus == ScanStatus.done,
       ),
