@@ -50,7 +50,7 @@ Widget buildStage(
   Widget stage;
   if (progress != null) {
     // No container behind the ring: the progress itself is the visual.
-    stage = _progressCircle(scheme, progress, showCheck: showCheck);
+    stage = _progressCircle(context, scheme, progress, showCheck: showCheck);
   } else {
     stage = AnimatedContainer(
       duration: motionDuration(context, const Duration(milliseconds: 540)),
@@ -86,6 +86,7 @@ Widget buildStage(
 }
 
 Widget _progressCircle(
+  BuildContext context,
   ColorScheme scheme,
   double progress, {
   bool showCheck = false,
@@ -95,26 +96,31 @@ Widget _progressCircle(
   return Semantics(
     label: 'Onboarding progress',
     value: '$percent percent',
-    child: SizedBox(
-      key: const Key('onboarding-progress'),
-      width: 144,
-      height: 144,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // Positioned.fill makes the ring take the full 144dp. Without it the
-          // indicator falls back to its 36dp minimum and hides behind the text.
-          Positioned.fill(
-            child: CircularProgressIndicator(
-              value: value,
-              strokeWidth: 16,
-              strokeCap: StrokeCap.round,
-              color: scheme.primary,
-              backgroundColor: scheme.primary.withValues(alpha: 0.2),
+    child: TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: value),
+      duration: motionDuration(context, const Duration(milliseconds: 850)),
+      curve: Easing.emphasizedDecelerate,
+      builder: (context, animated, _) => SizedBox(
+        key: const Key('onboarding-progress'),
+        width: 144,
+        height: 144,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // Positioned.fill makes the ring take the full 144dp. Without it
+            // the indicator falls back to its 36dp minimum.
+            Positioned.fill(
+              child: CircularProgressIndicator(
+                value: animated,
+                strokeWidth: 16,
+                strokeCap: StrokeCap.round,
+                color: scheme.primary,
+                backgroundColor: scheme.primary.withValues(alpha: 0.2),
+              ),
             ),
-          ),
-          if (showCheck) _checkBadge(scheme),
-        ],
+            if (showCheck) _checkBadge(scheme),
+          ],
+        ),
       ),
     ),
   );
