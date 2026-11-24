@@ -95,24 +95,40 @@ void main() {
       expect(find.text('Find my books'), findsOneWidget);
     });
 
-    testWidgets('permission, theme and import share the botanical artwork', (
+    testWidgets('later steps show a progress circle instead of artwork', (
       tester,
     ) async {
       await _pumpOnboarding(tester, _library());
 
       await tester.tap(find.text('Tuck in'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('onboarding-stage-art')), findsOneWidget);
+      expect(find.byKey(const Key('onboarding-stage-art')), findsNothing);
+      expect(
+        tester.widget<CircularProgressIndicator>(
+          find.byType(CircularProgressIndicator),
+        ).value,
+        closeTo(1 / 3, 0.001),
+      );
 
       await tester.tap(find.text('Find my books'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('onboarding-stage-art')), findsOneWidget);
-      expect(find.byIcon(Icons.tune_rounded), findsNothing);
+      expect(find.byKey(const Key('onboarding-stage-art')), findsNothing);
+      expect(
+        tester.widget<CircularProgressIndicator>(
+          find.byType(CircularProgressIndicator),
+        ).value,
+        closeTo(2 / 3, 0.001),
+      );
 
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('onboarding-stage-art')), findsOneWidget);
-      expect(find.byIcon(Icons.menu_book_rounded), findsNothing);
+      expect(find.byKey(const Key('onboarding-stage-art')), findsNothing);
+      expect(
+        tester.widget<CircularProgressIndicator>(
+          find.byType(CircularProgressIndicator),
+        ).value,
+        closeTo(1.0, 0.001),
+      );
     });
 
     testWidgets('permission page offers file and folder side by side', (
