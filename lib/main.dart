@@ -20,7 +20,7 @@ import 'services/epub/rust_status.dart';
 import 'services/import_helper.dart';
 import 'services/library_service.dart';
 import 'src/rust/frb_generated.dart';
-import 'theme/burrow_tokens.dart';
+import 'theme/burrow_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -129,11 +129,11 @@ class _BurrowAppState extends State<BurrowApp> {
       child: MaterialApp(
         title: 'burrow',
         debugShowCheckedModeBanner: false,
-        theme: _expressiveTheme(
+        theme: burrowTheme(
           ColorScheme.fromSeed(seedColor: const Color(0xFF2E6E4E)),
           uiFontFamily: settings?.uiFontFamily,
         ),
-        darkTheme: _expressiveTheme(
+        darkTheme: burrowTheme(
           isOled
               ? ColorScheme.fromSeed(
                   seedColor: const Color(0xFF2E6E4E),
@@ -277,61 +277,6 @@ class _BurrowAppState extends State<BurrowApp> {
     );
   }
 
-  // Material 3 Expressive-flavoured foundation: Inter sans for UI type,
-  // generous corner radii, tonal surfaces, squircle-ish FABs and springy ink.
-  ThemeData _expressiveTheme(ColorScheme scheme, {String? uiFontFamily}) {
-    return ThemeData(
-      colorScheme: scheme,
-      useMaterial3: true,
-      fontFamily: uiFontFamily ?? kDefaultUiFont,
-      splashFactory: InkSparkle.splashFactory,
-      appBarTheme: AppBarTheme(
-        backgroundColor: scheme.surface,
-        scrolledUnderElevation: 0,
-      ),
-      floatingActionButtonTheme: FloatingActionButtonThemeData(
-        shape: RoundedRectangleBorder(borderRadius: Burrow.r(Burrow.shapeLg)),
-      ),
-      chipTheme: ChipThemeData(
-        shape: RoundedRectangleBorder(borderRadius: Burrow.r(Burrow.shapeSm)),
-        side: BorderSide(color: scheme.outlineVariant),
-        labelPadding: const EdgeInsets.symmetric(horizontal: 2),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-      ),
-      cardTheme: CardThemeData(
-        elevation: 0,
-        color: scheme.surfaceContainerLow,
-        shape: RoundedSuperellipseBorder(
-          borderRadius: Burrow.r(Burrow.shapeMd),
-        ),
-        margin: EdgeInsets.zero,
-      ),
-      snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: Burrow.r(Burrow.shapeSm + 4),
-        ),
-      ),
-      bottomSheetTheme: BottomSheetThemeData(
-        showDragHandle: true,
-        backgroundColor: scheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(
-            top: Burrow.r(Burrow.shapeXl).topLeft,
-          ),
-        ),
-      ),
-      progressIndicatorTheme: ProgressIndicatorThemeData(
-        linearTrackColor: scheme.primaryContainer,
-        circularTrackColor: scheme.primaryContainer,
-      ),
-      popupMenuTheme: PopupMenuThemeData(
-        color: scheme.surfaceContainerHigh,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      ),
-      dividerTheme: DividerThemeData(color: scheme.outlineVariant),
-    );
-  }
 }
 
 /// Shown when startup initialization fails instead of leaving the splash

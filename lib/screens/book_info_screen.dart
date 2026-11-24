@@ -8,6 +8,7 @@ import '../models/book.dart';
 import '../services/library_service.dart';
 import '../services/metadata_api_service.dart';
 import '../theme/burrow_tokens.dart';
+import '../theme/expressive_buttons.dart';
 import '../utils/book_title.dart';
 import '../utils/date_format.dart';
 import '../widgets/book_cover.dart';
@@ -531,11 +532,11 @@ class _BookInfoScreenState extends State<BookInfoScreen> {
                       ),
                     );
                   },
-                  icon: const Icon(Icons.menu_book_outlined, size: 22),
+                  icon: const Icon(Icons.menu_book_outlined, size: 20),
                   label: Text(book.isStarted ? 'Continue' : 'Read'),
                   style: FilledButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: Burrow.r(Burrow.shapeSm),
+                    minimumSize: const Size.fromHeight(
+                      ExpressiveButtons.mediumHeight,
                     ),
                   ),
                 ),

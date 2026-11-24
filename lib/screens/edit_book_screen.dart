@@ -5,6 +5,7 @@ import '../services/epub/epub_engine_factory.dart';
 import '../services/library_service.dart';
 import '../services/metadata_api_service.dart';
 import '../theme/burrow_tokens.dart';
+import '../theme/expressive_buttons.dart';
 import '../utils/date_format.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/toast.dart';
@@ -378,9 +379,8 @@ class _EditBookScreenState extends State<EditBookScreen> {
             FilledButton(
               onPressed: _save,
               style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-                shape: RoundedRectangleBorder(
-                  borderRadius: Burrow.r(Burrow.shapeSm),
+                minimumSize: const Size.fromHeight(
+                  ExpressiveButtons.mediumHeight,
                 ),
               ),
               child: const Text('Save'),

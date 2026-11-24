@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/book.dart';
 import '../theme/burrow_tokens.dart';
+import '../theme/expressive_buttons.dart';
 import '../utils/book_title.dart';
 import 'book_card.dart';
 import 'book_cover.dart';
@@ -121,13 +122,9 @@ class EmptyState extends StatelessWidget {
             const SizedBox(height: 30),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                minimumSize: const Size(210, 54),
-                shape: RoundedRectangleBorder(
-                  borderRadius: Burrow.r(Burrow.shapeLg),
-                ),
-                textStyle: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
+                minimumSize: const Size(
+                  210,
+                  ExpressiveButtons.mediumHeight,
                 ),
               ),
               onPressed: onPickFile,
@@ -137,9 +134,9 @@ class EmptyState extends StatelessWidget {
             const SizedBox(height: 12),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                minimumSize: const Size(210, 54),
-                shape: RoundedRectangleBorder(
-                  borderRadius: Burrow.r(Burrow.shapeLg),
+                minimumSize: const Size(
+                  210,
+                  ExpressiveButtons.mediumHeight,
                 ),
               ),
               onPressed: onScan,
