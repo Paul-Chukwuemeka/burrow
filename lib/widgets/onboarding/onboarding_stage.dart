@@ -1,67 +1,34 @@
 import 'package:flutter/material.dart';
 import '../../theme/motion.dart';
 
-import '../../models/reader_settings.dart';
-
 class StageSpec {
   const StageSpec({
     required this.w,
     required this.h,
     required this.radius,
     required this.bg,
-    required this.fg,
-    required this.icon,
   });
 
   final double w;
   final double h;
   final double radius;
   final Color bg;
-  final Color fg;
-  final IconData icon;
 }
 
+/// One sage container tint keeps the shared botanical artwork at home on
+/// every step. These are the design's light and dark secondary-container
+/// roles, so the green books sit on a calm sibling colour in both themes.
+Color stageTint(ColorScheme scheme) => switch (scheme.brightness) {
+  Brightness.light => const Color(0xFFD2E8D5),
+  Brightness.dark => const Color(0xFF384B3D),
+};
+
 StageSpec specFor(ColorScheme s, int i) => switch (i) {
-  0 => StageSpec(
-    w: 210,
-    h: 210,
-    radius: 74,
-    bg: s.primaryContainer,
-    fg: s.onPrimaryContainer,
-    icon: Icons.auto_stories_outlined,
-  ),
-  1 => StageSpec(
-    w: 168,
-    h: 134,
-    radius: 32,
-    bg: s.secondaryContainer,
-    fg: s.onSecondaryContainer,
-    icon: Icons.folder_open_rounded,
-  ),
-  2 => StageSpec(
-    w: 152,
-    h: 152,
-    radius: 28,
-    bg: s.tertiaryContainer,
-    fg: s.onTertiaryContainer,
-    icon: Icons.tune_rounded,
-  ),
-  3 => StageSpec(
-    w: 152,
-    h: 152,
-    radius: 28,
-    bg: s.primaryContainer,
-    fg: s.onPrimaryContainer,
-    icon: Icons.menu_book_rounded,
-  ),
-  _ => StageSpec(
-    w: 174,
-    h: 152,
-    radius: 30,
-    bg: s.secondaryContainer,
-    fg: s.onSecondaryContainer,
-    icon: Icons.layers_outlined,
-  ),
+  0 => StageSpec(w: 210, h: 210, radius: 74, bg: stageTint(s)),
+  1 => StageSpec(w: 168, h: 134, radius: 32, bg: stageTint(s)),
+  2 => StageSpec(w: 152, h: 152, radius: 28, bg: stageTint(s)),
+  3 => StageSpec(w: 152, h: 152, radius: 28, bg: stageTint(s)),
+  _ => StageSpec(w: 174, h: 152, radius: 30, bg: stageTint(s)),
 };
 
 /// The shared-element "den": one container that morphs its size, shape and
@@ -94,20 +61,15 @@ Widget buildStage(
     child: Stack(
       alignment: Alignment.center,
       children: [
-        if (i == 0)
-          _denGraphic(scheme)
-        else
-          AnimatedSwitcher(
-            duration: motionDuration(context, const Duration(milliseconds: 300)),
-            child: Icon(
-              s.icon,
-              key: ValueKey(s.icon),
-              size: s.w * 0.42,
-              color: s.fg,
-            ),
-          ),
-        if (showScanCheck) _checkBadge(scheme),
-        if (showPermissionCheck) _checkBadge(scheme),
+        // The same botanical artwork carries through every step, so the flow
+        // reads as one continuing story instead of switching icon styles.
+        Image.asset(
+          'assets/onboarding_books.png',
+          key: const Key('onboarding-stage-art'),
+          width: 150,
+          fit: BoxFit.contain,
+        ),
+        if (showScanCheck || showPermissionCheck) _checkBadge(scheme),
       ],
     ),
   );
@@ -201,79 +163,4 @@ class _EntranceAnimationState extends State<_EntranceAnimation>
       child: widget.child,
     );
   }
-}
-
-/// A page curled into a den: sepia page resting inside a moss ring, with a
-/// warm lamp dot — "burrowing into a book".
-Widget _denGraphic(ColorScheme scheme) {
-  final sepia = ReaderTheme.sepia;
-  return Stack(
-    alignment: Alignment.center,
-    children: [
-      Transform.rotate(
-        angle: -0.07,
-        child: Container(
-          width: 118,
-          height: 172,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: sepia.background,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: sepia.muted.withValues(alpha: 0.4)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 40,
-                height: 7,
-                decoration: BoxDecoration(
-                  color: sepia.muted.withValues(alpha: 0.55),
-                  borderRadius: BorderRadius.circular(3.5),
-                ),
-              ),
-              const SizedBox(height: 10),
-              for (final w in [72.0, 80.0, 66.0, 74.0, 58.0]) ...[
-                Container(
-                  width: w,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: sepia.text.withValues(alpha: 0.22),
-                    borderRadius: BorderRadius.circular(2.5),
-                  ),
-                ),
-                const SizedBox(height: 6),
-              ],
-              const Spacer(),
-              Container(
-                width: 54,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: sepia.accent,
-                  borderRadius: BorderRadius.circular(2.5),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      Positioned(
-        right: 10,
-        bottom: 16,
-        child: Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            color: scheme.tertiary,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            Icons.bedtime_rounded,
-            size: 16,
-            color: scheme.onTertiary,
-          ),
-        ),
-      ),
-    ],
-  );
 }
