@@ -135,6 +135,40 @@ void main() {
       expect(button.center.dy, lessThan(section.bottom));
     });
 
+    testWidgets('extends the green section over the bottom safe area', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData.fromView(tester.view).copyWith(
+              padding: const EdgeInsets.only(top: 24, bottom: 34),
+            ),
+            child: OnboardingScreen(
+              library: LibraryService()..debugAddAll(const []),
+              onDone: (_, {openBook}) {},
+              requestPermission: () async => true,
+              scanDevice: () async => const <String>[],
+              scanFolder: () async => const <String>[],
+              pickFile: () async => const <String>[],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final screen = tester.getRect(find.byType(Scaffold));
+      final section = tester.getRect(
+        find.byWidgetPredicate(
+          (w) => w is ColoredBox && w.color == const Color(0xFF2E6E4E),
+        ),
+      );
+      expect(section.bottom, closeTo(screen.bottom, 1));
+
+      final button = tester.getRect(find.byType(FilledButton));
+      expect(button.bottom, lessThan(screen.bottom - 34));
+    });
+
     testWidgets('rounds only the top edges of the green section', (
       tester,
     ) async {

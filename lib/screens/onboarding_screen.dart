@@ -138,6 +138,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return Scaffold(
       backgroundColor: _onboardingSurface,
       body: SafeArea(
+        // The green action section paints into the bottom safe area; its
+        // content adds the inset back so the buttons stay above the bar.
+        bottom: false,
         child: Column(
           children: [
             _topBar(context),
@@ -387,6 +390,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// Bottom third of the screen, in splash green, holding the page's CTA.
   Widget _controls(BuildContext context) {
     final height = MediaQuery.of(context).size.height / 3;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(
         top: Radius.circular(Burrow.shapeXl),
@@ -397,7 +401,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           constraints: BoxConstraints(minHeight: height),
           child: Center(
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
+              padding: EdgeInsets.fromLTRB(0, 16, 0, 16 + bottomInset),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: _ctas(context),
