@@ -8,6 +8,7 @@ import '../services/library_service.dart';
 import '../services/onboarding_analytics.dart';
 import '../services/import_helper.dart';
 import '../services/onboarding_flow_controller.dart';
+import '../widgets/onboarding/book_stack_illustration.dart';
 import '../widgets/onboarding/import_body.dart';
 import '../widgets/onboarding/onboarding_stage.dart';
 import '../widgets/onboarding/scan_status_bar.dart';
@@ -223,46 +224,64 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // -------------------------------------------------------------------------
 
   /// Off-white welcome: the wordmark starts centred, then rises to the
-  /// upper fifth with its tagline pinned underneath. No illustration.
+  /// upper fifth with its tagline underneath, above the book illustration.
   Widget _welcomePage(BuildContext context) {
+    final duration = motionDuration(context, const Duration(milliseconds: 900));
     return ColoredBox(
       color: _onboardingSurface,
-      child: TweenAnimationBuilder<AlignmentGeometry>(
-        tween: Tween<AlignmentGeometry>(
-          begin: Alignment.center,
-          end: const Alignment(0, -0.6),
-        ),
-        duration: motionDuration(context, const Duration(milliseconds: 900)),
-        curve: Easing.emphasizedDecelerate,
-        builder: (context, alignment, child) =>
-            Align(alignment: alignment, child: child),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              _title(0),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontFamily: 'Fraunces',
-                fontSize: 64,
-                height: 1.0,
-                fontWeight: FontWeight.w600,
-                letterSpacing: -0.5,
-                color: Colors.black,
+      child: Stack(
+        children: [
+          TweenAnimationBuilder<AlignmentGeometry>(
+            tween: Tween<AlignmentGeometry>(
+              begin: Alignment.center,
+              end: const Alignment(0, -0.6),
+            ),
+            duration: duration,
+            curve: Easing.emphasizedDecelerate,
+            builder: (context, alignment, child) =>
+                Align(alignment: alignment, child: child),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _title(0),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontFamily: 'Fraunces',
+                    fontSize: 64,
+                    height: 1.0,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.5,
+                    color: Colors.black,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  _subtitle(0),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Color(0xB3000000),
+                    fontSize: 15,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Align(
+            alignment: const Alignment(0, 0.22),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0, end: 1),
+              duration: duration,
+              curve: const Interval(0.55, 1, curve: Curves.easeOut),
+              builder: (context, opacity, child) =>
+                  Opacity(opacity: opacity, child: child),
+              child: const BookStackIllustration(
+                key: Key('welcome-illustration'),
               ),
             ),
-            const SizedBox(height: 14),
-            Text(
-              _subtitle(0),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Color(0xB3000000),
-                fontSize: 15,
-                height: 1.45,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
