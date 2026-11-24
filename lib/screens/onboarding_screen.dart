@@ -399,7 +399,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                children: _ctas(context),
+                children: [
+                  for (final cta in _ctas(context))
+                    FractionallySizedBox(widthFactor: 0.75, child: cta),
+                ],
               ),
             ),
           ),
