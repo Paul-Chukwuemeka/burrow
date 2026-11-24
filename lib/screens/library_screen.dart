@@ -48,7 +48,6 @@ class LibraryScreen extends StatefulWidget {
     required this.library,
     this.pickScanFolder = _defaultPickScanFolder,
     this.scanFolder = _defaultScanFolder,
-    this.scanFolders = _defaultScanFolders,
     this.scanDevice = _defaultScanDevice,
     this.requestPermission = ScanService.ensurePermission,
     this.autoScanOnOpen = false,
@@ -60,10 +59,9 @@ class LibraryScreen extends StatefulWidget {
   /// Seeded by tests; production picks a folder via the system picker.
   final Future<String?> Function() pickScanFolder;
 
-  /// Folder walk, scoped scan and full device scan; seeded by tests so
-  /// widget tests never spawn isolates.
+  /// Folder walk and full device scan; seeded by tests so widget tests never
+  /// spawn isolates.
   final ScanFolderFn scanFolder;
-  final ScanFoldersFn scanFolders;
   final ScanDeviceFn scanDevice;
 
   /// Request storage access; returns whether access was granted.
@@ -94,11 +92,6 @@ class LibraryScreen extends StatefulWidget {
     Set<String> knownPaths = const {},
   }) => ScanService.scanFolder(folder, knownPaths: knownPaths);
 
-  static Future<List<String>> _defaultScanFolders(
-    Set<String> folders, {
-    Set<String> knownPaths = const {},
-  }) => ScanService.scanFolders(folders, knownPaths: knownPaths);
-
   static Future<List<String>> _defaultScanDevice({
     Set<String> knownPaths = const {},
   }) => ScanService.scanDevice(knownPaths: knownPaths);
@@ -110,13 +103,6 @@ class LibraryScreen extends StatefulWidget {
 /// Scan a single folder for supported documents.
 typedef ScanFolderFn =
     Future<List<String>> Function(String folder, {Set<String> knownPaths});
-
-/// Scan the folders that already contain books (quick refresh).
-typedef ScanFoldersFn =
-    Future<List<String>> Function(
-      Set<String> folders, {
-      Set<String> knownPaths,
-    });
 
 /// Full-device walk for supported documents.
 typedef ScanDeviceFn = Future<List<String>> Function({Set<String> knownPaths});
@@ -578,21 +564,17 @@ class _LibraryScreenState extends State<LibraryScreen>
         await _scanDevice();
       case ScanMode.folder:
         await _scanSavedFolderOrAsk();
-      case ScanMode.quick:
-        await _quickRefresh();
     }
   }
 
-  /// Refresh follows the scan type chosen in Settings.
-  Future<void> _onRefresh() {
-    switch (widget.library.settings.scanMode) {
-      case ScanMode.device:
-        return _scanDevice();
-      case ScanMode.folder:
-        return _scanSavedFolderOrAsk();
-      case ScanMode.quick:
-        return _quickRefresh();
-    }
+  /// Pull-to-refresh is a full-device gesture only: a folder scan would
+  /// silently miss books outside the scope, so folder mode disables it.
+  Future<void> _onRefresh() => _scanDevice();
+
+  /// Wraps the list in pull-to-refresh only for a full device scan.
+  Widget _refreshable(Widget child) {
+    if (widget.library.settings.scanMode != ScanMode.device) return child;
+    return RefreshIndicator(onRefresh: _onRefresh, child: child);
   }
 
   /// Auto-scan on the first open of the session: pick up new files without
@@ -614,8 +596,6 @@ class _LibraryScreenState extends State<LibraryScreen>
           if (!await ScanService.hasScanPermission()) return;
           await _runScan(widget.scanDevice(knownPaths: _knownPaths()));
         }
-      case ScanMode.quick:
-        await _quickRefresh();
       case ScanMode.folder:
         final folder = widget.library.settings.scanFolder;
         if (folder.isNotEmpty) {
@@ -624,25 +604,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     }
   }
 
-  /// Quick refresh: scans only the folders that contain known books.
-  /// Much faster than a full device scan because it skips unrelated directories.
-  Future<void> _quickRefresh() async {
-    final folders = _knownFolders();
-
-    if (folders.isEmpty) {
-      // No books yet -- fall back to full device scan.
-      await _scanDevice();
-      return;
-    }
-
-    await _runScan(widget.scanFolders(folders, knownPaths: _knownPaths()));
-  }
-
   Set<String> _knownPaths() => widget.library.books.map((b) => b.path).toSet();
-
-  /// Extracts unique parent folders from all known book paths.
-  Set<String> _knownFolders() =>
-      widget.library.books.map((b) => File(b.path).parent.path).toSet();
 
   Future<void> _runScan(Future<List<String>> scan) async {
     setState(() {
@@ -1719,9 +1681,8 @@ class _LibraryScreenState extends State<LibraryScreen>
         child: Scaffold(
           body: Stack(
             children: [
-              RefreshIndicator(
-                onRefresh: _onRefresh,
-                child: CustomScrollView(
+              _refreshable(
+                CustomScrollView(
                   slivers: [
                     BurrowHeader(
                       tab: _tab,
@@ -2724,12 +2685,10 @@ class _LibraryScreenState extends State<LibraryScreen>
             icon: switch (widget.library.settings.scanMode) {
               ScanMode.device => Icons.travel_explore_outlined,
               ScanMode.folder => Icons.folder_open_outlined,
-              ScanMode.quick => Icons.refresh_rounded,
             },
             label: switch (widget.library.settings.scanMode) {
               ScanMode.device => 'Scan device',
               ScanMode.folder => 'Scan folder…',
-              ScanMode.quick => 'Quick refresh',
             },
             scheme: scheme,
             delay: 0.12,

@@ -32,9 +32,9 @@ enum TextJustification { left, justify }
 /// Image fit mode for comic pages.
 enum ComicFitMode { contain, fitWidth, fitHeight }
 
-/// Which scan runs when the user taps "Scan": a full device walk, a single
-/// chosen folder, or a quick refresh of folders already in the library.
-enum ScanMode { device, folder, quick }
+/// Which scan runs when the user taps "Scan": a full device walk or a single
+/// chosen folder.
+enum ScanMode { device, folder }
 
 /// App-level Material 3 brightness mapping.
 class AppTheme {
