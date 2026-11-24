@@ -135,9 +135,16 @@ void main() {
 
     test('scanMode defaults to device and round-trips', () {
       expect(ReaderSettings().scanMode, ScanMode.device);
-      final s = ReaderSettings()..scanMode = ScanMode.quick;
+      final s = ReaderSettings()..scanMode = ScanMode.folder;
       final r = ReaderSettings.fromJson(s.toJson());
-      expect(r.scanMode, ScanMode.quick);
+      expect(r.scanMode, ScanMode.folder);
+    });
+
+    test('removed quick scan mode falls back to device', () {
+      expect(
+        ReaderSettings.fromJson({'scanMode': 'quick'}).scanMode,
+        ScanMode.device,
+      );
     });
 
     test('scanMode falls back to device on unknown name', () {

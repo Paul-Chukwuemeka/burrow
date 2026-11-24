@@ -83,9 +83,7 @@ void main() {
     expect(find.text('Zeta'), findsWidgets);
   });
 
-  testWidgets('refresh in folder mode scans the remembered folder without re-picking', (
-    tester,
-  ) async {
+  testWidgets('pull-to-refresh is disabled in folder mode', (tester) async {
     final pickCalls = <String?>[];
     final scanned = <String>[];
     final service = scopedService();
@@ -99,18 +97,16 @@ void main() {
       },
     );
 
-    // Pull-to-refresh: overscroll from the top triggers the refresh.
+    // Pull-to-refresh is a full-device gesture only; a folder scan would
+    // silently miss books outside the scope.
     await tester.fling(find.byType(CustomScrollView).first, const Offset(0, 500), 600);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    // Completion banner appears once the refresh (stub scan) resolves...
     await tester.pump();
 
-    expect(pickCalls, isEmpty, reason: 'no picker for a remembered folder');
-    expect(scanned, ['/storage/books'],
-        reason: 'refresh scans the remembered folder');
-    // Nothing new was found: no completion banner appears.
-    expect(find.text('No new books found'), findsNothing);
+    expect(scanned, isEmpty, reason: 'folder mode has no pull-to-refresh');
+    expect(pickCalls, isEmpty);
+    expect(find.byType(RefreshIndicator), findsNothing);
   });
 
   testWidgets('scan action in folder mode uses the remembered folder without re-picking', (

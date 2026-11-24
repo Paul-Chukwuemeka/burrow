@@ -46,6 +46,18 @@ void main() {
     expect(find.text('Walk the whole device for new books'), findsOneWidget);
   });
 
+  testWidgets('quick refresh is no longer offered as a scan type', (
+    tester,
+  ) async {
+    await _pumpSettings(tester, pickFolder: () async => null);
+
+    await tester.tap(find.text('Full device'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Quick refresh'), findsNothing);
+    expect(find.text('Single folder'), findsOneWidget);
+  });
+
   testWidgets('mode is saved after picker confirmation (not before)', (
     tester,
   ) async {

@@ -370,7 +370,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _s.scanFolder.isEmpty
                     ? 'Scan a single folder you pick'
                     : 'Scanning: ${_s.scanFolder.split('/').last}',
-              ScanMode.quick => 'Only re-check your library folders',
             }, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
             trailing: DropdownButton<ScanMode>(
               value: _s.scanMode,
@@ -382,7 +381,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     child: Text(switch (m) {
                       ScanMode.device => 'Full device',
                       ScanMode.folder => 'Single folder',
-                      ScanMode.quick => 'Quick refresh',
                     }),
                   ),
               ],
