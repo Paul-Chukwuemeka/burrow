@@ -8,13 +8,10 @@ Future<void> applyDefaultSystemUi() {
   return SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 }
 
-/// MaterialApp builder that lets every screen draw edge to edge. SafeArea and
-/// padding queries see zero system insets, while keyboard insets stay intact.
-///
-/// It also paints the system bars transparent with icons that match the
-/// current theme. Without this the status bar keeps the platform's opaque
-/// black background above the app content.
-Widget fullBleedBuilder(BuildContext context, Widget? child) {
+/// MaterialApp builder that paints the system bars transparent with icons
+/// that match the current theme. It leaves the real safe-area insets in place,
+/// so app bars, FABs and SafeArea keep content clear of the system bars.
+Widget systemUiBuilder(BuildContext context, Widget? child) {
   final dark = Theme.of(context).brightness == Brightness.dark;
   final iconBrightness = dark ? Brightness.light : Brightness.dark;
 
@@ -27,13 +24,6 @@ Widget fullBleedBuilder(BuildContext context, Widget? child) {
       systemNavigationBarIconBrightness: iconBrightness,
       systemNavigationBarDividerColor: Colors.transparent,
     ),
-    child: MediaQuery.removePadding(
-      context: context,
-      removeTop: true,
-      removeBottom: true,
-      removeLeft: true,
-      removeRight: true,
-      child: child ?? const SizedBox.shrink(),
-    ),
+    child: child ?? const SizedBox.shrink(),
   );
 }
