@@ -107,18 +107,10 @@ Widget _progressCircle(
           Positioned.fill(
             child: CircularProgressIndicator(
               value: value,
-              strokeWidth: 10,
+              strokeWidth: 16,
               strokeCap: StrokeCap.round,
               color: scheme.primary,
               backgroundColor: scheme.primary.withValues(alpha: 0.2),
-            ),
-          ),
-          Text(
-            '$percent%',
-            style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w700,
-              color: scheme.primary,
             ),
           ),
           if (showCheck) _checkBadge(scheme),
