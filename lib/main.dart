@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -100,6 +101,9 @@ class _BurrowAppState extends State<BurrowApp> {
   @override
   void initState() {
     super.initState();
+    // Apply after the view attaches too: an early call in main() can be
+    // overwritten when Flutter sets up the edge-to-edge window.
+    unawaited(applyDefaultSystemUi());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _library?.addListener(_onThemeChanged);
     });
