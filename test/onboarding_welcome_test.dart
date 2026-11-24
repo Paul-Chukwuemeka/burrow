@@ -62,21 +62,21 @@ void main() {
       expect(subtextY, greaterThan(wordmarkY));
     });
 
-    testWidgets('uses the splash green background and white Fraunces wordmark', (
+    testWidgets('uses a white background and dark Fraunces wordmark', (
       tester,
     ) async {
       await _pumpWelcome(tester);
 
       expect(
         find.byWidgetPredicate(
-          (w) => w is ColoredBox && w.color == const Color(0xFF2E6E4E),
+          (w) => w is ColoredBox && w.color == Colors.white,
         ),
         findsOneWidget,
       );
 
       final text = tester.widget<Text>(find.text('burrow'));
       expect(text.style?.fontFamily, 'Fraunces');
-      expect(text.style?.color, Colors.white);
+      expect(text.style?.color, Colors.black);
     });
 
     testWidgets('hides Skip on the welcome page', (tester) async {
@@ -132,7 +132,7 @@ void main() {
       );
     });
 
-    testWidgets('green background carries to later onboarding pages', (
+    testWidgets('white background carries to later onboarding pages', (
       tester,
     ) async {
       await _pumpWelcome(tester);
@@ -142,10 +142,10 @@ void main() {
 
       expect(find.text('let burrow find your books'), findsOneWidget);
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-      expect(scaffold.backgroundColor, const Color(0xFF2E6E4E));
+      expect(scaffold.backgroundColor, Colors.white);
     });
 
-    testWidgets('permission denied hint stays readable on green', (tester) async {
+    testWidgets('permission denied hint stays readable on white', (tester) async {
       await _pumpWelcome(tester, permission: () async => false);
 
       await tester.tap(find.text('Tuck in'));
@@ -156,19 +156,22 @@ void main() {
       await tester.pumpAndSettle();
 
       final title = tester.widget<Text>(find.text('storage access denied'));
-      expect(title.style?.color, Colors.white);
+      expect(title.style?.color, Colors.black);
 
       final hint = tester.widget<Text>(
         find.text(
           'you can still add books one at a time, or pick a folder instead.',
         ),
       );
-      expect(hint.style?.color, const Color(0xCCFFFFFF));
+      expect(hint.style?.color, const Color(0xB3000000));
 
       final settings = tester.widget<TextButton>(
         find.widgetWithText(TextButton, 'Open settings'),
       );
-      expect(settings.style?.foregroundColor?.resolve({}), Colors.white);
+      expect(
+        settings.style?.foregroundColor?.resolve({}),
+        const Color(0xFF2E6E4E),
+      );
     });
   });
 }

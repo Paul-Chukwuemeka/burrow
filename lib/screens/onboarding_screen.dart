@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../models/book.dart';
-import '../theme/burrow_tokens.dart';
 import '../theme/motion.dart';
 
 import '../services/library_service.dart';
@@ -131,7 +130,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) {
     if (_openedBook != null) return const SizedBox.shrink();
     return Scaffold(
-      backgroundColor: Burrow.brandGreen,
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
           children: [
@@ -181,7 +180,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ? IconButton(
                     icon: const Icon(Icons.arrow_back_rounded),
                     tooltip: 'Back',
-                    color: Colors.white,
+                    color: Colors.black,
                     onPressed: () {
                       _ctrl.goBack();
                       _page.animateToPage(
@@ -196,7 +195,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           const Spacer(),
           if (!_ctrl.isFirstPage && !_ctrl.isLastPage)
             TextButton(
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              style: TextButton.styleFrom(foregroundColor: Colors.black),
               onPressed: () {
                 _analytics.skippedFrom(_ctrl.currentPageIndex);
                 _ctrl.skipToEnd();
@@ -219,11 +218,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // Page bodies
   // -------------------------------------------------------------------------
 
-  /// Splash-green welcome: the wordmark starts centred, then rises to the
+  /// White welcome: the wordmark starts centred, then rises to the
   /// upper fifth with its tagline pinned underneath. No illustration.
   Widget _welcomePage(BuildContext context) {
     return ColoredBox(
-      color: Burrow.brandGreen,
+      color: Colors.white,
       child: TweenAnimationBuilder<AlignmentGeometry>(
         tween: Tween<AlignmentGeometry>(
           begin: Alignment.center,
@@ -245,7 +244,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 height: 1.0,
                 fontWeight: FontWeight.w600,
                 letterSpacing: -0.5,
-                color: Colors.white,
+                color: Colors.black,
               ),
             ),
             const SizedBox(height: 14),
@@ -253,7 +252,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               _subtitle(0),
               textAlign: TextAlign.center,
               style: const TextStyle(
-                color: Color(0xCCFFFFFF),
+                color: Color(0xB3000000),
                 fontSize: 15,
                 height: 1.45,
               ),
@@ -329,7 +328,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         height: 1.1,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.6,
-        color: Colors.white,
+        color: Colors.black,
       ),
     );
   }
@@ -339,7 +338,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _subtitle(i),
       textAlign: TextAlign.center,
       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-        color: const Color(0xCCFFFFFF),
+        color: const Color(0xB3000000),
         fontSize: 15,
         height: 1.45,
       ),
@@ -378,8 +377,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 margin: const EdgeInsets.symmetric(horizontal: 4),
                 decoration: BoxDecoration(
                   color: i == _ctrl.currentPageIndex
-                      ? Colors.white
-                      : Colors.white.withValues(alpha: 0.35),
+                      ? Colors.black
+                      : Colors.black.withValues(alpha: 0.3),
                   borderRadius: BorderRadius.circular(99),
                 ),
               ),
