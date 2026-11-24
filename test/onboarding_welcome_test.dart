@@ -69,7 +69,7 @@ void main() {
 
       expect(
         find.byWidgetPredicate(
-          (w) => w is ColoredBox && w.color == const Color(0xFFF7F5F0),
+          (w) => w is ColoredBox && w.color == const Color(0xFFF4F6F1),
         ),
         findsOneWidget,
       );
@@ -85,7 +85,7 @@ void main() {
       expect(find.text('Skip'), findsNothing);
     });
 
-    testWidgets('shows the book-stack illustration below the subtext', (
+    testWidgets('shows the book-stack artwork below the subtext', (
       tester,
     ) async {
       await _pumpWelcome(tester);
@@ -93,6 +93,14 @@ void main() {
 
       final art = find.byKey(const Key('welcome-illustration'));
       expect(art, findsOneWidget);
+      expect(
+        tester.widget<Image>(find.descendant(of: art, matching: find.byType(Image))).image,
+        isA<AssetImage>().having(
+          (image) => image.assetName,
+          'asset name',
+          'assets/onboarding_books.png',
+        ),
+      );
       expect(
         tester.getCenter(art).dy,
         greaterThan(
@@ -215,7 +223,7 @@ void main() {
 
       expect(find.text('let burrow find your books'), findsOneWidget);
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-      expect(scaffold.backgroundColor, const Color(0xFFF7F5F0));
+      expect(scaffold.backgroundColor, const Color(0xFFF4F6F1));
     });
 
     testWidgets('permission denied hint stays readable on white', (tester) async {

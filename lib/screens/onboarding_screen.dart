@@ -19,7 +19,7 @@ export '../services/onboarding_flow_controller.dart'
     show PickFilesFn, ScanFn, PermissionFn, ImportPathsFn;
 
 /// Warm off-white surface behind the onboarding pages.
-const Color _onboardingSurface = Color(0xFFF7F5F0);
+const Color _onboardingSurface = Color(0xFFF4F6F1);
 
 /// First-run welcome flow. Establishes the app's personality, seeds reader
 /// preferences (theme + typeface) and gets the user to their first book with
