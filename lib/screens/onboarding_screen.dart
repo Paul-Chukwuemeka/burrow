@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/book.dart';
 import '../theme/burrow_tokens.dart';
+import '../theme/expressive_buttons.dart';
 import '../theme/motion.dart';
 
 import '../services/library_service.dart';
@@ -412,14 +413,91 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _single(Widget cta) =>
       FractionallySizedBox(widthFactor: 0.75, child: cta);
 
-  /// M3 Expressive standard button group: related actions share one row with
-  /// 8dp between them, wide enough for both labels on a narrow phone.
+  /// M3 Expressive standard button group: related actions share the same
+  /// three-quarter width as a lone action, with 8dp between them.
   Widget _group(Widget cta) =>
-      FractionallySizedBox(widthFactor: 0.9, child: cta);
+      FractionallySizedBox(widthFactor: 0.75, child: cta);
 
   Future<void> _openFile() async {
     final opened = await _ctrl.pickAndImport();
     if (opened != null) _finishOnce(openBook: opened);
+  }
+
+  /// Connected M3 Expressive group: a filled leading segment and a tonal
+  /// sibling, 2dp apart. Outer corners stay pill-round, inner corners 8dp.
+  Widget _fileFolderGroup(BuildContext context) {
+    OutlinedBorder segment({required double left, required double right}) {
+      return RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.horizontal(
+          left: Radius.circular(left),
+          right: Radius.circular(right),
+        ),
+      );
+    }
+
+    const outer = Burrow.shapeLg;
+    const inner = 8.0;
+    const labelStyle = TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
+
+    return Row(
+      children: [
+        Expanded(
+          child: FilledButton.icon(
+            onPressed: _openFile,
+            icon: const Icon(Icons.file_open_outlined, size: 20),
+            label: const Text(
+              'Open file',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(
+                ExpressiveButtons.mediumHeight,
+              ),
+              backgroundColor: Colors.white,
+              foregroundColor: Burrow.brandGreen,
+              textStyle: labelStyle,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ).copyWith(
+              shape: WidgetStateProperty.resolveWith<OutlinedBorder>(
+                (states) => segment(
+                  left: states.contains(WidgetState.pressed) ? 16 : outer,
+                  right: inner,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 2),
+        Expanded(
+          child: FilledButton.icon(
+            onPressed: _ctrl.startFolderScan,
+            icon: const Icon(Icons.folder_open_rounded, size: 20),
+            label: const Text(
+              'Choose a folder',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(
+                ExpressiveButtons.mediumHeight,
+              ),
+              backgroundColor: Colors.white.withValues(alpha: 0.22),
+              foregroundColor: Colors.white,
+              textStyle: labelStyle,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ).copyWith(
+              shape: WidgetStateProperty.resolveWith<OutlinedBorder>(
+                (states) => segment(
+                  left: inner,
+                  right: states.contains(WidgetState.pressed) ? 16 : outer,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   List<Widget> _ctas(BuildContext context) {
@@ -459,29 +537,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 }),
         ),
         const SizedBox(height: 10),
-        _group(
-          Row(
-            children: [
-              Expanded(
-                child: buildCta(
-                  context,
-                  'Open file',
-                  _openFile,
-                  variant: CtaVariant.outlined,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: buildCta(
-                  context,
-                  'Choose a folder',
-                  _ctrl.startFolderScan,
-                  variant: CtaVariant.outlined,
-                ),
-              ),
-            ],
-          ),
-        ),
+        _group(_fileFolderGroup(context)),
       ],
       2 => [
         _single(
