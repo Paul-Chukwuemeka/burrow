@@ -149,15 +149,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   ),
                   switchInCurve: Easing.emphasizedDecelerate,
                   switchOutCurve: Curves.easeOut,
+                  // Fade only: the progress ring keeps its place while the
+                  // headline, body and controls change around it.
                   transitionBuilder: (child, animation) => FadeTransition(
                     opacity: animation,
-                    child: SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(0, 0.03),
-                        end: Offset.zero,
-                      ).animate(animation),
-                      child: child,
-                    ),
+                    child: child,
                   ),
                   child: KeyedSubtree(
                     key: ValueKey<int>(_ctrl.currentPageIndex),
