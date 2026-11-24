@@ -59,6 +59,7 @@ class LibraryScreen extends StatefulWidget {
     this.requestPermission = ScanService.ensurePermission,
     this.autoScanOnOpen = false,
     this.openOnLaunch,
+    this.onReturnToOnboarding,
   });
 
   final LibraryService library;
@@ -83,6 +84,9 @@ class LibraryScreen extends StatefulWidget {
   /// Set by the app shell for auto-resume on relaunch; hand-navigated sessions
   /// never pass it (and a fresh onboarding `onDone` keeps it null).
   final Book? openOnLaunch;
+
+  /// Used by the temporary onboarding-test block to restart the flow.
+  final void Function(BuildContext)? onReturnToOnboarding;
 
   /// Auto-scan on open runs at most once per app session.
   static bool _autoScanRan = false;
@@ -1658,11 +1662,25 @@ class _LibraryScreenState extends State<LibraryScreen>
   @override
   Widget build(BuildContext context) {
     if (blockLibraryForOnboardingTest) {
-      return const Scaffold(
+      return Scaffold(
         body: Center(
-          child: Text(
-            'Library blocked while testing onboarding',
-            textAlign: TextAlign.center,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Library blocked while testing onboarding',
+                textAlign: TextAlign.center,
+              ),
+              if (widget.onReturnToOnboarding != null) ...[
+                const SizedBox(height: 20),
+                FilledButton.icon(
+                  onPressed: () =>
+                      widget.onReturnToOnboarding?.call(context),
+                  icon: const Icon(Icons.restart_alt_rounded),
+                  label: const Text('Back to onboarding'),
+                ),
+              ],
+            ],
           ),
         ),
       );

@@ -14,8 +14,14 @@ void main() {
     final library = LibraryService()..debugAddAll(const []);
     addTearDown(library.dispose);
 
+    var returned = false;
     await tester.pumpWidget(
-      MaterialApp(home: LibraryScreen(library: library)),
+      MaterialApp(
+        home: LibraryScreen(
+          library: library,
+          onReturnToOnboarding: (_) => returned = true,
+        ),
+      ),
     );
 
     expect(
@@ -23,5 +29,9 @@ void main() {
       findsOneWidget,
     );
     expect(find.byTooltip('Add book'), findsNothing);
+
+    await tester.tap(find.text('Back to onboarding'));
+    await tester.pumpAndSettle();
+    expect(returned, isTrue);
   });
 }
