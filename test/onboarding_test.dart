@@ -86,6 +86,65 @@ void main() {
       expect(find.text('Find my books'), findsOneWidget);
     });
 
+    testWidgets('the ring eases between step values', (tester) async {
+      await _pumpOnboarding(tester, _library());
+
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<CircularProgressIndicator>(
+          find.byType(CircularProgressIndicator),
+        ).value,
+        closeTo(1 / 3, 0.001),
+      );
+
+      await tester.tap(find.text('Find my books'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+
+      final mid = tester
+          .widget<CircularProgressIndicator>(
+            find.byType(CircularProgressIndicator),
+          )
+          .value!;
+      expect(mid, greaterThan(1 / 3));
+      expect(mid, lessThan(2 / 3));
+
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<CircularProgressIndicator>(
+          find.byType(CircularProgressIndicator),
+        ).value,
+        closeTo(2 / 3, 0.001),
+      );
+    });
+
+    testWidgets('the ring advances in small even steps', (tester) async {
+      await _pumpOnboarding(tester, _library());
+
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Find my books'));
+      await tester.pump();
+
+      var previous = 1 / 3;
+      final deltas = <double>[];
+      for (var frame = 0; frame < 30; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        final value = tester
+            .widget<CircularProgressIndicator>(
+              find.byType(CircularProgressIndicator),
+            )
+            .value!;
+        deltas.add(value - previous);
+        previous = value;
+      }
+
+      expect(deltas.every((delta) => delta >= 0), isTrue);
+      expect(deltas.every((delta) => delta < 0.02), isTrue);
+    });
+
     testWidgets('the ring sits at the top and holds its place', (tester) async {
       await _pumpOnboarding(tester, _library());
 
