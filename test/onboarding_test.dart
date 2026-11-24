@@ -6,6 +6,7 @@ import 'package:burrow/screens/library_screen.dart';
 import 'package:burrow/screens/onboarding_screen.dart';
 import 'package:burrow/services/onboarding_flow_controller.dart';
 import 'package:burrow/services/library_service.dart';
+import 'package:burrow/widgets/onboarding/onboarding_stage.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -64,6 +65,15 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+  test('onboarding stages share one sage tint', () {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: const Color(0xFF2E6E4E),
+    );
+    final permission = specFor(scheme, 1).bg;
+    expect(specFor(scheme, 2).bg, permission);
+    expect(specFor(scheme, 3).bg, permission);
+  });
+
   group('OnboardingScreen', () {
     testWidgets('welcome page shows wordmark and primary CTA', (tester) async {
       await _pumpOnboarding(tester, _library());
@@ -83,6 +93,26 @@ void main() {
 
       expect(find.text('let burrow find your books'), findsOneWidget);
       expect(find.text('Find my books'), findsOneWidget);
+    });
+
+    testWidgets('permission, theme and import share the botanical artwork', (
+      tester,
+    ) async {
+      await _pumpOnboarding(tester, _library());
+
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('onboarding-stage-art')), findsOneWidget);
+
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('onboarding-stage-art')), findsOneWidget);
+      expect(find.byIcon(Icons.tune_rounded), findsNothing);
+
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('onboarding-stage-art')), findsOneWidget);
+      expect(find.byIcon(Icons.menu_book_rounded), findsNothing);
     });
 
     testWidgets('permission page offers file and folder side by side', (
