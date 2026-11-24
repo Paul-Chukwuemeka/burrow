@@ -131,6 +131,7 @@ class _BurrowAppState extends State<BurrowApp> {
       child: MaterialApp(
         title: 'burrow',
         debugShowCheckedModeBanner: false,
+        builder: fullBleedBuilder,
         theme: burrowTheme(
           ColorScheme.fromSeed(seedColor: const Color(0xFF2E6E4E)),
           uiFontFamily: settings?.uiFontFamily,
