@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/burrow_tokens.dart';
+import '../../theme/expressive_buttons.dart';
 import '../../theme/motion.dart';
 
 enum CtaVariant { filled, outlined, text, disabled }
@@ -65,35 +66,32 @@ Widget buildCta(
   VoidCallback? onTap, {
   CtaVariant variant = CtaVariant.filled,
 }) {
-  const minSize = Size(260, 56);
+  const minSize = Size(260, ExpressiveButtons.mediumHeight);
 
   final style = switch (variant) {
     CtaVariant.filled => FilledButton.styleFrom(
       minimumSize: minSize,
       backgroundColor: Colors.white,
       foregroundColor: Burrow.brandGreen,
-      shape: RoundedSuperellipseBorder(borderRadius: Burrow.r(Burrow.shapeLg)),
       textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-    ),
+    ).copyWith(shape: ExpressiveButtons.shape),
     CtaVariant.outlined => OutlinedButton.styleFrom(
-      minimumSize: const Size(260, 50),
-      shape: RoundedSuperellipseBorder(borderRadius: Burrow.r(Burrow.shapeLg)),
+      minimumSize: minSize,
       foregroundColor: Colors.white,
       side: BorderSide(color: Colors.white.withValues(alpha: 0.5)),
       textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-    ),
+    ).copyWith(shape: ExpressiveButtons.shape),
     CtaVariant.text => TextButton.styleFrom(
-      minimumSize: const Size(260, 44),
+      minimumSize: const Size(260, ExpressiveButtons.smallHeight),
       foregroundColor: const Color(0xCCFFFFFF),
       textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
     ),
     CtaVariant.disabled => FilledButton.styleFrom(
       minimumSize: minSize,
-      shape: RoundedSuperellipseBorder(borderRadius: Burrow.r(Burrow.shapeLg)),
       disabledBackgroundColor: Colors.white.withValues(alpha: 0.18),
       disabledForegroundColor: Colors.white.withValues(alpha: 0.6),
       textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-    ),
+    ).copyWith(shape: ExpressiveButtons.shape),
   };
 
   final button = switch (variant) {
