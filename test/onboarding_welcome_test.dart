@@ -284,7 +284,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Find my books'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Next'));
+      await tester.tap(find.text('Skip'));
       await tester.pumpAndSettle();
 
       final title = tester.widget<Text>(find.text('storage access denied'));

@@ -56,7 +56,7 @@ class OnboardingFlowController extends ChangeNotifier {
   final ImportPathsFn importPaths;
 
   int _currentPageIndex = 0;
-  static const int _pageCount = 4;
+  static const int _pageCount = 5;
 
   // Scan state
   ScanStatus scanStatus = ScanStatus.none;
@@ -141,25 +141,14 @@ class OnboardingFlowController extends ChangeNotifier {
     );
   }
 
-  Future<void> runPendingScan() async {
-    if (scanStatus != ScanStatus.none) return;
-    switch (_pendingScanKind) {
-      case _ScanKind.none:
-        return;
-      case _ScanKind.device:
-        await _startScan(
-          scanDevice ?? () => ScanService.scanDevice(knownPaths: _knownPaths),
-        );
-      case _ScanKind.folder:
-        await _startScan(
-          scanFolder ??
-              () async {
-                final dir = await FilePicker.getDirectoryPath();
-                if (dir == null) return const <String>[];
-                return ScanService.scanFolder(dir, knownPaths: _knownPaths);
-              },
-        );
-    }
+  /// Device scan started from the dedicated scan step. The caller stays on
+  /// that page until the scan finishes and the result is shown there.
+  Future<void> startDeviceScan() async {
+    if (scanStatus == ScanStatus.running) return;
+    permissionDenied = false;
+    await _startScan(
+      scanDevice ?? () => ScanService.scanDevice(knownPaths: _knownPaths),
+    );
   }
 
   /// Imports the chosen files and returns the first added book (opened by

@@ -95,7 +95,7 @@ void main() {
         tester.widget<CircularProgressIndicator>(
           find.byType(CircularProgressIndicator),
         ).value,
-        closeTo(1 / 3, 0.001),
+        closeTo(1 / 4, 0.001),
       );
 
       await tester.tap(find.text('Find my books'));
@@ -107,15 +107,15 @@ void main() {
             find.byType(CircularProgressIndicator),
           )
           .value!;
-      expect(mid, greaterThan(1 / 3));
-      expect(mid, lessThan(2 / 3));
+      expect(mid, greaterThan(1 / 4));
+      expect(mid, lessThan(2 / 4));
 
       await tester.pumpAndSettle();
       expect(
         tester.widget<CircularProgressIndicator>(
           find.byType(CircularProgressIndicator),
         ).value,
-        closeTo(2 / 3, 0.001),
+        closeTo(2 / 4, 0.001),
       );
     });
 
@@ -128,7 +128,7 @@ void main() {
       await tester.tap(find.text('Find my books'));
       await tester.pump();
 
-      var previous = 1 / 3;
+      var previous = 1 / 4;
       final deltas = <double>[];
       for (var frame = 0; frame < 30; frame++) {
         await tester.pump(const Duration(milliseconds: 16));
@@ -250,9 +250,15 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('let burrow find your books'), findsOneWidget);
-      expect(find.text('make it yours'), findsNothing);
+      expect(find.text('find your documents'), findsNothing);
 
       await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+      expect(find.text('find your documents'), findsOneWidget);
+
+      await tester.tap(find.text('Scan documents'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       expect(find.text('make it yours'), findsOneWidget);
     });
@@ -268,7 +274,7 @@ void main() {
       final indicator = tester.widget<CircularProgressIndicator>(
         find.byType(CircularProgressIndicator),
       );
-      expect(indicator.value, closeTo(1 / 3, 0.001));
+      expect(indicator.value, closeTo(1 / 4, 0.001));
       expect(indicator.strokeWidth, greaterThanOrEqualTo(14));
       final ring = tester.getSize(find.byType(CircularProgressIndicator));
       expect(ring.width, greaterThanOrEqualTo(132));
@@ -283,7 +289,18 @@ void main() {
         tester.widget<CircularProgressIndicator>(
           find.byType(CircularProgressIndicator),
         ).value,
-        closeTo(2 / 3, 0.001),
+        closeTo(2 / 4, 0.001),
+      );
+
+      await tester.tap(find.text('Scan documents'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<CircularProgressIndicator>(
+          find.byType(CircularProgressIndicator),
+        ).value,
+        closeTo(3 / 4, 0.001),
       );
 
       await tester.tap(find.text('Next'));
@@ -442,6 +459,39 @@ void main() {
       expect(find.text('Add your first book'), findsOneWidget);
     });
 
+    testWidgets('scan step scans documents and waits on its screen', (
+      tester,
+    ) async {
+      var scanned = false;
+      await _pumpOnboarding(
+        tester,
+        _StubLibrary(),
+        scanDevice: () async {
+          scanned = true;
+          return ['/books/a.epub'];
+        },
+      );
+
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Scan documents'), findsOneWidget);
+      expect(find.text('make it yours'), findsNothing);
+
+      await tester.tap(find.text('Scan documents'));
+      await tester.pumpAndSettle();
+
+      expect(scanned, isTrue);
+      expect(find.text('make it yours'), findsNothing);
+      expect(find.text('Continue'), findsOneWidget);
+
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('make it yours'), findsOneWidget);
+    });
+
     testWidgets('theme and typeface selections seed reader settings', (
       tester,
     ) async {
@@ -451,6 +501,10 @@ void main() {
       await tester.tap(find.text('Tuck in'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Scan documents'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       // Theme preferences page.
       expect(find.text('make it yours'), findsOneWidget);
@@ -463,7 +517,7 @@ void main() {
     });
 
     testWidgets(
-      'granted permission defers the device scan to the import page',
+      'granted permission runs the scan on the scan step',
       (tester) async {
         var scanned = false;
         final library = _library();
@@ -480,13 +534,20 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Find my books'));
         await tester.pumpAndSettle();
-        // Theme preferences page — scan not yet run.
-        expect(find.text('make it yours'), findsOneWidget);
+        // Scan step — nothing runs until the button is tapped.
+        expect(find.text('find your documents'), findsOneWidget);
         expect(scanned, isFalse);
+
+        await tester.tap(find.text('Scan documents'));
+        await tester.pumpAndSettle();
+        expect(scanned, isTrue);
+
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
+        expect(find.text('make it yours'), findsOneWidget);
 
         await tester.tap(find.text('Next'));
         await tester.pumpAndSettle();
-        expect(scanned, isTrue);
         expect(find.text('no new books found'), findsOneWidget);
       },
     );
@@ -507,10 +568,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Find my books'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Scan documents'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
       // Theme preferences page.
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
-      // Import page — scan runs and completes.
+      // Import page with the finished scan.
 
       expect(find.text('found 1 books'), findsOneWidget);
       await tester.tap(find.text('Open your burrow'));
@@ -528,8 +593,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Find my books'));
       await tester.pumpAndSettle();
-      // Theme preferences page.
-      await tester.tap(find.text('Next'));
+      // Denied permission: skip the scan step to the import empty state.
+      await tester.tap(find.text('Skip'));
       await tester.pumpAndSettle();
 
       expect(find.text('your den is waiting'), findsOneWidget);
