@@ -98,28 +98,32 @@ Widget _progressCircle(
     value: '$percent percent',
     child: TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: value),
-      duration: motionDuration(context, const Duration(milliseconds: 850)),
-      curve: Easing.emphasizedDecelerate,
-      builder: (context, animated, _) => SizedBox(
-        key: const Key('onboarding-progress'),
-        width: 144,
-        height: 144,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            // Positioned.fill makes the ring take the full 144dp. Without it
-            // the indicator falls back to its 36dp minimum.
-            Positioned.fill(
-              child: CircularProgressIndicator(
-                value: animated,
-                strokeWidth: 16,
-                strokeCap: StrokeCap.round,
-                color: scheme.primary,
-                backgroundColor: scheme.primary.withValues(alpha: 0.2),
+      duration: motionDuration(context, const Duration(milliseconds: 700)),
+      // A symmetric single cubic starts and ends gently with no mid-curve
+      // kink, so the arc accelerates and settles smoothly between steps.
+      curve: Curves.easeInOut,
+      builder: (context, animated, _) => RepaintBoundary(
+        child: SizedBox(
+          key: const Key('onboarding-progress'),
+          width: 144,
+          height: 144,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              // Positioned.fill makes the ring take the full 144dp. Without it
+              // the indicator falls back to its 36dp minimum.
+              Positioned.fill(
+                child: CircularProgressIndicator(
+                  value: animated,
+                  strokeWidth: 16,
+                  strokeCap: StrokeCap.round,
+                  color: scheme.primary,
+                  backgroundColor: scheme.primary.withValues(alpha: 0.2),
+                ),
               ),
-            ),
-            if (showCheck) _checkBadge(scheme),
-          ],
+              if (showCheck) _checkBadge(scheme),
+            ],
+          ),
         ),
       ),
     ),
