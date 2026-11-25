@@ -721,15 +721,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               _ctrl.nextPage();
             }),
           ),
-          const SizedBox(height: 6),
-          _single(
-            buildCta(
-              context,
-              'Browse library',
-              _finish,
-              variant: CtaVariant.text,
-            ),
-          ),
         ],
         ScanStatus.none => [
           _single(
@@ -744,15 +735,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           buildCta(context, 'Next', () {
             _ctrl.nextPage();
           }),
-        ),
-        const SizedBox(height: 6),
-        _single(
-          buildCta(
-            context,
-            'set up later',
-            _finish,
-            variant: CtaVariant.text,
-          ),
         ),
       ],
       4 => switch (_ctrl.scanStatus) {
