@@ -334,14 +334,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   String _title(int i) => switch (i) {
     0 => 'burrow',
-    1 => 'let burrow find your books',
+    1 => 'let burrow find\nyour books',
     2 => 'make it yours',
     3 => switch (_ctrl.scanStatus) {
       ScanStatus.running => 'scanning your documents…',
       ScanStatus.done =>
         _ctrl.scanPaths.isEmpty
             ? 'no new documents found'
-            : 'found ${_ctrl.scanPaths.length} documents',
+            : _count(_ctrl.scanPaths.length, 'document', 'documents'),
       ScanStatus.error => 'scan interrupted',
       ScanStatus.none => 'find your documents',
     },
@@ -350,12 +350,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ScanStatus.done =>
         _ctrl.scanPaths.isEmpty
             ? 'no new books found'
-            : 'found ${_ctrl.scanPaths.length} books',
+            : _count(_ctrl.scanPaths.length, 'book', 'books'),
       ScanStatus.error => 'something went wrong',
       ScanStatus.none => 'your den is waiting',
     },
     _ => '',
   };
+
+  String _count(int n, String singular, String plural) =>
+      n == 1 ? 'found 1 $singular' : 'found $n $plural';
 
   String _subtitle(int i) => switch (i) {
     0 => 'a cozy den for all your books.',
@@ -383,11 +386,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _title(i),
       textAlign: TextAlign.center,
       style: const TextStyle(
-        fontSize: 34,
-        height: 1.1,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.6,
-        color: Colors.black,
+        fontFamily: 'Fraunces',
+        fontSize: 32,
+        height: 1.15,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.2,
+        color: Burrow.onboardingInk,
       ),
     );
   }

@@ -252,7 +252,7 @@ void main() {
       await tester.tap(find.text('Tuck in'));
       await tester.pumpAndSettle();
 
-      expect(find.text('let burrow find your books'), findsOneWidget);
+      expect(find.text('let burrow find\nyour books'), findsOneWidget);
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
       expect(scaffold.backgroundColor, const Color(0xFFF4F6F1));
     });

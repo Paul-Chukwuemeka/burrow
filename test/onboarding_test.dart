@@ -84,7 +84,7 @@ void main() {
       await tester.tap(find.text('Tuck in'));
       await tester.pumpAndSettle();
 
-      expect(find.text('let burrow find your books'), findsOneWidget);
+      expect(find.text('let burrow find\nyour books'), findsOneWidget);
       expect(find.text('Find my books'), findsOneWidget);
     });
 
@@ -210,7 +210,7 @@ void main() {
 
       await tester.tap(find.text('Tuck in'));
       await tester.pumpAndSettle();
-      expect(find.text('let burrow find your books'), findsOneWidget);
+      expect(find.text('let burrow find\nyour books'), findsOneWidget);
       expect(find.byKey(const Key('onboarding-step-body')), findsOneWidget);
     });
 
@@ -253,7 +253,7 @@ void main() {
 
       await tester.tap(find.text('Tuck in'));
       await tester.pumpAndSettle();
-      expect(find.text('let burrow find your books'), findsOneWidget);
+      expect(find.text('let burrow find\nyour books'), findsOneWidget);
 
       await tester.fling(
         find.byKey(const Key('onboarding-step-body')),
@@ -261,7 +261,7 @@ void main() {
         1200,
       );
       await tester.pumpAndSettle();
-      expect(find.text('let burrow find your books'), findsOneWidget);
+      expect(find.text('let burrow find\nyour books'), findsOneWidget);
       expect(find.text('find your documents'), findsNothing);
 
       await tester.tap(find.text('Find my books'));
@@ -502,6 +502,39 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('step headlines use the wordmark serif', (tester) async {
+      await _pumpOnboarding(tester, _library());
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+
+      final headline = tester.widget<Text>(
+        find.text('let burrow find\nyour books'),
+      );
+      expect(headline.style!.fontFamily, 'Fraunces');
+      expect(headline.style!.fontSize, 32);
+      expect(headline.style!.fontWeight, FontWeight.w600);
+    });
+
+    testWidgets('one found document uses singular copy', (tester) async {
+      await _pumpOnboarding(
+        tester,
+        _StubLibrary(),
+        scanDevice: () async => ['/books/a.epub'],
+      );
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Scan documents'));
+      await tester.pumpAndSettle();
+      expect(find.text('found 1 document'), findsOneWidget);
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('found 1 book'), findsOneWidget);
+    });
+
     testWidgets('permission page offers file and folder side by side', (
       tester,
     ) async {
@@ -679,7 +712,7 @@ void main() {
 
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
-      expect(find.text('found 1 books'), findsOneWidget);
+      expect(find.text('found 1 book'), findsOneWidget);
     });
 
     testWidgets('theme and typeface selections seed reader settings', (
@@ -763,7 +796,7 @@ void main() {
       await tester.pumpAndSettle();
       // Import page with the finished scan.
 
-      expect(find.text('found 1 books'), findsOneWidget);
+      expect(find.text('found 1 book'), findsOneWidget);
       await tester.tap(find.text('Open your burrow'));
       await tester.pumpAndSettle();
       expect(done, isTrue);
@@ -807,7 +840,7 @@ void main() {
 
       await tester.tap(find.text('Tuck in'));
       await tester.pumpAndSettle();
-      expect(find.text('let burrow find your books'), findsOneWidget);
+      expect(find.text('let burrow find\nyour books'), findsOneWidget);
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -837,7 +870,7 @@ void main() {
       await tester.tap(find.text('Choose a folder'));
       await tester.pumpAndSettle();
 
-      expect(find.text('found 1 books'), findsOneWidget);
+      expect(find.text('found 1 book'), findsOneWidget);
       // Onboarding's choice carries into the library settings.
       expect(library.settings.scanMode, ScanMode.folder);
       expect(library.settings.scanFolder, '/storage/books');
@@ -883,7 +916,7 @@ void main() {
       expect(done, isTrue, reason: 'onboarding is skipped right away');
       expect(openedBook?.id, 'dir');
       // No import summary page appears.
-      expect(find.text('found 1 books'), findsNothing);
+      expect(find.text('found 1 book'), findsNothing);
 
       // No scan of any kind started for the pick-file flow.
       expect(find.text('Scanning…'), findsNothing);
