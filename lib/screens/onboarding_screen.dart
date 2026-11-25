@@ -284,8 +284,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         // Three milestones: permission, scanning, then the flow is complete.
         // The extra import page shares the final value.
         progress: (i > 3 ? 3 : i) / 3,
-        showPermissionCheck: i == 1 && _ctrl.permissionGranted,
-        showScanCheck: i == 3 && _ctrl.scanStatus == ScanStatus.done,
       ),
     );
   }
