@@ -8,6 +8,7 @@ import 'package:burrow/screens/library_screen.dart';
 import 'package:burrow/screens/onboarding_screen.dart';
 import 'package:burrow/services/onboarding_flow_controller.dart';
 import 'package:burrow/services/library_service.dart';
+import 'package:burrow/widgets/book_cover.dart';
 import 'package:burrow/widgets/onboarding/onboarding_stage.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -535,6 +536,50 @@ void main() {
       expect(find.text('found 1 book'), findsOneWidget);
     });
 
+    testWidgets('finished scan shows a fan of imported covers', (
+      tester,
+    ) async {
+      await _pumpOnboarding(
+        tester,
+        _StubLibrary(),
+        scanDevice: () async => ['/books/a.epub', '/books/b.epub'],
+      );
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Scan documents'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('imported-book-fan')), findsNothing);
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('imported-book-fan')), findsOneWidget);
+      expect(find.byType(BookCover), findsNWidgets(2));
+    });
+
+    testWidgets('one imported book shows one cover', (tester) async {
+      await _pumpOnboarding(
+        tester,
+        _StubLibrary(),
+        scanDevice: () async => ['/books/a.epub'],
+      );
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Scan documents'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BookCover), findsOneWidget);
+    });
+
     testWidgets('permission page offers file and folder side by side', (
       tester,
     ) async {
@@ -768,6 +813,7 @@ void main() {
         await tester.tap(find.text('Continue'));
         await tester.pumpAndSettle();
         expect(find.text('no new books found'), findsOneWidget);
+        expect(find.byKey(const Key('imported-book-fan')), findsNothing);
       },
     );
 

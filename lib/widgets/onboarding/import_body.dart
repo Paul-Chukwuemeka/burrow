@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../models/book.dart';
 import '../../theme/burrow_tokens.dart';
+import 'imported_book_fan.dart';
 
 enum ScanStatus { none, running, done, error }
 
@@ -10,11 +12,13 @@ class ImportBody extends StatelessWidget {
     required this.scanStatus,
     required this.permissionDenied,
     this.onOpenSettings,
+    this.recentBooks = const [],
   });
 
   final ScanStatus scanStatus;
   final bool permissionDenied;
   final VoidCallback? onOpenSettings;
+  final List<Book> recentBooks;
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +26,16 @@ class ImportBody extends StatelessWidget {
       case ScanStatus.running:
         return const SizedBox.shrink();
       case ScanStatus.done:
-        return const SizedBox.shrink();
+        if (recentBooks.isEmpty) return const SizedBox.shrink();
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ImportedBookFan(
+              books: recentBooks,
+              key: const Key('imported-book-fan'),
+            ),
+          ],
+        );
       case ScanStatus.error:
       case ScanStatus.none:
         if (permissionDenied) {

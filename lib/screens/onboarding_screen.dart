@@ -432,10 +432,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _importBody(BuildContext context) {
+    final books = _lib.books;
     return ImportBody(
       scanStatus: _ctrl.scanStatus,
       permissionDenied: _ctrl.permissionDenied,
       onOpenSettings: _openSettings,
+      recentBooks: books.length <= 3
+          ? books
+          : books.sublist(books.length - 3),
     );
   }
 
