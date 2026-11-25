@@ -123,34 +123,44 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     if (_openedBook != null) return const SizedBox.shrink();
-    return Scaffold(
-      backgroundColor: _onboardingSurface,
-      body: SafeArea(
-        // The green action section paints into the bottom safe area; its
-        // content adds the inset back so the buttons stay above the bar.
-        bottom: false,
-        child: Column(
-          children: [
-            _topBar(context),
-            _progressHeader(context),
-            Expanded(
-              child: KeyedSubtree(
-                key: const Key('onboarding-step-body'),
-                // Swap the step body with no fade. The new content paints at
-                // full strength the moment the page changes.
+    return PopScope(
+      // The system back gesture and the Android back button step the flow
+      // backwards. They never pop the route, so they cannot close the app or
+      // drop the user out of onboarding.
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (!_ctrl.isFirstPage) _ctrl.goBack();
+      },
+      child: Scaffold(
+        backgroundColor: _onboardingSurface,
+        body: SafeArea(
+          // The green action section paints into the bottom safe area; its
+          // content adds the inset back so the buttons stay above the bar.
+          bottom: false,
+          child: Column(
+            children: [
+              _topBar(context),
+              _progressHeader(context),
+              Expanded(
                 child: KeyedSubtree(
-                  key: ValueKey<int>(_ctrl.currentPageIndex),
-                  child: _pageBody(context, _ctrl.currentPageIndex),
+                  key: const Key('onboarding-step-body'),
+                  // Swap the step body with no fade. The new content paints at
+                  // full strength the moment the page changes.
+                  child: KeyedSubtree(
+                    key: ValueKey<int>(_ctrl.currentPageIndex),
+                    child: _pageBody(context, _ctrl.currentPageIndex),
+                  ),
                 ),
               ),
-            ),
-            if (_ctrl.isScanRunning)
-              ScanStatusBar(
-                completed: _ctrl.scanProgress,
-                total: _ctrl.scanTotal,
-              ),
-            _controls(context),
-          ],
+              if (_ctrl.isScanRunning)
+                ScanStatusBar(
+                  completed: _ctrl.scanProgress,
+                  total: _ctrl.scanTotal,
+                ),
+              _controls(context),
+            ],
+          ),
         ),
       ),
     );

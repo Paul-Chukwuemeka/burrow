@@ -628,6 +628,27 @@ void main() {
       expect(find.text('a cozy den for all your books.'), findsOneWidget);
     });
 
+    testWidgets('system back steps back instead of leaving onboarding', (
+      tester,
+    ) async {
+      await _pumpOnboarding(tester, _library());
+
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      expect(find.text('let burrow find your books'), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(OnboardingScreen), findsOneWidget);
+      expect(find.text('a cozy den for all your books.'), findsOneWidget);
+
+      // On the first page there is no earlier step, so the flow stays put.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(OnboardingScreen), findsOneWidget);
+      expect(find.text('a cozy den for all your books.'), findsOneWidget);
+    });
+
     testWidgets('choosing a folder scans immediately and skips preferences', (
       tester,
     ) async {
