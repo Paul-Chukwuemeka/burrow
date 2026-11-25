@@ -207,9 +207,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   String _pageName(int i) => switch (i) {
     0 => 'welcome',
     1 => 'permission',
-    2 => 'theme',
-    3 => 'scan',
-    4 => 'import',
+    2 => 'scan',
+    3 => 'theme',
+    4 => 'ready',
     _ => 'unknown',
   };
 
@@ -327,20 +327,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       child: buildStage(
         context,
         progress: _stepProgress(i),
-        active: _ctrl.isScanRunning && (i == 3 || i == 4),
-        showCompletion: _ctrl.scanStatus == ScanStatus.done,
+        active: _ctrl.isScanRunning && i == 2,
+        showCompletion: i == 4 && _ctrl.scanStatus == ScanStatus.done,
         ringSize: ringSize,
         strokeWidth: compact ? 12 : 16,
       ),
     );
   }
 
-  /// Three milestones: permission, preferences, then a completed scan. A
-  /// skipped or failed scan never reaches the final value.
+  /// Three milestones: permission, found books, then the ready screen. The
+  /// theme step shares the middle value; the check waits for the final page.
   double _stepProgress(int i) => switch (i) {
     1 => 1 / 3,
-    2 => 2 / 3,
-    3 || 4 => _ctrl.scanStatus == ScanStatus.done ? 1 : 2 / 3,
+    2 || 3 => 2 / 3,
+    4 => _ctrl.scanStatus == ScanStatus.done ? 1 : 2 / 3,
     _ => 0,
   };
 
@@ -359,7 +359,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               const SizedBox(height: 12),
               _body(context, i),
               const SizedBox(height: 28),
-              if (i == 2) _preferences(context),
+              if (i == 1 && _ctrl.permissionDenied) _deniedHint(context),
+              if (i == 3) _preferences(context),
               if (i == 4) _importBody(context),
             ],
           ),
@@ -371,8 +372,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   String _title(int i) => switch (i) {
     0 => 'burrow',
     1 => 'let burrow find\nyour books',
-    2 => 'make it yours',
-    3 => switch (_ctrl.scanStatus) {
+    2 => switch (_ctrl.scanStatus) {
       ScanStatus.running => 'scanning your documents…',
       ScanStatus.done =>
         _ctrl.scanPaths.isEmpty
@@ -381,12 +381,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ScanStatus.error => 'scan interrupted',
       ScanStatus.none => 'find your documents',
     },
+    3 => 'make it yours',
     4 => switch (_ctrl.scanStatus) {
       ScanStatus.running => 'settling in…',
-      ScanStatus.done =>
-        _ctrl.scanPaths.isEmpty
-            ? 'no new books found'
-            : _count(_ctrl.scanPaths.length, 'book', 'books'),
+      ScanStatus.done => 'your burrow is ready',
       ScanStatus.error => 'something went wrong',
       ScanStatus.none => 'your den is waiting',
     },
@@ -399,23 +397,38 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   String _subtitle(int i) => switch (i) {
     0 => 'a cozy den for all your books.',
     1 => 'we only look for your books — nothing leaves your device.',
-    2 => 'what feels like reading?',
-    3 => switch (_ctrl.scanStatus) {
+    2 => switch (_ctrl.scanStatus) {
       ScanStatus.running => 'stay right here until the scan finishes.',
       ScanStatus.done =>
         '${_ctrl.added} added${_ctrl.failed > 0 ? ' · ${_ctrl.failed} unreadable' : ''}.',
       ScanStatus.error => 'you can still add books one at a time.',
       ScanStatus.none => 'we will look through your device for documents.',
     },
+    3 => 'what feels like reading?',
     4 => switch (_ctrl.scanStatus) {
       ScanStatus.running => 'scanning your device…',
-      ScanStatus.done =>
-        '${_ctrl.added} added${_ctrl.failed > 0 ? ' · ${_ctrl.failed} unreadable' : ''}.',
+      ScanStatus.done => _readySubtitle(),
       ScanStatus.error => 'you can still add books one at a time.',
       ScanStatus.none => 'add one book and make it yours.',
     },
     _ => '',
   };
+
+  String _readySubtitle() {
+    final added = _ctrl.added;
+    if (added == 0) return 'add a book whenever you like.';
+    return added == 1
+        ? '1 book is waiting for you.'
+        : '$added books are waiting for you.';
+  }
+
+  Widget _deniedHint(BuildContext context) {
+    return ImportBody(
+      scanStatus: ScanStatus.none,
+      permissionDenied: true,
+      onOpenSettings: _openSettings,
+    );
+  }
 
   Widget _headline(BuildContext context, int i) {
     return Text(
@@ -494,10 +507,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   /// Bottom action section in splash green, sized to its content so one CTA
-  /// does not sit in a third of the screen of empty green.
+  /// does not sit in a third of the screen of empty green. Its height animates
+  /// when the action list changes, so the body above glides instead of jumping.
   Widget _controls(BuildContext context) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    return ClipRRect(
+    final panel = ClipRRect(
       borderRadius: const BorderRadius.vertical(
         top: Radius.circular(Burrow.shapeXl),
       ),
@@ -520,6 +534,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ),
       ),
+    );
+    if (shouldReduceMotion(context)) return panel;
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.bottomCenter,
+      clipBehavior: Clip.hardEdge,
+      child: panel,
     );
   }
 
@@ -634,18 +656,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
         const SizedBox(height: 10),
         _group(_fileFolderGroup(context)),
-      ],
-      2 => [
+        const SizedBox(height: 4),
         _single(
-          buildCta(context, 'Next', () {
-            _ctrl.nextPage();
-          }),
+          buildCta(
+            context,
+            'set up later',
+            _finish,
+            variant: CtaVariant.text,
+          ),
         ),
       ],
-      3 => switch (_ctrl.scanStatus) {
+      2 => switch (_ctrl.scanStatus) {
         ScanStatus.running => [
           _single(
-            buildCta(context, 'Scanning…', null, variant: CtaVariant.disabled),
+            buildCta(context, 'Browse library', () {
+              _ctrl.handOffScanToLibrary();
+              _finishOnce();
+            }),
+          ),
+          const SizedBox(height: 6),
+          _single(
+            buildCta(context, 'Scanning…', null, variant: CtaVariant.text),
           ),
         ],
         ScanStatus.done ||
@@ -671,8 +702,33 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               _ctrl.startDeviceScan();
             }),
           ),
+          const SizedBox(height: 6),
+          _single(
+            buildCta(
+              context,
+              'set up later',
+              _finish,
+              variant: CtaVariant.text,
+            ),
+          ),
         ],
       },
+      3 => [
+        _single(
+          buildCta(context, 'Next', () {
+            _ctrl.nextPage();
+          }),
+        ),
+        const SizedBox(height: 6),
+        _single(
+          buildCta(
+            context,
+            'set up later',
+            _finish,
+            variant: CtaVariant.text,
+          ),
+        ),
+      ],
       4 => switch (_ctrl.scanStatus) {
         ScanStatus.running => [
           _single(

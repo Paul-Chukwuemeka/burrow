@@ -40,6 +40,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Find my books'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Scan documents'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
 
     final arc = tester.widget<CircularProgressIndicator>(
       find.byKey(const Key('onboarding-progress-arc')),
