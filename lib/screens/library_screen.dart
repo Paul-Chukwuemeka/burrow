@@ -40,12 +40,13 @@ import 'settings_screen.dart';
 import 'smart_group_screen.dart';
 import 'stats_screen.dart';
 
-/// Temporary guard while onboarding is under test. The library is blocked by
-/// default; build with --dart-define=BURROW_UNBLOCK_LIBRARY=true to open it.
-/// The test harness clears this flag so widget tests still exercise the
-/// library.
-bool blockLibraryForOnboardingTest =
-    !const bool.fromEnvironment('BURROW_UNBLOCK_LIBRARY', defaultValue: false);
+/// Opt-in guard for manual onboarding testing. The library is open by
+/// default; build with --dart-define=BURROW_BLOCK_LIBRARY=true, or set this
+/// global in a test, to hold the library closed while exercising onboarding.
+bool blockLibraryForOnboardingTest = const bool.fromEnvironment(
+  'BURROW_BLOCK_LIBRARY',
+  defaultValue: false,
+);
 
 enum _ReadingStatus { all, reading, finished, new_ }
 
