@@ -185,16 +185,26 @@ void main() {
       );
       expect(
         find.descendant(of: body, matching: find.byType(FadeTransition)),
-        findsWidgets,
+        findsNothing,
       );
     });
 
-    testWidgets('uses one page with animated content', (tester) async {
+    testWidgets('uses one page with content that swaps without a fade', (
+      tester,
+    ) async {
       await _pumpOnboarding(tester, _library());
 
       expect(find.byType(PageView), findsNothing);
       expect(find.byKey(const Key('onboarding-step-body')), findsOneWidget);
-      expect(find.byType(AnimatedSwitcher), findsWidgets);
+      final screen = find.byType(OnboardingScreen);
+      expect(
+        find.descendant(of: screen, matching: find.byType(AnimatedSwitcher)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: screen, matching: find.byType(FadeTransition)),
+        findsNothing,
+      );
 
       await tester.tap(find.text('Tuck in'));
       await tester.pumpAndSettle();

@@ -136,23 +136,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             Expanded(
               child: KeyedSubtree(
                 key: const Key('onboarding-step-body'),
-                child: AnimatedSwitcher(
-                  duration: motionDuration(
-                    context,
-                    const Duration(milliseconds: 420),
-                  ),
-                  switchInCurve: Easing.emphasizedDecelerate,
-                  switchOutCurve: Curves.easeOut,
-                  // Fade only: the progress ring keeps its place while the
-                  // headline, body and controls change around it.
-                  transitionBuilder: (child, animation) => FadeTransition(
-                    opacity: animation,
-                    child: child,
-                  ),
-                  child: KeyedSubtree(
-                    key: ValueKey<int>(_ctrl.currentPageIndex),
-                    child: _pageBody(context, _ctrl.currentPageIndex),
-                  ),
+                // Swap the step body with no fade. The new content paints at
+                // full strength the moment the page changes.
+                child: KeyedSubtree(
+                  key: ValueKey<int>(_ctrl.currentPageIndex),
+                  child: _pageBody(context, _ctrl.currentPageIndex),
                 ),
               ),
             ),
@@ -262,17 +250,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ],
             ),
           ),
-          Align(
-            alignment: const Alignment(0, 0.22),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(begin: 0, end: 1),
-              duration: duration,
-              curve: const Interval(0.55, 1, curve: Curves.easeOut),
-              builder: (context, opacity, child) =>
-                  Opacity(opacity: opacity, child: child),
-              child: const BookStackIllustration(
-                key: Key('welcome-illustration'),
-              ),
+          const Align(
+            alignment: Alignment(0, 0.22),
+            child: BookStackIllustration(
+              key: Key('welcome-illustration'),
             ),
           ),
         ],
@@ -442,22 +423,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           child: Center(
             child: Padding(
               padding: EdgeInsets.fromLTRB(0, 16, 0, 16 + bottomInset),
-              child: AnimatedSwitcher(
-                duration: motionDuration(
-                  context,
-                  const Duration(milliseconds: 300),
-                ),
-                switchInCurve: Easing.emphasizedDecelerate,
-                transitionBuilder: (child, animation) => FadeTransition(
-                  opacity: animation,
-                  child: child,
-                ),
-                child: KeyedSubtree(
-                  key: ValueKey<int>(_ctrl.currentPageIndex),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: _ctas(context),
-                  ),
+              child: KeyedSubtree(
+                key: ValueKey<int>(_ctrl.currentPageIndex),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: _ctas(context),
                 ),
               ),
             ),
