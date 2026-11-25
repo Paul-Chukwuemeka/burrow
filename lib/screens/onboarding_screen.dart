@@ -25,8 +25,8 @@ export '../services/onboarding_flow_controller.dart'
 
 /// First-run welcome flow. Establishes the app's personality, seeds reader
 /// preferences (theme + typeface) and gets the user to their first book with
-/// as little friction as possible. Skipping optional steps lands you on the
-/// import screen; the whole flow can be completed in a few taps.
+/// as little friction as possible. Every step is completed in order; the whole
+/// flow can be finished in a few taps.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({
     super.key,
@@ -233,17 +233,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 : null,
           ),
           const Spacer(),
-          if (!_ctrl.isFirstPage && !_ctrl.isLastPage)
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: Colors.black),
-              onPressed: () {
-                _analytics.skippedFrom(_ctrl.currentPageIndex);
-                _ctrl.skipToEnd();
-              },
-              child: const Text('Skip'),
-            )
-          else
-            const SizedBox(width: 72),
+          // Balances the back button so it stays in the same place on every
+          // page. There is no skip action: each step is completed in order.
+          const SizedBox(width: 72),
         ],
       ),
     );

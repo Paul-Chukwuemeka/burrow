@@ -90,7 +90,6 @@ class OnboardingFlowController extends ChangeNotifier {
   int get pageCount => _pageCount;
   int get currentPageIndex => _currentPageIndex;
   bool get isFirstPage => _currentPageIndex == 0;
-  bool get isLastPage => _currentPageIndex == _pageCount - 1;
   bool get isScanRunning => scanStatus == ScanStatus.running;
 
   Set<String> get _knownPaths => library.books.map((b) => b.path).toSet();
@@ -105,8 +104,6 @@ class OnboardingFlowController extends ChangeNotifier {
   }
 
   void goBack() => goTo(_currentPageIndex - 1);
-
-  void skipToEnd() => goTo(_pageCount - 1);
 
   void nextPage() => goTo(_currentPageIndex + 1);
 
@@ -135,7 +132,7 @@ class OnboardingFlowController extends ChangeNotifier {
     scanStatus = ScanStatus.running;
     permissionDenied = false;
     notifyListeners();
-    skipToEnd(); // jump to import page
+    goTo(_pageCount - 1); // jump to import page
     await _startScan(
       scanFolder ?? () => ScanService.scanFolder(dir, knownPaths: _knownPaths),
     );
