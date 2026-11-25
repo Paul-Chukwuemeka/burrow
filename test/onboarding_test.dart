@@ -375,6 +375,17 @@ void main() {
       expect(check.height, closeTo(ring.height - 12, 0.001));
     });
 
+    testWidgets('the scan step offers only the scan action', (tester) async {
+      await _pumpOnboarding(tester, _library());
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Scan documents'), findsOneWidget);
+      expect(find.text('set up later'), findsNothing);
+    });
+
     testWidgets('scan page shows half and no check before scanning', (
       tester,
     ) async {
