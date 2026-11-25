@@ -20,6 +20,7 @@ abstract final class Burrow {
   static const Color onboardingInk = Colors.black;
   static const Color onboardingInkMuted = Color(0xB3000000);
   static const Color onboardingCard = Color(0xFFEDF1EA);
+  static const Color onboardingCardSelected = Color(0xFFE3EBE4);
   static const Color onboardingCardBorder = Color(0x242E6E4E);
 
   // -- Shape scale (deliberately non-uniform across component classes) ------
