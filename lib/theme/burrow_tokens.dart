@@ -10,6 +10,19 @@ abstract final class Burrow {
   /// Brand green from the splash screen. Carries through onboarding.
   static const Color brandGreen = Color(0xFF2E6E4E);
 
+  // -- Onboarding ------------------------------------------------------------
+  ///
+  /// The first-run flow is a fixed light brand surface, even when the user
+  /// previews Dark or OLED inside the theme step. These tokens keep the
+  /// cream page, ink, and cards independent of the app theme so system bars
+  /// and the progress ring cannot flip under the user.
+  static const Color onboardingSurface = Color(0xFFF4F6F1);
+  static const Color onboardingInk = Colors.black;
+  static const Color onboardingInkMuted = Color(0xB3000000);
+  static const Color onboardingCard = Color(0xFFEDF1EA);
+  static const Color onboardingCardSelected = Color(0xFFE3EBE4);
+  static const Color onboardingCardBorder = Color(0x242E6E4E);
+
   // -- Shape scale (deliberately non-uniform across component classes) ------
   /// Extra-small: progress-bar tracks, format badges, small pills.
   static const double shapeXs = 6;

@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../models/book.dart';
 import '../theme/burrow_tokens.dart';
@@ -19,9 +23,6 @@ import '../widgets/onboarding/theme_picker.dart';
 export '../services/onboarding_flow_controller.dart'
     show PickFilesFn, ScanFn, PermissionFn, ImportPathsFn;
 
-/// Warm off-white surface behind the onboarding pages.
-const Color _onboardingSurface = Color(0xFFF4F6F1);
-
 /// First-run welcome flow. Establishes the app's personality, seeds reader
 /// preferences (theme + typeface) and gets the user to their first book with
 /// as little friction as possible. Skipping optional steps lands you on the
@@ -37,6 +38,7 @@ class OnboardingScreen extends StatefulWidget {
     this.scanFolder,
     this.pickFile,
     this.importPaths,
+    this.openSettings,
   });
 
   final LibraryService library;
@@ -49,6 +51,9 @@ class OnboardingScreen extends StatefulWidget {
   final ScanFn? scanFolder;
   final PickFilesFn? pickFile;
   final ImportPathsFn? importPaths;
+
+  /// Opens the OS settings screen for the denied storage permission.
+  final Future<bool> Function()? openSettings;
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -132,34 +137,67 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         if (didPop) return;
         if (!_ctrl.isFirstPage) _ctrl.goBack();
       },
-      child: Scaffold(
-        backgroundColor: _onboardingSurface,
-        body: SafeArea(
-          // The green action section paints into the bottom safe area; its
-          // content adds the inset back so the buttons stay above the bar.
-          bottom: false,
-          child: Column(
-            children: [
-              _topBar(context),
-              _progressHeader(context),
-              Expanded(
-                child: KeyedSubtree(
-                  key: const Key('onboarding-step-body'),
-                  // Swap the step body with no fade. The new content paints at
-                  // full strength the moment the page changes.
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.dark,
+          statusBarBrightness: Brightness.light,
+          systemNavigationBarColor: Colors.transparent,
+          systemNavigationBarIconBrightness: Brightness.dark,
+        ),
+        child: Scaffold(
+          backgroundColor: Burrow.onboardingSurface,
+          body: SafeArea(
+            // The green action section paints into the bottom safe area; its
+            // content adds the inset back so the buttons stay above the bar.
+            bottom: false,
+            child: Column(
+              children: [
+                _topBar(context),
+                if (shouldReduceMotion(context))
+                  _progressHeader(context)
+                else
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    clipBehavior: Clip.hardEdge,
+                    child: _progressHeader(context),
+                  ),
+                Expanded(
                   child: KeyedSubtree(
-                    key: ValueKey<int>(_ctrl.currentPageIndex),
-                    child: _pageBody(context, _ctrl.currentPageIndex),
+                    key: const Key('onboarding-step-body'),
+                    // Fade-through between steps: the outgoing page fades out
+                    // while the incoming one rises 8dp into place. The ring
+                    // above stays put and animates independently.
+                    child: AnimatedSwitcher(
+                      duration: motionDuration(
+                        context,
+                        const Duration(milliseconds: 220),
+                      ),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0, 0.02),
+                            end: Offset.zero,
+                          ).animate(animation),
+                          child: child,
+                        ),
+                      ),
+                      child: KeyedSubtree(
+                        key: ValueKey<int>(_ctrl.currentPageIndex),
+                        child: _pageBody(context, _ctrl.currentPageIndex),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              if (_ctrl.isScanRunning)
-                ScanStatusBar(
-                  completed: _ctrl.scanProgress,
-                  total: _ctrl.scanTotal,
-                ),
-              _controls(context),
-            ],
+                _scanStatus(context),
+                _controls(context),
+              ],
+            ),
           ),
         ),
       ),
@@ -220,53 +258,66 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _welcomePage(BuildContext context) {
     final duration = motionDuration(context, const Duration(milliseconds: 900));
     return ColoredBox(
-      color: _onboardingSurface,
-      child: Stack(
-        children: [
-          TweenAnimationBuilder<AlignmentGeometry>(
-            tween: Tween<AlignmentGeometry>(
-              begin: Alignment.center,
-              end: const Alignment(0, -0.6),
-            ),
-            duration: duration,
-            curve: Easing.emphasizedDecelerate,
-            builder: (context, alignment, child) =>
-                Align(alignment: alignment, child: child),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _title(0),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontFamily: 'Fraunces',
-                    fontSize: 64,
-                    height: 1.0,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.5,
-                    color: Colors.black,
+      color: Burrow.onboardingSurface,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Short or split-screen viewports scroll the welcome rather than
+          // clipping the wordmark and artwork under the fixed CTA panel.
+          final canvasHeight = math.max(constraints.maxHeight, 340.0);
+          return SingleChildScrollView(
+            child: SizedBox(
+              width: constraints.maxWidth,
+              height: canvasHeight,
+              child: Stack(
+                children: [
+                  TweenAnimationBuilder<AlignmentGeometry>(
+                    tween: Tween<AlignmentGeometry>(
+                      begin: Alignment.center,
+                      end: const Alignment(0, -0.6),
+                    ),
+                    duration: duration,
+                    curve: Easing.emphasizedDecelerate,
+                    builder: (context, alignment, child) =>
+                        Align(alignment: alignment, child: child),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _title(0),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontFamily: 'Fraunces',
+                            fontSize: 64,
+                            height: 1.0,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.5,
+                            color: Colors.black,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          _subtitle(0),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Color(0xB3000000),
+                            fontSize: 15,
+                            height: 1.45,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  _subtitle(0),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Color(0xB3000000),
-                    fontSize: 15,
-                    height: 1.45,
+                  const Align(
+                    alignment: Alignment(0, 0.22),
+                    child: BookStackIllustration(
+                      key: Key('welcome-illustration'),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const Align(
-            alignment: Alignment(0, 0.22),
-            child: BookStackIllustration(
-              key: Key('welcome-illustration'),
-            ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -275,49 +326,66 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// fixed place and does not move when the headline or extras change.
   Widget _progressHeader(BuildContext context) {
     final i = _ctrl.currentPageIndex;
-    if (i == 0) return const SizedBox.shrink();
+    final viewportHeight = MediaQuery.sizeOf(context).height;
+    if (i == 0 || viewportHeight < 560) return const SizedBox.shrink();
+    final compact = viewportHeight < 700;
+    final ringSize = compact ? 104.0 : 144.0;
     return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 12),
+      padding: EdgeInsets.only(top: compact ? 4 : 8, bottom: compact ? 6 : 12),
       child: buildStage(
         context,
-        i,
-        // Three milestones: permission, scanning, then the flow is complete.
-        // The extra import page shares the final value.
-        progress: (i > 3 ? 3 : i) / 3,
+        progress: _stepProgress(i),
+        active: _ctrl.isScanRunning && (i == 3 || i == 4),
+        showCompletion: _ctrl.scanStatus == ScanStatus.done,
+        ringSize: ringSize,
+        strokeWidth: compact ? 12 : 16,
       ),
     );
   }
 
+  /// Three milestones: permission, preferences, then a completed scan. A
+  /// skipped or failed scan never reaches the final value.
+  double _stepProgress(int i) => switch (i) {
+    1 => 1 / 3,
+    2 => 2 / 3,
+    3 || 4 => _ctrl.scanStatus == ScanStatus.done ? 1 : 2 / 3,
+    _ => 0,
+  };
+
   Widget _pageBody(BuildContext context, int i) {
     if (i == 0) return _welcomePage(context);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 28),
-      child: Column(
-        children: [
-          const SizedBox(height: 12),
-          _headline(context, i),
-          const SizedBox(height: 12),
-          _body(context, i),
-          const SizedBox(height: 28),
-          if (i == 2) _preferences(context),
-          if (i == 3) _scanStatusBody(context),
-          if (i == 4) _importBody(context),
-          const SizedBox(height: 40),
-        ],
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: Column(
+            key: const Key('onboarding-step-content'),
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _headline(context, i),
+              const SizedBox(height: 12),
+              _body(context, i),
+              const SizedBox(height: 28),
+              if (i == 2) _preferences(context),
+              if (i == 4) _importBody(context),
+            ],
+          ),
+        ),
       ),
     );
   }
 
   String _title(int i) => switch (i) {
     0 => 'burrow',
-    1 => 'let burrow find your books',
+    1 => 'let burrow find\nyour books',
     2 => 'make it yours',
     3 => switch (_ctrl.scanStatus) {
       ScanStatus.running => 'scanning your documents…',
       ScanStatus.done =>
         _ctrl.scanPaths.isEmpty
             ? 'no new documents found'
-            : 'found ${_ctrl.scanPaths.length} documents',
+            : _count(_ctrl.scanPaths.length, 'document', 'documents'),
       ScanStatus.error => 'scan interrupted',
       ScanStatus.none => 'find your documents',
     },
@@ -326,12 +394,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ScanStatus.done =>
         _ctrl.scanPaths.isEmpty
             ? 'no new books found'
-            : 'found ${_ctrl.scanPaths.length} books',
+            : _count(_ctrl.scanPaths.length, 'book', 'books'),
       ScanStatus.error => 'something went wrong',
       ScanStatus.none => 'your den is waiting',
     },
     _ => '',
   };
+
+  String _count(int n, String singular, String plural) =>
+      n == 1 ? 'found 1 $singular' : 'found $n $plural';
 
   String _subtitle(int i) => switch (i) {
     0 => 'a cozy den for all your books.',
@@ -359,11 +430,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _title(i),
       textAlign: TextAlign.center,
       style: const TextStyle(
-        fontSize: 34,
-        height: 1.1,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.6,
-        color: Colors.black,
+        fontFamily: 'Fraunces',
+        fontSize: 32,
+        height: 1.15,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.2,
+        color: Burrow.onboardingInk,
       ),
     );
   }
@@ -385,40 +457,53 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _importBody(BuildContext context) {
+    final books = _lib.books;
     return ImportBody(
       scanStatus: _ctrl.scanStatus,
       permissionDenied: _ctrl.permissionDenied,
+      onOpenSettings: _openSettings,
+      recentBooks: books.length <= 3
+          ? books
+          : books.sublist(books.length - 3),
+      addedCount: _ctrl.added,
     );
   }
 
-  Widget _scanStatusBody(BuildContext context) {
-    if (_ctrl.scanStatus == ScanStatus.none) return const SizedBox.shrink();
-    final icon = switch (_ctrl.scanStatus) {
-      ScanStatus.running => Icons.search_rounded,
-      ScanStatus.done => Icons.check_circle_outline_rounded,
-      ScanStatus.error => Icons.error_outline_rounded,
-      _ => Icons.info_outline_rounded,
-    };
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
-        const SizedBox(width: 8),
-        Text(
-          _subtitle(3),
-          style: const TextStyle(fontSize: 13, color: Color(0xB3000000)),
-        ),
-      ],
-    );
+  Future<void> _openSettings() async {
+    final opened = await (widget.openSettings ?? openAppSettings)();
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('could not open settings')),
+      );
+    }
   }
 
   // -------------------------------------------------------------------------
   // Controls
   // -------------------------------------------------------------------------
 
-  /// Bottom third of the screen, in splash green, holding the page's CTA.
+  /// The live scan strip grows and shrinks instead of taking its height in a
+  /// single frame, so the centered step content glides rather than jumping.
+  Widget _scanStatus(BuildContext context) {
+    final bar = _ctrl.isScanRunning
+        ? ScanStatusBar(
+            completed: _ctrl.scanProgress,
+            total: _ctrl.scanTotal,
+          )
+        : const SizedBox.shrink();
+    if (shouldReduceMotion(context)) return bar;
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      clipBehavior: Clip.hardEdge,
+      child: bar,
+    );
+  }
+
+  /// Bottom action section in splash green, sized to its content so one CTA
+  /// does not sit in a third of the screen of empty green.
   Widget _controls(BuildContext context) {
-    final height = MediaQuery.of(context).size.height / 3;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(
@@ -427,10 +512,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       child: ColoredBox(
         color: Burrow.brandGreen,
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: height),
-          child: Center(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(0, 16, 0, 16 + bottomInset),
+          key: const Key('onboarding-cta-panel'),
+          constraints: const BoxConstraints(minHeight: 168),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(24, 20, 24, 20 + bottomInset),
+            child: Center(
               child: KeyedSubtree(
                 key: ValueKey<int>(_ctrl.currentPageIndex),
                 child: Column(
@@ -445,14 +531,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  /// A lone action sits at three quarters of the screen width.
-  Widget _single(Widget cta) =>
-      FractionallySizedBox(widthFactor: 0.75, child: cta);
+  /// Actions span the panel gutters. Kept as named wrappers so the CTA list
+  /// stays readable; both are identity today.
+  Widget _single(Widget cta) => cta;
 
-  /// M3 Expressive standard button group: related actions share the same
-  /// three-quarter width as a lone action, with 8dp between them.
-  Widget _group(Widget cta) =>
-      FractionallySizedBox(widthFactor: 0.75, child: cta);
+  /// A connected button group uses the same full width as a lone action.
+  Widget _group(Widget cta) => cta;
 
   Future<void> _openFile() async {
     final opened = await _ctrl.pickAndImport();

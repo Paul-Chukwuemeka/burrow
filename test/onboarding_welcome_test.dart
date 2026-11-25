@@ -115,24 +115,25 @@ void main() {
       expect(find.byType(AnimatedContainer), findsNothing);
     });
 
-    testWidgets('puts the primary button in a green bottom third', (
-      tester,
-    ) async {
+    testWidgets('the green panel fits its content', (tester) async {
       await _pumpWelcome(tester);
       await tester.pumpAndSettle();
 
       final screen = tester.getRect(find.byType(Scaffold));
-      final section = tester.getRect(
-        find.byWidgetPredicate(
-          (w) => w is ColoredBox && w.color == const Color(0xFF2E6E4E),
-        ),
-      );
-      expect(section.height, closeTo(screen.height / 3, 8));
-      expect(section.bottom, closeTo(screen.bottom, 8));
+      final panel = tester.getRect(find.byKey(const Key('onboarding-cta-panel')));
+      expect(panel.height, lessThan(screen.height * 0.3));
+      expect(panel.height, greaterThanOrEqualTo(160));
+      expect(panel.bottom, closeTo(screen.bottom, 8));
+    });
 
+    testWidgets('the primary action fills the panel gutters', (tester) async {
+      await _pumpWelcome(tester);
+      await tester.pumpAndSettle();
+
+      final panel = tester.getRect(find.byKey(const Key('onboarding-cta-panel')));
       final button = tester.getRect(find.byType(FilledButton));
-      expect(button.center.dy, greaterThan(section.top));
-      expect(button.center.dy, lessThan(section.bottom));
+      expect(button.left, closeTo(panel.left + 24, 1));
+      expect(button.right, closeTo(panel.right - 24, 1));
     });
 
     testWidgets('extends the green section over the bottom safe area', (
@@ -158,12 +159,8 @@ void main() {
       await tester.pumpAndSettle();
 
       final screen = tester.getRect(find.byType(Scaffold));
-      final section = tester.getRect(
-        find.byWidgetPredicate(
-          (w) => w is ColoredBox && w.color == const Color(0xFF2E6E4E),
-        ),
-      );
-      expect(section.bottom, closeTo(screen.bottom, 1));
+      final panel = tester.getRect(find.byKey(const Key('onboarding-cta-panel')));
+      expect(panel.bottom, closeTo(screen.bottom, 1));
 
       final button = tester.getRect(find.byType(FilledButton));
       expect(button.bottom, lessThan(screen.bottom - 34));
@@ -185,23 +182,6 @@ void main() {
       expect(corners.topRight.x, greaterThan(0));
       expect(corners.bottomLeft.x, 0);
       expect(corners.bottomRight.x, 0);
-    });
-
-    testWidgets('sizes the primary action to three quarters of the width', (
-      tester,
-    ) async {
-      await _pumpWelcome(tester);
-      await tester.pumpAndSettle();
-
-      final section = tester.getRect(
-        find.byWidgetPredicate(
-          (w) => w is ColoredBox && w.color == const Color(0xFF2E6E4E),
-        ),
-      );
-      final button = tester.getRect(find.byType(FilledButton));
-
-      expect(button.width, closeTo(section.width * 0.75, 1));
-      expect(button.center.dx, closeTo(section.center.dx, 1));
     });
 
     testWidgets('keeps the primary button readable on the green section', (
@@ -272,9 +252,44 @@ void main() {
       await tester.tap(find.text('Tuck in'));
       await tester.pumpAndSettle();
 
-      expect(find.text('let burrow find your books'), findsOneWidget);
+      expect(find.text('let burrow find\nyour books'), findsOneWidget);
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
       expect(scaffold.backgroundColor, const Color(0xFFF4F6F1));
+    });
+
+    testWidgets('permission denied hint opens system settings', (tester) async {
+      var opened = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: OnboardingScreen(
+            library: LibraryService()..debugAddAll(const []),
+            onDone: (_, {openBook}) {},
+            requestPermission: () async => false,
+            openSettings: () async {
+              opened = true;
+              return true;
+            },
+            scanDevice: () async => const <String>[],
+            scanFolder: () async => const <String>[],
+            pickFile: () async => const <String>[],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Skip'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Open settings'));
+      await tester.tap(find.text('Open settings'));
+      await tester.pump();
+
+      expect(opened, isTrue);
     });
 
     testWidgets('permission denied hint stays readable on white', (tester) async {

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../models/book.dart';
 import '../../theme/burrow_tokens.dart';
+import 'imported_book_fan.dart';
 
 enum ScanStatus { none, running, done, error }
 
@@ -9,23 +11,40 @@ class ImportBody extends StatelessWidget {
     super.key,
     required this.scanStatus,
     required this.permissionDenied,
+    this.onOpenSettings,
+    this.recentBooks = const [],
+    this.addedCount = 0,
   });
 
   final ScanStatus scanStatus;
   final bool permissionDenied;
+  final VoidCallback? onOpenSettings;
+  final List<Book> recentBooks;
+
+  /// The real number added, which can exceed the three covers shown.
+  final int addedCount;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     switch (scanStatus) {
       case ScanStatus.running:
         return const SizedBox.shrink();
       case ScanStatus.done:
-        return const SizedBox.shrink();
+        if (recentBooks.isEmpty) return const SizedBox.shrink();
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ImportedBookFan(
+              books: recentBooks,
+              totalCount: addedCount,
+              key: const Key('imported-book-fan'),
+            ),
+          ],
+        );
       case ScanStatus.error:
       case ScanStatus.none:
         if (permissionDenied) {
-          return _PermissionDeniedHint(scheme: scheme);
+          return _PermissionDeniedHint(onOpenSettings: onOpenSettings);
         }
         return const SizedBox.shrink();
     }
@@ -33,9 +52,9 @@ class ImportBody extends StatelessWidget {
 }
 
 class _PermissionDeniedHint extends StatelessWidget {
-  const _PermissionDeniedHint({required this.scheme});
+  const _PermissionDeniedHint({this.onOpenSettings});
 
-  final ColorScheme scheme;
+  final VoidCallback? onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -45,14 +64,14 @@ class _PermissionDeniedHint extends StatelessWidget {
         Container(
           width: 64,
           height: 64,
-          decoration: BoxDecoration(
-            color: scheme.errorContainer,
+          decoration: const BoxDecoration(
+            color: Color(0xFFFFDAD6),
             shape: BoxShape.circle,
           ),
-          child: Icon(
+          child: const Icon(
             Icons.folder_off_rounded,
             size: 30,
-            color: scheme.onErrorContainer,
+            color: Color(0xFF410002),
           ),
         ),
         const SizedBox(height: 14),
@@ -62,7 +81,7 @@ class _PermissionDeniedHint extends StatelessWidget {
           style: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w600,
-            color: Colors.black,
+            color: Burrow.onboardingInk,
           ),
         ),
         const SizedBox(height: 6),
@@ -71,26 +90,24 @@ class _PermissionDeniedHint extends StatelessWidget {
           textAlign: TextAlign.center,
           style: const TextStyle(
             fontSize: 13,
-            color: Color(0xB3000000),
+            color: Burrow.onboardingInkMuted,
             height: 1.4,
           ),
         ),
         const SizedBox(height: 12),
-        TextButton.icon(
-          onPressed: () {
-            // In a real app, this would open app settings via
-            // permission_handler's openAppSettings().
-          },
-          icon: const Icon(Icons.settings_rounded, size: 16),
-          label: const Text('Open settings'),
-          style: TextButton.styleFrom(
-            foregroundColor: Burrow.brandGreen,
-            textStyle: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
+        if (onOpenSettings != null)
+          TextButton.icon(
+            onPressed: onOpenSettings,
+            icon: const Icon(Icons.settings_rounded, size: 16),
+            label: const Text('Open settings'),
+            style: TextButton.styleFrom(
+              foregroundColor: Burrow.brandGreen,
+              textStyle: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
-        ),
       ],
     );
   }
