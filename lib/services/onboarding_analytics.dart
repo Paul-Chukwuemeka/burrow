@@ -31,9 +31,6 @@ class OnboardingAnalytics extends ChangeNotifier {
     {'page_index': pageIndex, 'page_name': pageName},
   );
 
-  void skippedFrom(int pageIndex) =>
-      _record('onboarding_skipped', {'from_page': pageIndex});
-
   void permissionGranted() => _record('permission_granted');
 
   void permissionDenied() => _record('permission_denied');

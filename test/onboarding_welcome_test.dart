@@ -1,5 +1,6 @@
 import 'package:burrow/screens/onboarding_screen.dart';
 import 'package:burrow/services/library_service.dart';
+import 'package:burrow/widgets/onboarding/import_body.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -261,31 +262,16 @@ void main() {
       var opened = false;
       await tester.pumpWidget(
         MaterialApp(
-          home: OnboardingScreen(
-            library: LibraryService()..debugAddAll(const []),
-            onDone: (_, {openBook}) {},
-            requestPermission: () async => false,
-            openSettings: () async {
-              opened = true;
-              return true;
-            },
-            scanDevice: () async => const <String>[],
-            scanFolder: () async => const <String>[],
-            pickFile: () async => const <String>[],
+          home: Scaffold(
+            body: ImportBody(
+              scanStatus: ScanStatus.none,
+              permissionDenied: true,
+              onOpenSettings: () => opened = true,
+            ),
           ),
         ),
       );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Tuck in'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Find my books'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Skip'));
-      await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Open settings'));
       await tester.tap(find.text('Open settings'));
       await tester.pump();
 
@@ -293,16 +279,17 @@ void main() {
     });
 
     testWidgets('permission denied hint stays readable on white', (tester) async {
-      await _pumpWelcome(tester, permission: () async => false);
-
-      await tester.tap(find.text('Tuck in'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Find my books'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Skip'));
-      await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ImportBody(
+              scanStatus: ScanStatus.none,
+              permissionDenied: true,
+              onOpenSettings: () {},
+            ),
+          ),
+        ),
+      );
 
       final title = tester.widget<Text>(find.text('storage access denied'));
       expect(title.style?.color, Colors.black);
