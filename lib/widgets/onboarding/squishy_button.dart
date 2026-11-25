@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/burrow_tokens.dart';
 import '../../theme/expressive_buttons.dart';
 import '../../theme/motion.dart';
+import '../../theme/onboarding_palette.dart';
 
 enum CtaVariant { filled, outlined, text, disabled }
 
@@ -67,32 +67,33 @@ Widget buildCta(
   CtaVariant variant = CtaVariant.filled,
 }) {
   const minSize = Size.fromHeight(ExpressiveButtons.mediumHeight);
+  final palette = OnboardingPalette.of(context);
 
   final style = switch (variant) {
     CtaVariant.filled => FilledButton.styleFrom(
       minimumSize: minSize,
-      backgroundColor: Colors.white,
-      foregroundColor: Burrow.brandGreen,
+      backgroundColor: palette.filledCta,
+      foregroundColor: palette.filledCtaInk,
       shape: const StadiumBorder(),
       textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
     ),
     CtaVariant.outlined => OutlinedButton.styleFrom(
       minimumSize: minSize,
-      foregroundColor: Colors.white,
-      side: BorderSide(color: Colors.white.withValues(alpha: 0.5)),
+      foregroundColor: palette.panelInk,
+      side: BorderSide(color: palette.panelInk.withValues(alpha: 0.5)),
       shape: const StadiumBorder(),
       textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
     ),
     CtaVariant.text => TextButton.styleFrom(
       minimumSize: const Size.fromHeight(ExpressiveButtons.smallHeight),
-      foregroundColor: const Color(0xCCFFFFFF),
+      foregroundColor: palette.textCta,
       textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
     ),
     CtaVariant.disabled => FilledButton.styleFrom(
       minimumSize: minSize,
       shape: const StadiumBorder(),
-      disabledBackgroundColor: Colors.white.withValues(alpha: 0.14),
-      disabledForegroundColor: Colors.white.withValues(alpha: 0.85),
+      disabledBackgroundColor: palette.disabledCta,
+      disabledForegroundColor: palette.disabledCtaInk,
       textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
     ),
   };

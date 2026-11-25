@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/book.dart';
-import '../../theme/burrow_tokens.dart';
+import '../../theme/onboarding_palette.dart';
 import 'imported_book_fan.dart';
 
 enum ScanStatus { none, running, done, error }
@@ -58,39 +58,40 @@ class _PermissionDeniedHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OnboardingPalette.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
           width: 64,
           height: 64,
-          decoration: const BoxDecoration(
-            color: Color(0xFFFFDAD6),
+          decoration: BoxDecoration(
+            color: palette.errorCircle,
             shape: BoxShape.circle,
           ),
-          child: const Icon(
+          child: Icon(
             Icons.folder_off_rounded,
             size: 30,
-            color: Color(0xFF410002),
+            color: palette.errorInk,
           ),
         ),
         const SizedBox(height: 14),
         Text(
           'storage access denied',
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w600,
-            color: Burrow.onboardingInk,
+            color: palette.ink,
           ),
         ),
         const SizedBox(height: 6),
         Text(
           'you can still add books one at a time, or pick a folder instead.',
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
-            color: Burrow.onboardingInkMuted,
+            color: palette.muted,
             height: 1.4,
           ),
         ),
@@ -101,7 +102,7 @@ class _PermissionDeniedHint extends StatelessWidget {
             icon: const Icon(Icons.settings_rounded, size: 16),
             label: const Text('Open settings'),
             style: TextButton.styleFrom(
-              foregroundColor: Burrow.brandGreen,
+              foregroundColor: palette.accent,
               textStyle: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,

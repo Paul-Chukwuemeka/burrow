@@ -8,6 +8,7 @@ import '../models/book.dart';
 import '../theme/burrow_tokens.dart';
 import '../theme/expressive_buttons.dart';
 import '../theme/motion.dart';
+import '../theme/onboarding_palette.dart';
 
 import '../services/library_service.dart';
 import '../services/onboarding_analytics.dart';
@@ -128,6 +129,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     if (_openedBook != null) return const SizedBox.shrink();
+    final palette = OnboardingPalette.of(context);
     return PopScope(
       // The system back gesture and the Android back button step the flow
       // backwards. They never pop the route, so they cannot close the app or
@@ -138,15 +140,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         if (!_ctrl.isFirstPage) _ctrl.goBack();
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: const SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.dark,
-          statusBarBrightness: Brightness.light,
-          systemNavigationBarColor: Colors.transparent,
-          systemNavigationBarIconBrightness: Brightness.dark,
-        ),
+        value: palette.overlay,
         child: Scaffold(
-          backgroundColor: Burrow.onboardingSurface,
+          backgroundColor: palette.surface,
           body: SafeArea(
             // The green action section paints into the bottom safe area; its
             // content adds the inset back so the buttons stay above the bar.
@@ -208,6 +204,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   };
 
   Widget _topBar(BuildContext context) {
+    final ink = OnboardingPalette.of(context).ink;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 12, 0),
       child: Row(
@@ -219,7 +216,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ? IconButton(
                     icon: const Icon(Icons.arrow_back_rounded),
                     tooltip: 'Back',
-                    color: Colors.black,
+                    color: ink,
                     onPressed: () {
                       _ctrl.goBack();
                     },
@@ -243,8 +240,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// upper fifth with its tagline underneath, above the book illustration.
   Widget _welcomePage(BuildContext context) {
     final duration = motionDuration(context, const Duration(milliseconds: 900));
+    final palette = OnboardingPalette.of(context);
     return ColoredBox(
-      color: Burrow.onboardingSurface,
+      color: palette.surface,
       child: LayoutBuilder(
         builder: (context, constraints) {
           // Short or split-screen viewports scroll the welcome rather than
@@ -271,21 +269,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         Text(
                           _title(0),
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'Fraunces',
                             fontSize: 64,
                             height: 1.0,
                             fontWeight: FontWeight.w600,
                             letterSpacing: -0.5,
-                            color: Colors.black,
+                            color: palette.ink,
                           ),
                         ),
                         const SizedBox(height: 14),
                         Text(
                           _subtitle(0),
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Color(0xB3000000),
+                          style: TextStyle(
+                            color: palette.muted,
                             fontSize: 15,
                             height: 1.45,
                           ),
@@ -469,13 +467,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return Text(
       _title(i),
       textAlign: TextAlign.center,
-      style: const TextStyle(
+      style: TextStyle(
         fontFamily: 'Fraunces',
         fontSize: 32,
         height: 1.15,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.2,
-        color: Burrow.onboardingInk,
+        color: OnboardingPalette.of(context).ink,
       ),
     );
   }
@@ -485,7 +483,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _subtitle(i),
       textAlign: TextAlign.center,
       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-        color: const Color(0xB3000000),
+        color: OnboardingPalette.of(context).muted,
         fontSize: 15,
         height: 1.45,
       ),
@@ -546,12 +544,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// when the action list changes, so the body above glides instead of jumping.
   Widget _controls(BuildContext context) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final palette = OnboardingPalette.of(context);
     final panel = ClipRRect(
       borderRadius: const BorderRadius.vertical(
         top: Radius.circular(Burrow.shapeXl),
       ),
       child: ColoredBox(
-        color: Burrow.brandGreen,
+        color: palette.panel,
         child: ConstrainedBox(
           key: const Key('onboarding-cta-panel'),
           constraints: const BoxConstraints(minHeight: 168),
@@ -595,6 +594,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// Connected M3 Expressive group: a filled leading segment and a tonal
   /// sibling, 2dp apart. Outer corners stay pill-round, inner corners 8dp.
   Widget _fileFolderGroup(BuildContext context) {
+    final palette = OnboardingPalette.of(context);
     OutlinedBorder segment({required double left, required double right}) {
       return RoundedSuperellipseBorder(
         borderRadius: BorderRadius.horizontal(
@@ -623,8 +623,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               minimumSize: const Size.fromHeight(
                 ExpressiveButtons.mediumHeight,
               ),
-              backgroundColor: Colors.white,
-              foregroundColor: Burrow.brandGreen,
+              backgroundColor: palette.filledCta,
+              foregroundColor: palette.filledCtaInk,
               textStyle: labelStyle,
               padding: const EdgeInsets.symmetric(horizontal: 8),
             ).copyWith(
@@ -651,8 +651,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               minimumSize: const Size.fromHeight(
                 ExpressiveButtons.mediumHeight,
               ),
-              backgroundColor: Colors.white.withValues(alpha: 0.22),
-              foregroundColor: Colors.white,
+              backgroundColor: palette.tonalCta,
+              foregroundColor: palette.tonalCtaInk,
               textStyle: labelStyle,
               padding: const EdgeInsets.symmetric(horizontal: 8),
             ).copyWith(

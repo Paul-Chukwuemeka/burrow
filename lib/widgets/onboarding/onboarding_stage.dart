@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import '../../theme/burrow_tokens.dart';
 import '../../theme/motion.dart';
+import '../../theme/onboarding_palette.dart';
 
 /// The onboarding progress visual: a large ring that fills between steps and
 /// turns into an indeterminate sweep while a scan runs. The completed check
@@ -38,11 +38,13 @@ Widget buildStage(
 }
 
 Widget _stepBadge(
+  BuildContext context,
   double ringSize, {
   String? stepValue,
   String? stepLabel,
 }) {
   if (stepValue == null && stepLabel == null) return const SizedBox.shrink();
+  final palette = OnboardingPalette.of(context);
   return Column(
     mainAxisSize: MainAxisSize.min,
     children: [
@@ -53,7 +55,7 @@ Widget _stepBadge(
             fontSize: math.max(16.0, ringSize * 0.15),
             fontWeight: FontWeight.w700,
             height: 1,
-            color: Burrow.onboardingInk,
+            color: palette.ink,
           ),
         ),
       if (stepLabel != null) ...[
@@ -64,7 +66,7 @@ Widget _stepBadge(
           style: TextStyle(
             fontSize: math.max(10.0, ringSize * 0.075),
             height: 1.15,
-            color: Burrow.onboardingInkMuted,
+            color: palette.muted,
           ),
         ),
       ],
@@ -79,6 +81,7 @@ Widget _activeCircle(
   String? stepValue,
   String? stepLabel,
 }) {
+  final palette = OnboardingPalette.of(context);
   return Semantics(
     label: 'Scan in progress',
     value: stepValue,
@@ -95,11 +98,16 @@ Widget _activeCircle(
                 key: const Key('onboarding-progress-arc'),
                 strokeWidth: strokeWidth,
                 strokeCap: StrokeCap.round,
-                color: Burrow.brandGreen,
-                backgroundColor: const Color(0x332E6E4E),
+                color: palette.accent,
+                backgroundColor: palette.track,
               ),
             ),
-            _stepBadge(ringSize, stepValue: stepValue, stepLabel: stepLabel),
+            _stepBadge(
+              context,
+              ringSize,
+              stepValue: stepValue,
+              stepLabel: stepLabel,
+            ),
           ],
         ),
       ),
@@ -118,6 +126,7 @@ Widget _progressCircle(
 }) {
   final value = progress.clamp(0.0, 1.0);
   final percent = (value * 100).round();
+  final palette = OnboardingPalette.of(context);
   return Semantics(
     label: 'Onboarding progress',
     value: stepValue == null
@@ -145,8 +154,8 @@ Widget _progressCircle(
                   value: animated,
                   strokeWidth: strokeWidth,
                   strokeCap: StrokeCap.round,
-                  color: Burrow.brandGreen,
-                  backgroundColor: Burrow.brandGreen.withValues(alpha: 0.2),
+                  color: palette.accent,
+                  backgroundColor: palette.track,
                 ),
               ),
               // The check lands once the arc closes and the caller confirms the
@@ -155,6 +164,7 @@ Widget _progressCircle(
                 _completionCheck(context, ringSize)
               else
                 _stepBadge(
+                  context,
                   ringSize,
                   stepValue: stepValue,
                   stepLabel: stepLabel,
@@ -169,6 +179,7 @@ Widget _progressCircle(
 
 /// Fills the circle and pops a check into its centre when the arc completes.
 Widget _completionCheck(BuildContext context, double ringSize) {
+  final palette = OnboardingPalette.of(context);
   return TweenAnimationBuilder<double>(
     tween: Tween<double>(begin: 0, end: 1),
     duration: motionDuration(context, const Duration(milliseconds: 420)),
@@ -182,14 +193,14 @@ Widget _completionCheck(BuildContext context, double ringSize) {
       // Overlap the stroke's inner edge so the fill and ring read as one disc.
       width: ringSize - 12,
       height: ringSize - 12,
-      decoration: const BoxDecoration(
-        color: Burrow.brandGreen,
+      decoration: BoxDecoration(
+        color: palette.accent,
         shape: BoxShape.circle,
       ),
       child: Icon(
         Icons.check_rounded,
         size: ringSize * 0.39,
-        color: Colors.white,
+        color: palette.onAccent,
       ),
     ),
   );

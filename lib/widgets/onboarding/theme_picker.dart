@@ -4,6 +4,7 @@ import '../../models/reader_settings.dart';
 import '../../services/library_service.dart';
 import '../../theme/burrow_tokens.dart';
 import '../../theme/motion.dart';
+import '../../theme/onboarding_palette.dart';
 
 class ThemePicker extends StatelessWidget {
   const ThemePicker({
@@ -68,6 +69,7 @@ class _ThemeCardState extends State<_ThemeCard> {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OnboardingPalette.of(context);
     final selected = widget.library.settings.appThemeMode == widget.mode;
     final id = widget.mode.name;
     final preview = switch (widget.mode) {
@@ -117,14 +119,10 @@ class _ThemeCardState extends State<_ThemeCard> {
               curve: Easing.emphasizedDecelerate,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: selected
-                    ? Burrow.onboardingCardSelected
-                    : Burrow.onboardingCard,
+                color: selected ? palette.cardSelected : palette.card,
                 borderRadius: Burrow.r(Burrow.shapeMd),
                 border: Border.all(
-                  color: selected
-                      ? Burrow.brandGreen
-                      : Burrow.onboardingCardBorder,
+                  color: selected ? palette.accent : palette.cardBorder,
                   width: selected ? 2 : 1,
                 ),
               ),
@@ -174,9 +172,7 @@ class _ThemeCardState extends State<_ThemeCard> {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                      color: selected
-                          ? Burrow.brandGreen
-                          : Burrow.onboardingInk,
+                      color: selected ? palette.accent : palette.ink,
                     ),
                   ),
                   const SizedBox(height: 1),
@@ -184,9 +180,9 @@ class _ThemeCardState extends State<_ThemeCard> {
                     sublabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
-                      color: Burrow.onboardingInkMuted,
+                      color: palette.muted,
                       height: 1.2,
                     ),
                   ),

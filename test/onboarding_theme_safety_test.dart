@@ -1,3 +1,4 @@
+import 'package:burrow/models/reader_settings.dart';
 import 'package:burrow/screens/onboarding_screen.dart';
 import 'package:burrow/services/library_service.dart';
 import 'package:burrow/theme/burrow_theme.dart';
@@ -8,33 +9,75 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+ColorScheme get _darkScheme => ColorScheme.fromSeed(
+  seedColor: Burrow.brandGreen,
+  brightness: Brightness.dark,
+);
+
+class _ThemeHarness extends StatefulWidget {
+  const _ThemeHarness({required this.library});
+
+  final LibraryService library;
+
+  @override
+  State<_ThemeHarness> createState() => _ThemeHarnessState();
+}
+
+class _ThemeHarnessState extends State<_ThemeHarness> {
+  @override
+  void initState() {
+    super.initState();
+    widget.library.addListener(_rebuild);
+  }
+
+  void _rebuild() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    widget.library.removeListener(_rebuild);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = AppTheme.byMode(
+      widget.library.settings.appThemeMode,
+    ).brightness;
+    return MaterialApp(
+      theme: burrowTheme(
+        ColorScheme.fromSeed(seedColor: Burrow.brandGreen),
+      ),
+      darkTheme: burrowTheme(
+        widget.library.settings.appThemeMode == AppThemeMode.oled
+            ? _darkScheme.copyWith(surface: Colors.black)
+            : _darkScheme,
+      ),
+      themeMode:
+          brightness == Brightness.light ? ThemeMode.light : ThemeMode.dark,
+      home: OnboardingScreen(
+        library: widget.library,
+        onDone: (_, {openBook}) {},
+        requestPermission: () async => true,
+        scanDevice: () async => const <String>[],
+        scanFolder: () async => const <String>[],
+        pickFile: () async => const <String>[],
+      ),
+    );
+  }
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('onboarding keeps brand colors under a dark app theme', (
+  testWidgets('selecting dark updates the onboarding surface and icons', (
     tester,
   ) async {
     final library = LibraryService()..debugAddAll(const []);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: burrowTheme(
-          ColorScheme.fromSeed(
-            seedColor: const Color(0xFF2E6E4E),
-            brightness: Brightness.dark,
-          ),
-        ),
-        home: OnboardingScreen(
-          library: library,
-          onDone: (_, {openBook}) {},
-          requestPermission: () async => true,
-          scanDevice: () async => const <String>[],
-          scanFolder: () async => const <String>[],
-          pickFile: () async => const <String>[],
-        ),
-      ),
-    );
+    await tester.pumpWidget(_ThemeHarness(library: library));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tuck in'));
     await tester.pumpAndSettle();
@@ -44,43 +87,64 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
+    expect(find.text('make it yours'), findsOneWidget);
 
-    final arc = tester.widget<CircularProgressIndicator>(
-      find.byKey(const Key('onboarding-progress-arc')),
-    );
-    expect(arc.color, Burrow.brandGreen);
-    expect(arc.backgroundColor, Burrow.brandGreen.withValues(alpha: 0.2));
+    Scaffold scaffold() => tester.widget<Scaffold>(find.byType(Scaffold));
+    expect(scaffold().backgroundColor, Burrow.onboardingSurface);
 
-    final card = tester.widget<AnimatedContainer>(
-      find.byKey(const Key('theme-card-dark')),
-    );
+    await tester.tap(find.byKey(const Key('theme-card-dark')));
+    await tester.pumpAndSettle();
+
+    expect(scaffold().backgroundColor, _darkScheme.surface);
     expect(
-      (card.decoration! as BoxDecoration).color,
-      const Color(0xFFEDF1EA),
+      tester
+          .widget<CircularProgressIndicator>(
+            find.byKey(const Key('onboarding-progress-arc')),
+          )
+          .color,
+      _darkScheme.primary,
     );
-
     final overlay = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
       find.byType(AnnotatedRegion<SystemUiOverlayStyle>),
     );
-    expect(overlay.value.statusBarIconBrightness, Brightness.dark);
-    expect(overlay.value.statusBarBrightness, Brightness.light);
-    expect(overlay.value.systemNavigationBarIconBrightness, Brightness.dark);
+    expect(overlay.value.statusBarIconBrightness, Brightness.light);
+    expect(overlay.value.systemNavigationBarIconBrightness, Brightness.light);
   });
 
-  testWidgets('scan status bar stays light under a dark app theme', (
-    tester,
-  ) async {
+  testWidgets('selecting OLED keeps the onboarding readable', (tester) async {
+    final library = LibraryService()..debugAddAll(const []);
+    await tester.pumpWidget(_ThemeHarness(library: library));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tuck in'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Find my books'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Scan documents'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('theme-card-oled')));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor,
+      Colors.black,
+    );
+    expect(
+      tester
+          .widget<CircularProgressIndicator>(
+            find.byKey(const Key('onboarding-progress-arc')),
+          )
+          .color,
+      _darkScheme.primary,
+    );
+  });
+
+  testWidgets('scan status bar follows a dark app theme', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        theme: burrowTheme(
-          ColorScheme.fromSeed(
-            seedColor: const Color(0xFF2E6E4E),
-            brightness: Brightness.dark,
-          ),
-        ),
-        home: const Scaffold(
-          body: ScanStatusBar(completed: 2, total: 3),
-        ),
+        theme: burrowTheme(_darkScheme),
+        home: const Scaffold(body: ScanStatusBar(completed: 2, total: 3)),
       ),
     );
 
@@ -89,11 +153,9 @@ void main() {
     );
     expect(
       (bar.decoration! as BoxDecoration).color,
-      Burrow.onboardingCard,
+      _darkScheme.surfaceContainerLow,
     );
-    final label = tester.widget<Text>(
-      find.text('Importing books… 2 / 3'),
-    );
-    expect(label.style!.color, Burrow.onboardingInk);
+    final label = tester.widget<Text>(find.text('Importing books… 2 / 3'));
+    expect(label.style!.color, _darkScheme.onSurface);
   });
 }

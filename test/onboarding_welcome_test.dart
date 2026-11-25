@@ -1,5 +1,7 @@
 import 'package:burrow/screens/onboarding_screen.dart';
 import 'package:burrow/services/library_service.dart';
+import 'package:burrow/theme/burrow_theme.dart';
+import 'package:burrow/theme/burrow_tokens.dart';
 import 'package:burrow/widgets/onboarding/import_body.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -262,6 +264,9 @@ void main() {
       var opened = false;
       await tester.pumpWidget(
         MaterialApp(
+          theme: burrowTheme(
+            ColorScheme.fromSeed(seedColor: Burrow.brandGreen),
+          ),
           home: Scaffold(
             body: ImportBody(
               scanStatus: ScanStatus.none,
@@ -281,6 +286,9 @@ void main() {
     testWidgets('permission denied hint stays readable on white', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
+          theme: burrowTheme(
+            ColorScheme.fromSeed(seedColor: Burrow.brandGreen),
+          ),
           home: Scaffold(
             body: ImportBody(
               scanStatus: ScanStatus.none,
@@ -306,7 +314,7 @@ void main() {
       );
       expect(
         settings.style?.foregroundColor?.resolve({}),
-        const Color(0xFF2E6E4E),
+        ColorScheme.fromSeed(seedColor: Burrow.brandGreen).primary,
       );
     });
   });
