@@ -424,9 +424,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // Controls
   // -------------------------------------------------------------------------
 
-  /// Bottom third of the screen, in splash green, holding the page's CTA.
+  /// Bottom action section in splash green, sized to its content so one CTA
+  /// does not sit in a third of the screen of empty green.
   Widget _controls(BuildContext context) {
-    final height = MediaQuery.of(context).size.height / 3;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(
@@ -435,10 +435,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       child: ColoredBox(
         color: Burrow.brandGreen,
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: height),
-          child: Center(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(0, 16, 0, 16 + bottomInset),
+          key: const Key('onboarding-cta-panel'),
+          constraints: const BoxConstraints(minHeight: 168),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(24, 20, 24, 20 + bottomInset),
+            child: Center(
               child: KeyedSubtree(
                 key: ValueKey<int>(_ctrl.currentPageIndex),
                 child: Column(
@@ -453,14 +454,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  /// A lone action sits at three quarters of the screen width.
-  Widget _single(Widget cta) =>
-      FractionallySizedBox(widthFactor: 0.75, child: cta);
+  /// Actions span the panel gutters. Kept as named wrappers so the CTA list
+  /// stays readable; both are identity today.
+  Widget _single(Widget cta) => cta;
 
-  /// M3 Expressive standard button group: related actions share the same
-  /// three-quarter width as a lone action, with 8dp between them.
-  Widget _group(Widget cta) =>
-      FractionallySizedBox(widthFactor: 0.75, child: cta);
+  /// A connected button group uses the same full width as a lone action.
+  Widget _group(Widget cta) => cta;
 
   Future<void> _openFile() async {
     final opened = await _ctrl.pickAndImport();

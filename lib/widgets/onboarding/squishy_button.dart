@@ -73,14 +73,16 @@ Widget buildCta(
       minimumSize: minSize,
       backgroundColor: Colors.white,
       foregroundColor: Burrow.brandGreen,
+      shape: const StadiumBorder(),
       textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-    ).copyWith(shape: ExpressiveButtons.shape),
+    ),
     CtaVariant.outlined => OutlinedButton.styleFrom(
       minimumSize: minSize,
       foregroundColor: Colors.white,
       side: BorderSide(color: Colors.white.withValues(alpha: 0.5)),
+      shape: const StadiumBorder(),
       textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-    ).copyWith(shape: ExpressiveButtons.shape),
+    ),
     CtaVariant.text => TextButton.styleFrom(
       minimumSize: const Size.fromHeight(ExpressiveButtons.smallHeight),
       foregroundColor: const Color(0xCCFFFFFF),
@@ -88,10 +90,11 @@ Widget buildCta(
     ),
     CtaVariant.disabled => FilledButton.styleFrom(
       minimumSize: minSize,
-      disabledBackgroundColor: Colors.white.withValues(alpha: 0.18),
-      disabledForegroundColor: Colors.white.withValues(alpha: 0.6),
+      shape: const StadiumBorder(),
+      disabledBackgroundColor: Colors.white.withValues(alpha: 0.14),
+      disabledForegroundColor: Colors.white.withValues(alpha: 0.85),
       textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-    ).copyWith(shape: ExpressiveButtons.shape),
+    ),
   };
 
   // One line keeps a grouped pair the same height. The ellipsis is a safety

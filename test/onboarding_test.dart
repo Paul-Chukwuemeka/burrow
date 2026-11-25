@@ -480,7 +480,7 @@ void main() {
       expect(open.center.dx, lessThan(folder.center.dx));
     });
 
-    testWidgets('file and folder group shares the three-quarter width', (
+    testWidgets('file and folder group fills the cta panel gutters', (
       tester,
     ) async {
       await _pumpOnboarding(tester, _library());
@@ -488,10 +488,8 @@ void main() {
       await tester.tap(find.text('Tuck in'));
       await tester.pumpAndSettle();
 
-      final section = tester.getRect(
-        find.byWidgetPredicate(
-          (w) => w is ColoredBox && w.color == const Color(0xFF2E6E4E),
-        ),
+      final panel = tester.getRect(
+        find.byKey(const Key('onboarding-cta-panel')),
       );
       final open = tester.getRect(
         find.widgetWithText(FilledButton, 'Open file'),
@@ -500,8 +498,8 @@ void main() {
         find.widgetWithText(FilledButton, 'Choose a folder'),
       );
 
-      expect(open.left, closeTo(section.left + section.width * 0.125, 1));
-      expect(folder.right, closeTo(section.right - section.width * 0.125, 1));
+      expect(open.left, closeTo(panel.left + 24, 1));
+      expect(folder.right, closeTo(panel.right - 24, 1));
       expect(folder.left - open.right, closeTo(2, 1));
     });
 
