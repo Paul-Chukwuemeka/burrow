@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:burrow/db/database.dart';
 import 'package:burrow/main.dart';
 import 'package:burrow/models/book.dart';
@@ -217,7 +219,7 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: Builder(
-              builder: (context) => buildStage(context, 1, progress: 1 / 3),
+              builder: (context) => buildStage(context, progress: 1 / 3),
             ),
           ),
         ),
@@ -286,7 +288,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('onboarding-stage-art')), findsNothing);
       final indicator = tester.widget<CircularProgressIndicator>(
-        find.byType(CircularProgressIndicator),
+        find.byKey(const Key('onboarding-progress-arc')),
       );
       expect(indicator.value, closeTo(1 / 3, 0.001));
       expect(indicator.strokeWidth, greaterThanOrEqualTo(14));
@@ -301,7 +303,7 @@ void main() {
       expect(find.byKey(const Key('onboarding-stage-art')), findsNothing);
       expect(
         tester.widget<CircularProgressIndicator>(
-          find.byType(CircularProgressIndicator),
+          find.byKey(const Key('onboarding-progress-arc')),
         ).value,
         closeTo(2 / 3, 0.001),
       );
@@ -310,10 +312,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.widget<CircularProgressIndicator>(
-          find.byType(CircularProgressIndicator),
+          find.byKey(const Key('onboarding-progress-arc')),
         ).value,
-        closeTo(1.0, 0.001),
+        closeTo(2 / 3, 0.001),
       );
+      expect(find.byKey(const Key('onboarding-complete-check')), findsNothing);
 
       await tester.tap(find.text('Scan documents'));
       await tester.pumpAndSettle();
@@ -322,7 +325,7 @@ void main() {
       expect(find.byKey(const Key('onboarding-stage-art')), findsNothing);
       expect(
         tester.widget<CircularProgressIndicator>(
-          find.byType(CircularProgressIndicator),
+          find.byKey(const Key('onboarding-progress-arc')),
         ).value,
         closeTo(1.0, 0.001),
       );
@@ -341,6 +344,10 @@ void main() {
 
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('onboarding-complete-check')), findsNothing);
+
+      await tester.tap(find.text('Scan documents'));
+      await tester.pumpAndSettle();
 
       final ring = tester.getRect(
         find.byKey(const Key('onboarding-progress')),
@@ -352,6 +359,107 @@ void main() {
       // The fill overlaps the stroke's inner edge, so there is no seam.
       expect(check.width, closeTo(ring.width - 12, 0.001));
       expect(check.height, closeTo(ring.height - 12, 0.001));
+    });
+
+    testWidgets('scan page shows two thirds and no check before scanning', (
+      tester,
+    ) async {
+      await _pumpOnboarding(tester, _library());
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+
+      final arc = tester.widget<CircularProgressIndicator>(
+        find.byKey(const Key('onboarding-progress-arc')),
+      );
+      expect(arc.value, closeTo(2 / 3, 0.001));
+      expect(find.byKey(const Key('onboarding-complete-check')), findsNothing);
+    });
+
+    testWidgets('a running scan uses an indeterminate arc', (tester) async {
+      final pending = Completer<List<String>>();
+      await _pumpOnboarding(
+        tester,
+        _StubLibrary(),
+        scanDevice: () => pending.future,
+      );
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Scan documents'));
+      await tester.pump();
+
+      final arc = tester.widget<CircularProgressIndicator>(
+        find.byKey(const Key('onboarding-progress-arc')),
+      );
+      expect(arc.value, isNull);
+      expect(find.byKey(const Key('onboarding-complete-check')), findsNothing);
+
+      pending.complete(const <String>[]);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('only a completed scan shows the centred check', (
+      tester,
+    ) async {
+      await _pumpOnboarding(
+        tester,
+        _StubLibrary(),
+        scanDevice: () async => ['/books/a.epub'],
+      );
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('onboarding-complete-check')), findsNothing);
+      await tester.tap(find.text('Scan documents'));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('onboarding-complete-check')), findsOneWidget);
+      expect(
+        tester
+            .widget<CircularProgressIndicator>(
+              find.byKey(const Key('onboarding-progress-arc')),
+            )
+            .value,
+        closeTo(1, 0.001),
+      );
+    });
+
+    testWidgets('scan states never repeat their status sentence', (
+      tester,
+    ) async {
+      final pending = Completer<List<String>>();
+      await _pumpOnboarding(
+        tester,
+        _StubLibrary(),
+        scanDevice: () => pending.future,
+      );
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Scan documents'));
+      await tester.pump();
+
+      expect(
+        find.text('stay right here until the scan finishes.'),
+        findsOneWidget,
+      );
+
+      pending.complete(const <String>[]);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('0 added'), findsOneWidget);
     });
 
     testWidgets('permission page offers file and folder side by side', (

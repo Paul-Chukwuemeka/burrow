@@ -287,13 +287,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       padding: const EdgeInsets.only(top: 8, bottom: 12),
       child: buildStage(
         context,
-        i,
-        // Three milestones: permission, scanning, then the flow is complete.
-        // The extra import page shares the final value.
-        progress: (i > 3 ? 3 : i) / 3,
+        progress: _stepProgress(i),
+        active: _ctrl.isScanRunning && (i == 3 || i == 4),
+        showCompletion: _ctrl.scanStatus == ScanStatus.done,
       ),
     );
   }
+
+  /// Three milestones: permission, preferences, then a completed scan. A
+  /// skipped or failed scan never reaches the final value.
+  double _stepProgress(int i) => switch (i) {
+    1 => 1 / 3,
+    2 => 2 / 3,
+    3 || 4 => _ctrl.scanStatus == ScanStatus.done ? 1 : 2 / 3,
+    _ => 0,
+  };
 
   Widget _pageBody(BuildContext context, int i) {
     if (i == 0) return _welcomePage(context);
@@ -307,7 +315,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           _body(context, i),
           const SizedBox(height: 28),
           if (i == 2) _preferences(context),
-          if (i == 3) _scanStatusBody(context),
           if (i == 4) _importBody(context),
           const SizedBox(height: 40),
         ],
@@ -395,27 +402,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return ImportBody(
       scanStatus: _ctrl.scanStatus,
       permissionDenied: _ctrl.permissionDenied,
-    );
-  }
-
-  Widget _scanStatusBody(BuildContext context) {
-    if (_ctrl.scanStatus == ScanStatus.none) return const SizedBox.shrink();
-    final icon = switch (_ctrl.scanStatus) {
-      ScanStatus.running => Icons.search_rounded,
-      ScanStatus.done => Icons.check_circle_outline_rounded,
-      ScanStatus.error => Icons.error_outline_rounded,
-      _ => Icons.info_outline_rounded,
-    };
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
-        const SizedBox(width: 8),
-        Text(
-          _subtitle(3),
-          style: const TextStyle(fontSize: 13, color: Color(0xB3000000)),
-        ),
-      ],
     );
   }
 
