@@ -98,7 +98,7 @@ void main() {
         tester.widget<CircularProgressIndicator>(
           find.byType(CircularProgressIndicator),
         ).value,
-        closeTo(1 / 3, 0.001),
+        closeTo(1 / 4, 0.001),
       );
 
       await tester.tap(find.text('Find my books'));
@@ -110,15 +110,15 @@ void main() {
             find.byType(CircularProgressIndicator),
           )
           .value!;
-      expect(mid, greaterThan(1 / 3));
-      expect(mid, lessThan(2 / 3));
+      expect(mid, greaterThan(1 / 4));
+      expect(mid, lessThan(2 / 4));
 
       await tester.pumpAndSettle();
       expect(
         tester.widget<CircularProgressIndicator>(
           find.byType(CircularProgressIndicator),
         ).value,
-        closeTo(2 / 3, 0.001),
+        closeTo(2 / 4, 0.001),
       );
     });
 
@@ -131,7 +131,7 @@ void main() {
       await tester.tap(find.text('Find my books'));
       await tester.pump();
 
-      var previous = 1 / 3;
+      var previous = 1 / 4;
       final deltas = <double>[];
       for (var frame = 0; frame < 30; frame++) {
         await tester.pump(const Duration(milliseconds: 16));
@@ -148,29 +148,38 @@ void main() {
       expect(deltas.every((delta) => delta < 0.02), isTrue);
     });
 
-    testWidgets('the ring sits at the top and holds its place', (tester) async {
+    testWidgets('the ring sits with the step content', (tester) async {
       await _pumpOnboarding(tester, _library());
 
       await tester.tap(find.text('Tuck in'));
       await tester.pumpAndSettle();
 
-      final body = find.byKey(const Key('onboarding-step-body'));
-      final ring = find.byKey(const Key('onboarding-progress'));
-      final firstRing = tester.getRect(ring);
-      final firstBody = tester.getRect(body);
+      final body = tester.getRect(
+        find.byKey(const Key('onboarding-step-body')),
+      );
+      final group = tester.getRect(
+        find.byKey(const Key('onboarding-step-group')),
+      );
+      final ring = tester.getRect(find.byKey(const Key('onboarding-progress')));
+      final headline = tester.getRect(
+        find.text('let burrow find\nyour books'),
+      );
 
-      expect(firstRing.bottom, lessThanOrEqualTo(firstBody.top));
-      expect(firstRing.center.dy, lessThan(firstBody.top));
+      expect(group.center.dy, closeTo(body.center.dy, 24));
+      expect(ring.bottom, lessThan(headline.top));
 
       await tester.tap(find.text('Find my books'));
       await tester.pumpAndSettle();
 
-      final secondRing = tester.getRect(ring);
-      expect(secondRing.center.dy, closeTo(firstRing.center.dy, 1));
-      expect(
-        tester.getRect(body).top,
-        closeTo(firstBody.top, 1),
+      final secondGroup = tester.getRect(
+        find.byKey(const Key('onboarding-step-group')),
       );
+      final secondRing = tester.getRect(
+        find.byKey(const Key('onboarding-progress')),
+      );
+      final secondHeadline = tester.getRect(find.text('find your documents'));
+      expect(secondGroup.center.dy, closeTo(body.center.dy, 24));
+      expect(secondRing.bottom, lessThan(secondHeadline.top));
     });
 
     testWidgets('steps cross-fade instead of hard cutting', (tester) async {
@@ -267,17 +276,17 @@ void main() {
 
       await tester.tap(find.text('Find my books'));
       await tester.pumpAndSettle();
-      expect(find.text('make it yours'), findsOneWidget);
-
-      await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
       expect(find.text('find your documents'), findsOneWidget);
 
       await tester.tap(find.text('Scan documents'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
-      expect(find.text('no new books found'), findsOneWidget);
+      expect(find.text('make it yours'), findsOneWidget);
+
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(find.text('your burrow is ready'), findsOneWidget);
     });
 
     testWidgets('later steps show a progress circle instead of artwork', (
@@ -291,7 +300,7 @@ void main() {
       final indicator = tester.widget<CircularProgressIndicator>(
         find.byKey(const Key('onboarding-progress-arc')),
       );
-      expect(indicator.value, closeTo(1 / 3, 0.001));
+      expect(indicator.value, closeTo(1 / 4, 0.001));
       expect(indicator.strokeWidth, greaterThanOrEqualTo(10));
       final ring = tester.getSize(find.byType(CircularProgressIndicator));
       expect(ring.width, greaterThanOrEqualTo(96));
@@ -306,22 +315,23 @@ void main() {
         tester.widget<CircularProgressIndicator>(
           find.byKey(const Key('onboarding-progress-arc')),
         ).value,
-        closeTo(2 / 3, 0.001),
-      );
-
-      await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<CircularProgressIndicator>(
-          find.byKey(const Key('onboarding-progress-arc')),
-        ).value,
-        closeTo(2 / 3, 0.001),
+        closeTo(2 / 4, 0.001),
       );
       expect(find.byKey(const Key('onboarding-complete-check')), findsNothing);
 
       await tester.tap(find.text('Scan documents'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<CircularProgressIndicator>(
+          find.byKey(const Key('onboarding-progress-arc')),
+        ).value,
+        closeTo(3 / 4, 0.001),
+      );
+      expect(find.byKey(const Key('onboarding-complete-check')), findsNothing);
+
+      await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('onboarding-stage-art')), findsNothing);
       expect(
@@ -330,6 +340,7 @@ void main() {
         ).value,
         closeTo(1.0, 0.001),
       );
+      expect(find.byKey(const Key('onboarding-complete-check')), findsOneWidget);
     });
 
     testWidgets('a full ring fills in and shows a centred check', (tester) async {
@@ -343,11 +354,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('onboarding-complete-check')), findsNothing);
 
-      await tester.tap(find.text('Next'));
+      await tester.tap(find.text('Scan documents'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('onboarding-complete-check')), findsNothing);
 
-      await tester.tap(find.text('Scan documents'));
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
 
       final ring = tester.getRect(
@@ -362,7 +375,7 @@ void main() {
       expect(check.height, closeTo(ring.height - 12, 0.001));
     });
 
-    testWidgets('scan page shows two thirds and no check before scanning', (
+    testWidgets('scan page shows half and no check before scanning', (
       tester,
     ) async {
       await _pumpOnboarding(tester, _library());
@@ -370,13 +383,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Find my books'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
 
       final arc = tester.widget<CircularProgressIndicator>(
         find.byKey(const Key('onboarding-progress-arc')),
       );
-      expect(arc.value, closeTo(2 / 3, 0.001));
+      expect(arc.value, closeTo(2 / 4, 0.001));
       expect(find.byKey(const Key('onboarding-complete-check')), findsNothing);
     });
 
@@ -390,8 +401,6 @@ void main() {
       await tester.tap(find.text('Tuck in'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Find my books'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Scan documents'));
       await tester.pump();
@@ -419,8 +428,6 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Find my books'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
       final body = find.byKey(const Key('onboarding-step-body'));
       final before = tester.getRect(body).height;
 
@@ -440,9 +447,7 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('only a completed scan shows the centred check', (
-      tester,
-    ) async {
+    testWidgets('the ready page shows the completed check', (tester) async {
       await _pumpOnboarding(
         tester,
         _StubLibrary(),
@@ -452,10 +457,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Find my books'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
       expect(find.byKey(const Key('onboarding-complete-check')), findsNothing);
       await tester.tap(find.text('Scan documents'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('onboarding-complete-check')), findsNothing);
+
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('onboarding-complete-check')), findsOneWidget);
@@ -482,8 +491,6 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Find my books'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Scan documents'));
       await tester.pump();
 
@@ -497,7 +504,7 @@ void main() {
       expect(find.textContaining('0 added'), findsOneWidget);
     });
 
-    testWidgets('short step content sits in the middle of the body area', (
+    testWidgets('the short step group sits in the middle of the body area', (
       tester,
     ) async {
       await _pumpOnboarding(tester, _library());
@@ -505,10 +512,15 @@ void main() {
       await tester.pumpAndSettle();
 
       final body = tester.getRect(find.byKey(const Key('onboarding-step-body')));
+      final group = tester.getRect(
+        find.byKey(const Key('onboarding-step-group')),
+      );
       final content = tester.getRect(
         find.byKey(const Key('onboarding-step-content')),
       );
-      expect(content.center.dy, closeTo(body.center.dy, 24));
+      final ring = tester.getRect(find.byKey(const Key('onboarding-progress')));
+      expect(group.center.dy, closeTo(body.center.dy, 24));
+      expect(content.top, greaterThan(ring.bottom));
     });
 
     testWidgets('step pages survive text scale 1.3', (tester) async {
@@ -560,14 +572,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Find my books'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Scan documents'));
       await tester.pumpAndSettle();
       expect(find.text('found 1 document'), findsOneWidget);
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
-      expect(find.text('found 1 book'), findsOneWidget);
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(find.text('your burrow is ready'), findsOneWidget);
+      expect(find.text('1 book is waiting for you.'), findsOneWidget);
     });
 
     testWidgets('finished scan shows a fan of imported covers', (
@@ -582,12 +595,12 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Find my books'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Scan documents'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('imported-book-fan')), findsNothing);
       await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('imported-book-fan')), findsOneWidget);
@@ -604,11 +617,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Find my books'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Scan documents'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
 
       expect(find.byType(BookCover), findsOneWidget);
@@ -697,11 +710,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Find my books'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Scan documents'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
 
       expect(find.byType(BookCover), findsNWidgets(3));
@@ -854,14 +867,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Find my books'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Scan documents'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
 
-      expect(find.text('no new books found'), findsOneWidget);
+      expect(find.text('your burrow is ready'), findsOneWidget);
       expect(find.text('Open your burrow'), findsOneWidget);
     });
 
@@ -882,10 +895,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Find my books'));
       await tester.pumpAndSettle();
-      expect(find.text('make it yours'), findsOneWidget);
-
-      await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
+      expect(find.text('find your documents'), findsOneWidget);
 
       expect(find.text('Scan documents'), findsOneWidget);
       expect(find.text('make it yours'), findsNothing);
@@ -899,7 +909,10 @@ void main() {
 
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
-      expect(find.text('found 1 book'), findsOneWidget);
+      expect(find.text('make it yours'), findsOneWidget);
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(find.text('your burrow is ready'), findsOneWidget);
     });
 
     testWidgets('theme and typeface selections seed reader settings', (
@@ -912,7 +925,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Find my books'));
       await tester.pumpAndSettle();
-      // Theme preferences page comes straight after permission.
+      // Scan first, then personalization.
+      await tester.tap(find.text('Scan documents'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
       expect(find.text('make it yours'), findsOneWidget);
 
       // App theme cards are on the preferences page.
@@ -940,10 +957,8 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Find my books'));
         await tester.pumpAndSettle();
-        expect(find.text('make it yours'), findsOneWidget);
+        expect(find.text('find your documents'), findsOneWidget);
 
-        await tester.tap(find.text('Next'));
-        await tester.pumpAndSettle();
         // Scan step — nothing runs until the button is tapped.
         expect(find.text('find your documents'), findsOneWidget);
         expect(scanned, isFalse);
@@ -954,7 +969,9 @@ void main() {
 
         await tester.tap(find.text('Continue'));
         await tester.pumpAndSettle();
-        expect(find.text('no new books found'), findsOneWidget);
+        await tester.tap(find.text('Next'));
+        await tester.pumpAndSettle();
+        expect(find.text('your burrow is ready'), findsOneWidget);
         expect(find.byKey(const Key('imported-book-fan')), findsNothing);
       },
     );
@@ -975,42 +992,70 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Find my books'));
       await tester.pumpAndSettle();
-      // Theme preferences page.
-      await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Scan documents'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
-      // Import page with the finished scan.
+      expect(find.text('make it yours'), findsOneWidget);
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      // Ready page with the finished scan.
 
-      expect(find.text('found 1 book'), findsOneWidget);
+      expect(find.text('your burrow is ready'), findsOneWidget);
       await tester.tap(find.text('Open your burrow'));
       await tester.pumpAndSettle();
       expect(done, isTrue);
     });
 
-    testWidgets('denied permission keeps the import screen in empty state', (
+    testWidgets('denied permission stays on the page with a working exit', (
       tester,
     ) async {
-      final library = _library();
-      await _pumpOnboarding(tester, library, permission: () async => false);
+      var done = false;
+      await _pumpOnboarding(
+        tester,
+        _library(),
+        permission: () async => false,
+        onDone: (_, {openBook}) => done = true,
+      );
 
       await tester.tap(find.text('Tuck in'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Find my books'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Next'));
+
+      expect(find.text('storage access denied'), findsOneWidget);
+      expect(find.text('Open settings'), findsOneWidget);
+      expect(find.text('let burrow find\nyour books'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('set up later'));
+      await tester.tap(find.text('set up later'));
       await tester.pumpAndSettle();
-      // Denied permission still reaches the import empty state through the
-      // scan step.
+      expect(done, isTrue);
+    });
+
+    testWidgets('set up later from personalization finishes onboarding', (
+      tester,
+    ) async {
+      var done = false;
+      await _pumpOnboarding(
+        tester,
+        _library(),
+        onDone: (_, {openBook}) => done = true,
+      );
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Scan documents'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
+      expect(find.text('make it yours'), findsOneWidget);
 
-      expect(find.text('no new books found'), findsOneWidget);
-      expect(find.text('Open your burrow'), findsOneWidget);
+      await tester.ensureVisible(find.text('set up later'));
+      await tester.tap(find.text('set up later'));
+      await tester.pumpAndSettle();
+      expect(done, isTrue);
     });
 
     testWidgets('back arrow returns to the previous page', (tester) async {
@@ -1045,7 +1090,7 @@ void main() {
       expect(find.text('a cozy den for all your books.'), findsOneWidget);
     });
 
-    testWidgets('choosing a folder scans immediately and skips preferences', (
+    testWidgets('choosing a folder scans on the scan step then personalizes', (
       tester,
     ) async {
       final library = _StubLibrary();
@@ -1061,10 +1106,17 @@ void main() {
       await tester.tap(find.text('Choose a folder'));
       await tester.pumpAndSettle();
 
-      expect(find.text('found 1 book'), findsOneWidget);
+      expect(find.text('found 1 document'), findsOneWidget);
       // Onboarding's choice carries into the library settings.
       expect(library.settings.scanMode, ScanMode.folder);
       expect(library.settings.scanFolder, '/storage/books');
+
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('make it yours'), findsOneWidget);
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(find.text('your burrow is ready'), findsOneWidget);
     });
 
     testWidgets('picked file imports, opens the book and finishes onboarding', (

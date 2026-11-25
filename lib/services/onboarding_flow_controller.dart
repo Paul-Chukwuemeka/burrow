@@ -25,7 +25,7 @@ typedef ScanFn = Future<List<String>> Function();
 /// Request storage access; returns whether access was granted.
 typedef PermissionFn = Future<bool> Function();
 
-enum _ScanKind { none, device, folder }
+enum _ScanKind { none, device }
 
 /// Manages onboarding page order, scan state, and navigation.
 ///
@@ -115,7 +115,7 @@ class OnboardingFlowController extends ChangeNotifier {
     permissionDenied = !granted;
     if (granted) _pendingScanKind = _ScanKind.device;
     notifyListeners();
-    goTo(2); // advance to theme
+    if (granted) goTo(2); // advance to the scan step
   }
 
   Future<void> startFolderScan() async {
@@ -132,7 +132,7 @@ class OnboardingFlowController extends ChangeNotifier {
     scanStatus = ScanStatus.running;
     permissionDenied = false;
     notifyListeners();
-    goTo(_pageCount - 1); // jump to import page
+    goTo(2); // show the scan step and its live results
     await _startScan(
       scanFolder ?? () => ScanService.scanFolder(dir, knownPaths: _knownPaths),
     );
@@ -215,14 +215,8 @@ class OnboardingFlowController extends ChangeNotifier {
   /// "Browse library" while a scan is still running.
   void handOffScanToLibrary() {
     if (_pendingScanKind == _ScanKind.none) return;
-    final scan = _pendingScanKind == _ScanKind.device
-        ? (scanDevice ?? () => ScanService.scanDevice(knownPaths: _knownPaths))
-        : (scanFolder ??
-              () async {
-                final dir = await FilePicker.getDirectoryPath();
-                if (dir == null) return const <String>[];
-                return ScanService.scanFolder(dir, knownPaths: _knownPaths);
-              });
+    final scan =
+        scanDevice ?? () => ScanService.scanDevice(knownPaths: _knownPaths);
     _pendingScanKind = _ScanKind.none;
     library.startBackgroundScan(scan());
   }
