@@ -737,15 +737,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               _ctrl.startDeviceScan();
             }),
           ),
-          const SizedBox(height: 6),
-          _single(
-            buildCta(
-              context,
-              'set up later',
-              _finish,
-              variant: CtaVariant.text,
-            ),
-          ),
         ],
       },
       3 => [
