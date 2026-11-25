@@ -172,46 +172,46 @@ void main() {
       );
     });
 
-    testWidgets('the ring does not slide during a step transition', (
-      tester,
-    ) async {
+    testWidgets('steps cross-fade instead of hard cutting', (tester) async {
       await _pumpOnboarding(tester, _library());
-
       await tester.tap(find.text('Tuck in'));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
 
-      final body = find.byKey(const Key('onboarding-step-body'));
-      expect(
-        find.descendant(of: body, matching: find.byType(SlideTransition)),
-        findsNothing,
-      );
-      expect(
-        find.descendant(of: body, matching: find.byType(FadeTransition)),
-        findsNothing,
-      );
+      expect(find.text('a cozy den for all your books.'), findsOneWidget);
+      expect(find.text('let burrow find\nyour books'), findsOneWidget);
+
+      await tester.pumpAndSettle();
+      expect(find.text('a cozy den for all your books.'), findsNothing);
     });
 
-    testWidgets('uses one page with content that swaps without a fade', (
+    testWidgets('reduced motion keeps the page change instant', (
       tester,
     ) async {
-      await _pumpOnboarding(tester, _library());
-
-      expect(find.byType(PageView), findsNothing);
-      expect(find.byKey(const Key('onboarding-step-body')), findsOneWidget);
-      final screen = find.byType(OnboardingScreen);
-      expect(
-        find.descendant(of: screen, matching: find.byType(AnimatedSwitcher)),
-        findsNothing,
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData.fromView(
+            tester.view,
+          ).copyWith(disableAnimations: true),
+          child: MaterialApp(
+            home: OnboardingScreen(
+              library: _library(),
+              onDone: (_, {openBook}) {},
+              requestPermission: () async => true,
+              scanDevice: () async => const <String>[],
+              scanFolder: () async => const <String>[],
+              pickFile: () async => const <String>[],
+            ),
+          ),
+        ),
       );
-      expect(
-        find.descendant(of: screen, matching: find.byType(FadeTransition)),
-        findsNothing,
-      );
-
-      await tester.tap(find.text('Tuck in'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Tuck in'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('a cozy den for all your books.'), findsNothing);
       expect(find.text('let burrow find\nyour books'), findsOneWidget);
-      expect(find.byKey(const Key('onboarding-step-body')), findsOneWidget);
     });
 
     testWidgets('the progress ring animates as it fills', (tester) async {

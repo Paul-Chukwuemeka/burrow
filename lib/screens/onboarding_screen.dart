@@ -156,11 +156,30 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 Expanded(
                   child: KeyedSubtree(
                     key: const Key('onboarding-step-body'),
-                    // Swap the step body with no fade. The new content paints at
-                    // full strength the moment the page changes.
-                    child: KeyedSubtree(
-                      key: ValueKey<int>(_ctrl.currentPageIndex),
-                      child: _pageBody(context, _ctrl.currentPageIndex),
+                    // Fade-through between steps: the outgoing page fades out
+                    // while the incoming one rises 8dp into place. The ring
+                    // above stays put and animates independently.
+                    child: AnimatedSwitcher(
+                      duration: motionDuration(
+                        context,
+                        const Duration(milliseconds: 220),
+                      ),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0, 0.02),
+                            end: Offset.zero,
+                          ).animate(animation),
+                          child: child,
+                        ),
+                      ),
+                      child: KeyedSubtree(
+                        key: ValueKey<int>(_ctrl.currentPageIndex),
+                        child: _pageBody(context, _ctrl.currentPageIndex),
+                      ),
                     ),
                   ),
                 ),
