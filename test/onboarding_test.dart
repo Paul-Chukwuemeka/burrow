@@ -328,6 +328,31 @@ void main() {
       );
     });
 
+    testWidgets('ring marks the 33 and 66 percent breakpoints', (tester) async {
+      await _pumpOnboarding(tester, _library());
+
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+
+      final tick0 = find.byKey(const Key('onboarding-ring-tick-0'));
+      final tick1 = find.byKey(const Key('onboarding-ring-tick-1'));
+      expect(tick0, findsOneWidget);
+      expect(tick1, findsOneWidget);
+
+      final ring = tester.getRect(find.byKey(const Key('onboarding-progress')));
+      final first = tester.getCenter(tick0);
+      final second = tester.getCenter(tick1);
+      expect(ring.contains(first), isTrue);
+      expect(ring.contains(second), isTrue);
+      expect(first, isNot(second));
+
+      // The ticks belong to the track, so they do not move as the arc fills.
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(tick0), first);
+      expect(tester.getCenter(tick1), second);
+    });
+
     testWidgets('permission page offers file and folder side by side', (
       tester,
     ) async {
