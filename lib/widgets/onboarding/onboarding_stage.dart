@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import '../../theme/burrow_tokens.dart';
 import '../../theme/motion.dart';
@@ -12,9 +14,17 @@ Widget buildStage(
   bool showCompletion = false,
   double ringSize = 144,
   double strokeWidth = 16,
+  String? stepValue,
+  String? stepLabel,
 }) {
   if (active) {
-    return _activeCircle(context, ringSize: ringSize, strokeWidth: strokeWidth);
+    return _activeCircle(
+      context,
+      ringSize: ringSize,
+      strokeWidth: strokeWidth,
+      stepValue: stepValue,
+      stepLabel: stepLabel,
+    );
   }
   return _progressCircle(
     context,
@@ -22,6 +32,43 @@ Widget buildStage(
     showCompletion: showCompletion,
     ringSize: ringSize,
     strokeWidth: strokeWidth,
+    stepValue: stepValue,
+    stepLabel: stepLabel,
+  );
+}
+
+Widget _stepBadge(
+  double ringSize, {
+  String? stepValue,
+  String? stepLabel,
+}) {
+  if (stepValue == null && stepLabel == null) return const SizedBox.shrink();
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      if (stepValue != null)
+        Text(
+          stepValue,
+          style: TextStyle(
+            fontSize: math.max(16.0, ringSize * 0.15),
+            fontWeight: FontWeight.w700,
+            height: 1,
+            color: Burrow.onboardingInk,
+          ),
+        ),
+      if (stepLabel != null) ...[
+        const SizedBox(height: 4),
+        Text(
+          stepLabel,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: math.max(10.0, ringSize * 0.075),
+            height: 1.15,
+            color: Burrow.onboardingInkMuted,
+          ),
+        ),
+      ],
+    ],
   );
 }
 
@@ -29,9 +76,12 @@ Widget _activeCircle(
   BuildContext context, {
   required double ringSize,
   required double strokeWidth,
+  String? stepValue,
+  String? stepLabel,
 }) {
   return Semantics(
     label: 'Scan in progress',
+    value: stepValue,
     child: RepaintBoundary(
       child: SizedBox(
         key: const Key('onboarding-progress'),
@@ -49,6 +99,7 @@ Widget _activeCircle(
                 backgroundColor: const Color(0x332E6E4E),
               ),
             ),
+            _stepBadge(ringSize, stepValue: stepValue, stepLabel: stepLabel),
           ],
         ),
       ),
@@ -62,12 +113,16 @@ Widget _progressCircle(
   required bool showCompletion,
   required double ringSize,
   required double strokeWidth,
+  String? stepValue,
+  String? stepLabel,
 }) {
   final value = progress.clamp(0.0, 1.0);
   final percent = (value * 100).round();
   return Semantics(
     label: 'Onboarding progress',
-    value: '$percent percent',
+    value: stepValue == null
+        ? '$percent percent'
+        : [stepValue, ?stepLabel].join(', '),
     child: TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: value),
       duration: motionDuration(context, const Duration(milliseconds: 700)),
@@ -94,10 +149,16 @@ Widget _progressCircle(
                   backgroundColor: Burrow.brandGreen.withValues(alpha: 0.2),
                 ),
               ),
-              // The check lands only once the arc has closed the full circle
-              // and the caller confirms the flow actually completed.
+              // The check lands once the arc closes and the caller confirms the
+              // flow completed; before that the centre explains the step.
               if (showCompletion && animated >= 0.999)
-                _completionCheck(context, ringSize),
+                _completionCheck(context, ringSize)
+              else
+                _stepBadge(
+                  ringSize,
+                  stepValue: stepValue,
+                  stepLabel: stepLabel,
+                ),
             ],
           ),
         ),

@@ -154,22 +154,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: Column(
               children: [
                 _topBar(context),
-                if (shouldReduceMotion(context))
-                  _progressHeader(context)
-                else
-                  AnimatedSize(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment.topCenter,
-                    clipBehavior: Clip.hardEdge,
-                    child: _progressHeader(context),
-                  ),
                 Expanded(
                   child: KeyedSubtree(
                     key: const Key('onboarding-step-body'),
-                    // Fade-through between steps: the outgoing page fades out
-                    // while the incoming one rises 8dp into place. The ring
-                    // above stays put and animates independently.
+                    // The welcome page and the step stack swap with a fade.
+                    // Inside the step stack the ring stays put while only the
+                    // step content changes, so progress never flickers.
                     child: AnimatedSwitcher(
                       duration: motionDuration(
                         context,
@@ -188,8 +178,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         ),
                       ),
                       child: KeyedSubtree(
-                        key: ValueKey<int>(_ctrl.currentPageIndex),
-                        child: _pageBody(context, _ctrl.currentPageIndex),
+                        key: ValueKey<String>(
+                          _ctrl.currentPageIndex == 0 ? 'welcome' : 'steps',
+                        ),
+                        child: _ctrl.currentPageIndex == 0
+                            ? _welcomePage(context)
+                            : _stepLayout(context),
                       ),
                     ),
                   ),
@@ -314,58 +308,99 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  /// The progress ring lives above the scrolling step body, so it keeps one
-  /// fixed place and does not move when the headline or extras change.
+  /// The ring is the first item in the step group, so it sits directly above
+  /// the headline instead of floating alone at the top of the screen.
   Widget _progressHeader(BuildContext context) {
     final i = _ctrl.currentPageIndex;
     final viewportHeight = MediaQuery.sizeOf(context).height;
     if (i == 0 || viewportHeight < 560) return const SizedBox.shrink();
     final compact = viewportHeight < 700;
     final ringSize = compact ? 104.0 : 144.0;
-    return Padding(
-      padding: EdgeInsets.only(top: compact ? 4 : 8, bottom: compact ? 6 : 12),
-      child: buildStage(
-        context,
-        progress: _stepProgress(i),
-        active: _ctrl.isScanRunning && i == 2,
-        showCompletion: i == 4 && _ctrl.scanStatus == ScanStatus.done,
-        ringSize: ringSize,
-        strokeWidth: compact ? 12 : 16,
-      ),
+    return buildStage(
+      context,
+      progress: _stepProgress(i),
+      active: _ctrl.isScanRunning && i == 2,
+      showCompletion: i == 4 && _ctrl.scanStatus == ScanStatus.done,
+      ringSize: ringSize,
+      strokeWidth: compact ? 12 : 16,
+      stepValue: '$i / 4',
+      stepLabel: _stepLabel(i),
     );
   }
 
-  /// Three milestones: permission, found books, then the ready screen. The
-  /// theme step shares the middle value; the check waits for the final page.
-  double _stepProgress(int i) => switch (i) {
-    1 => 1 / 3,
-    2 || 3 => 2 / 3,
-    4 => _ctrl.scanStatus == ScanStatus.done ? 1 : 2 / 3,
-    _ => 0,
+  String _stepLabel(int i) => switch (i) {
+    1 => 'find books',
+    2 => 'scan books',
+    3 => 'your style',
+    4 => 'ready',
+    _ => '',
   };
 
-  Widget _pageBody(BuildContext context, int i) {
-    if (i == 0) return _welcomePage(context);
+  /// Four equal steps; the check waits for the final ready page.
+  double _stepProgress(int i) => i / 4;
+
+  Widget _stepLayout(BuildContext context) {
+    final i = _ctrl.currentPageIndex;
+    final showRing = MediaQuery.sizeOf(context).height >= 560;
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
+        padding: const EdgeInsets.symmetric(horizontal: 28),
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: constraints.maxHeight),
           child: Column(
-            key: const Key('onboarding-step-content'),
+            key: const Key('onboarding-step-group'),
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _headline(context, i),
-              const SizedBox(height: 12),
-              _body(context, i),
-              const SizedBox(height: 28),
-              if (i == 1 && _ctrl.permissionDenied) _deniedHint(context),
-              if (i == 3) _preferences(context),
-              if (i == 4) _importBody(context),
+              if (showRing) _progressHeader(context),
+              if (showRing) const SizedBox(height: 18),
+              if (shouldReduceMotion(context))
+                _stepContent(context, i)
+              else
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  clipBehavior: Clip.hardEdge,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(0, 0.015),
+                          end: Offset.zero,
+                        ).animate(animation),
+                        child: child,
+                      ),
+                    ),
+                    child: KeyedSubtree(
+                      key: ValueKey<int>(i),
+                      child: _stepContent(context, i),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _stepContent(BuildContext context, int i) {
+    return Column(
+      key: const Key('onboarding-step-content'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _headline(context, i),
+        const SizedBox(height: 12),
+        _body(context, i),
+        const SizedBox(height: 28),
+        if (i == 1 && _ctrl.permissionDenied) _deniedHint(context),
+        if (i == 3) _preferences(context),
+        if (i == 4) _importBody(context),
+      ],
     );
   }
 

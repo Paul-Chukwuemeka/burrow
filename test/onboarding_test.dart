@@ -98,7 +98,7 @@ void main() {
         tester.widget<CircularProgressIndicator>(
           find.byType(CircularProgressIndicator),
         ).value,
-        closeTo(1 / 3, 0.001),
+        closeTo(1 / 4, 0.001),
       );
 
       await tester.tap(find.text('Find my books'));
@@ -110,15 +110,15 @@ void main() {
             find.byType(CircularProgressIndicator),
           )
           .value!;
-      expect(mid, greaterThan(1 / 3));
-      expect(mid, lessThan(2 / 3));
+      expect(mid, greaterThan(1 / 4));
+      expect(mid, lessThan(2 / 4));
 
       await tester.pumpAndSettle();
       expect(
         tester.widget<CircularProgressIndicator>(
           find.byType(CircularProgressIndicator),
         ).value,
-        closeTo(2 / 3, 0.001),
+        closeTo(2 / 4, 0.001),
       );
     });
 
@@ -131,7 +131,7 @@ void main() {
       await tester.tap(find.text('Find my books'));
       await tester.pump();
 
-      var previous = 1 / 3;
+      var previous = 1 / 4;
       final deltas = <double>[];
       for (var frame = 0; frame < 30; frame++) {
         await tester.pump(const Duration(milliseconds: 16));
@@ -148,29 +148,38 @@ void main() {
       expect(deltas.every((delta) => delta < 0.02), isTrue);
     });
 
-    testWidgets('the ring sits at the top and holds its place', (tester) async {
+    testWidgets('the ring sits with the step content', (tester) async {
       await _pumpOnboarding(tester, _library());
 
       await tester.tap(find.text('Tuck in'));
       await tester.pumpAndSettle();
 
-      final body = find.byKey(const Key('onboarding-step-body'));
-      final ring = find.byKey(const Key('onboarding-progress'));
-      final firstRing = tester.getRect(ring);
-      final firstBody = tester.getRect(body);
+      final body = tester.getRect(
+        find.byKey(const Key('onboarding-step-body')),
+      );
+      final group = tester.getRect(
+        find.byKey(const Key('onboarding-step-group')),
+      );
+      final ring = tester.getRect(find.byKey(const Key('onboarding-progress')));
+      final headline = tester.getRect(
+        find.text('let burrow find\nyour books'),
+      );
 
-      expect(firstRing.bottom, lessThanOrEqualTo(firstBody.top));
-      expect(firstRing.center.dy, lessThan(firstBody.top));
+      expect(group.center.dy, closeTo(body.center.dy, 24));
+      expect(ring.bottom, lessThan(headline.top));
 
       await tester.tap(find.text('Find my books'));
       await tester.pumpAndSettle();
 
-      final secondRing = tester.getRect(ring);
-      expect(secondRing.center.dy, closeTo(firstRing.center.dy, 1));
-      expect(
-        tester.getRect(body).top,
-        closeTo(firstBody.top, 1),
+      final secondGroup = tester.getRect(
+        find.byKey(const Key('onboarding-step-group')),
       );
+      final secondRing = tester.getRect(
+        find.byKey(const Key('onboarding-progress')),
+      );
+      final secondHeadline = tester.getRect(find.text('find your documents'));
+      expect(secondGroup.center.dy, closeTo(body.center.dy, 24));
+      expect(secondRing.bottom, lessThan(secondHeadline.top));
     });
 
     testWidgets('steps cross-fade instead of hard cutting', (tester) async {
@@ -291,7 +300,7 @@ void main() {
       final indicator = tester.widget<CircularProgressIndicator>(
         find.byKey(const Key('onboarding-progress-arc')),
       );
-      expect(indicator.value, closeTo(1 / 3, 0.001));
+      expect(indicator.value, closeTo(1 / 4, 0.001));
       expect(indicator.strokeWidth, greaterThanOrEqualTo(10));
       final ring = tester.getSize(find.byType(CircularProgressIndicator));
       expect(ring.width, greaterThanOrEqualTo(96));
@@ -306,7 +315,7 @@ void main() {
         tester.widget<CircularProgressIndicator>(
           find.byKey(const Key('onboarding-progress-arc')),
         ).value,
-        closeTo(2 / 3, 0.001),
+        closeTo(2 / 4, 0.001),
       );
       expect(find.byKey(const Key('onboarding-complete-check')), findsNothing);
 
@@ -318,7 +327,7 @@ void main() {
         tester.widget<CircularProgressIndicator>(
           find.byKey(const Key('onboarding-progress-arc')),
         ).value,
-        closeTo(2 / 3, 0.001),
+        closeTo(3 / 4, 0.001),
       );
       expect(find.byKey(const Key('onboarding-complete-check')), findsNothing);
 
@@ -366,7 +375,7 @@ void main() {
       expect(check.height, closeTo(ring.height - 12, 0.001));
     });
 
-    testWidgets('scan page shows two thirds and no check before scanning', (
+    testWidgets('scan page shows half and no check before scanning', (
       tester,
     ) async {
       await _pumpOnboarding(tester, _library());
@@ -378,7 +387,7 @@ void main() {
       final arc = tester.widget<CircularProgressIndicator>(
         find.byKey(const Key('onboarding-progress-arc')),
       );
-      expect(arc.value, closeTo(2 / 3, 0.001));
+      expect(arc.value, closeTo(2 / 4, 0.001));
       expect(find.byKey(const Key('onboarding-complete-check')), findsNothing);
     });
 
@@ -495,7 +504,7 @@ void main() {
       expect(find.textContaining('0 added'), findsOneWidget);
     });
 
-    testWidgets('short step content sits in the middle of the body area', (
+    testWidgets('the short step group sits in the middle of the body area', (
       tester,
     ) async {
       await _pumpOnboarding(tester, _library());
@@ -503,10 +512,15 @@ void main() {
       await tester.pumpAndSettle();
 
       final body = tester.getRect(find.byKey(const Key('onboarding-step-body')));
+      final group = tester.getRect(
+        find.byKey(const Key('onboarding-step-group')),
+      );
       final content = tester.getRect(
         find.byKey(const Key('onboarding-step-content')),
       );
-      expect(content.center.dy, closeTo(body.center.dy, 24));
+      final ring = tester.getRect(find.byKey(const Key('onboarding-progress')));
+      expect(group.center.dy, closeTo(body.center.dy, 24));
+      expect(content.top, greaterThan(ring.bottom));
     });
 
     testWidgets('step pages survive text scale 1.3', (tester) async {
