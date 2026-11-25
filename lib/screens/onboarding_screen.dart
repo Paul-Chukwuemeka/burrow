@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../models/book.dart';
 import '../theme/burrow_tokens.dart';
@@ -35,6 +36,7 @@ class OnboardingScreen extends StatefulWidget {
     this.scanFolder,
     this.pickFile,
     this.importPaths,
+    this.openSettings,
   });
 
   final LibraryService library;
@@ -47,6 +49,9 @@ class OnboardingScreen extends StatefulWidget {
   final ScanFn? scanFolder;
   final PickFilesFn? pickFile;
   final ImportPathsFn? importPaths;
+
+  /// Opens the OS settings screen for the denied storage permission.
+  final Future<bool> Function()? openSettings;
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -402,7 +407,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return ImportBody(
       scanStatus: _ctrl.scanStatus,
       permissionDenied: _ctrl.permissionDenied,
+      onOpenSettings: _openSettings,
     );
+  }
+
+  Future<void> _openSettings() async {
+    final opened = await (widget.openSettings ?? openAppSettings)();
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('could not open settings')),
+      );
+    }
   }
 
   // -------------------------------------------------------------------------

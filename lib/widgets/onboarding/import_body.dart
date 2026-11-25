@@ -9,10 +9,12 @@ class ImportBody extends StatelessWidget {
     super.key,
     required this.scanStatus,
     required this.permissionDenied,
+    this.onOpenSettings,
   });
 
   final ScanStatus scanStatus;
   final bool permissionDenied;
+  final VoidCallback? onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +26,7 @@ class ImportBody extends StatelessWidget {
       case ScanStatus.error:
       case ScanStatus.none:
         if (permissionDenied) {
-          return const _PermissionDeniedHint();
+          return _PermissionDeniedHint(onOpenSettings: onOpenSettings);
         }
         return const SizedBox.shrink();
     }
@@ -32,7 +34,9 @@ class ImportBody extends StatelessWidget {
 }
 
 class _PermissionDeniedHint extends StatelessWidget {
-  const _PermissionDeniedHint();
+  const _PermissionDeniedHint({this.onOpenSettings});
+
+  final VoidCallback? onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
@@ -73,21 +77,19 @@ class _PermissionDeniedHint extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 12),
-        TextButton.icon(
-          onPressed: () {
-            // In a real app, this would open app settings via
-            // permission_handler's openAppSettings().
-          },
-          icon: const Icon(Icons.settings_rounded, size: 16),
-          label: const Text('Open settings'),
-          style: TextButton.styleFrom(
-            foregroundColor: Burrow.brandGreen,
-            textStyle: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
+        if (onOpenSettings != null)
+          TextButton.icon(
+            onPressed: onOpenSettings,
+            icon: const Icon(Icons.settings_rounded, size: 16),
+            label: const Text('Open settings'),
+            style: TextButton.styleFrom(
+              foregroundColor: Burrow.brandGreen,
+              textStyle: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
-        ),
       ],
     );
   }

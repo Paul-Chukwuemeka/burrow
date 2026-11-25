@@ -277,6 +277,41 @@ void main() {
       expect(scaffold.backgroundColor, const Color(0xFFF4F6F1));
     });
 
+    testWidgets('permission denied hint opens system settings', (tester) async {
+      var opened = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: OnboardingScreen(
+            library: LibraryService()..debugAddAll(const []),
+            onDone: (_, {openBook}) {},
+            requestPermission: () async => false,
+            openSettings: () async {
+              opened = true;
+              return true;
+            },
+            scanDevice: () async => const <String>[],
+            scanFolder: () async => const <String>[],
+            pickFile: () async => const <String>[],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Skip'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Open settings'));
+      await tester.tap(find.text('Open settings'));
+      await tester.pump();
+
+      expect(opened, isTrue);
+    });
+
     testWidgets('permission denied hint stays readable on white', (tester) async {
       await _pumpWelcome(tester, permission: () async => false);
 
