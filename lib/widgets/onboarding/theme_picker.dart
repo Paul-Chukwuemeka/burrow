@@ -29,7 +29,6 @@ class ThemePicker extends StatelessWidget {
   }
 
   Widget _appThemeCard(BuildContext context, AppThemeMode mode) {
-    final scheme = Theme.of(context).colorScheme;
     final selected = library.settings.appThemeMode == mode;
     final preview = switch (mode) {
       AppThemeMode.light => const Color(0xFFFAFAF7),
@@ -62,11 +61,12 @@ class ThemePicker extends StatelessWidget {
         onChanged();
       },
       child: AnimatedContainer(
+        key: Key('theme-card-${mode.name}'),
         duration: motionDuration(context, const Duration(milliseconds: 220)),
         curve: Easing.emphasizedDecelerate,
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
+          color: Burrow.onboardingCard,
           borderRadius: Burrow.r(Burrow.shapeMd),
         ),
         child: Column(
@@ -97,7 +97,7 @@ class ThemePicker extends StatelessWidget {
                         child: Icon(
                           Icons.check_circle,
                           size: 20,
-                          color: scheme.primary,
+                          color: Burrow.brandGreen,
                         ),
                       ),
                   ],
@@ -110,7 +110,9 @@ class ThemePicker extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: scheme.onSurfaceVariant,
+                color: selected
+                    ? Burrow.brandGreen
+                    : Burrow.onboardingInkMuted,
               ),
             ),
           ],

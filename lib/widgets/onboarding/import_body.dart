@@ -16,7 +16,6 @@ class ImportBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     switch (scanStatus) {
       case ScanStatus.running:
         return const SizedBox.shrink();
@@ -25,7 +24,7 @@ class ImportBody extends StatelessWidget {
       case ScanStatus.error:
       case ScanStatus.none:
         if (permissionDenied) {
-          return _PermissionDeniedHint(scheme: scheme);
+          return const _PermissionDeniedHint();
         }
         return const SizedBox.shrink();
     }
@@ -33,9 +32,7 @@ class ImportBody extends StatelessWidget {
 }
 
 class _PermissionDeniedHint extends StatelessWidget {
-  const _PermissionDeniedHint({required this.scheme});
-
-  final ColorScheme scheme;
+  const _PermissionDeniedHint();
 
   @override
   Widget build(BuildContext context) {
@@ -45,14 +42,14 @@ class _PermissionDeniedHint extends StatelessWidget {
         Container(
           width: 64,
           height: 64,
-          decoration: BoxDecoration(
-            color: scheme.errorContainer,
+          decoration: const BoxDecoration(
+            color: Color(0xFFFFDAD6),
             shape: BoxShape.circle,
           ),
-          child: Icon(
+          child: const Icon(
             Icons.folder_off_rounded,
             size: 30,
-            color: scheme.onErrorContainer,
+            color: Color(0xFF410002),
           ),
         ),
         const SizedBox(height: 14),
@@ -62,7 +59,7 @@ class _PermissionDeniedHint extends StatelessWidget {
           style: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w600,
-            color: Colors.black,
+            color: Burrow.onboardingInk,
           ),
         ),
         const SizedBox(height: 6),
@@ -71,7 +68,7 @@ class _PermissionDeniedHint extends StatelessWidget {
           textAlign: TextAlign.center,
           style: const TextStyle(
             fontSize: 13,
-            color: Color(0xB3000000),
+            color: Burrow.onboardingInkMuted,
             height: 1.4,
           ),
         ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/burrow_tokens.dart';
 import '../../theme/motion.dart';
 
 class StageSpec {
@@ -43,7 +44,7 @@ Widget buildStage(
   Widget stage;
   if (progress != null) {
     // No container behind the ring: the progress itself is the visual.
-    stage = _progressCircle(context, scheme, progress);
+    stage = _progressCircle(context, progress);
   } else {
     stage = AnimatedContainer(
       duration: motionDuration(context, const Duration(milliseconds: 540)),
@@ -70,7 +71,6 @@ Widget buildStage(
 
 Widget _progressCircle(
   BuildContext context,
-  ColorScheme scheme,
   double progress,
 ) {
   final value = progress.clamp(0.0, 1.0);
@@ -96,15 +96,16 @@ Widget _progressCircle(
               // the indicator falls back to its 36dp minimum.
               Positioned.fill(
                 child: CircularProgressIndicator(
+                  key: const Key('onboarding-progress-arc'),
                   value: animated,
                   strokeWidth: 16,
                   strokeCap: StrokeCap.round,
-                  color: scheme.primary,
-                  backgroundColor: scheme.primary.withValues(alpha: 0.2),
+                  color: Burrow.brandGreen,
+                  backgroundColor: Burrow.brandGreen.withValues(alpha: 0.2),
                 ),
               ),
               // The check lands only once the arc has closed the full circle.
-              if (animated >= 0.999) _completionCheck(context, scheme),
+              if (animated >= 0.999) _completionCheck(context),
             ],
           ),
         ),
@@ -116,7 +117,7 @@ Widget _progressCircle(
 const double _ringSize = 144;
 
 /// Fills the circle and pops a check into its centre when the arc completes.
-Widget _completionCheck(BuildContext context, ColorScheme scheme) {
+Widget _completionCheck(BuildContext context) {
   return TweenAnimationBuilder<double>(
     tween: Tween<double>(begin: 0, end: 1),
     duration: motionDuration(context, const Duration(milliseconds: 420)),
@@ -131,10 +132,10 @@ Widget _completionCheck(BuildContext context, ColorScheme scheme) {
       width: _ringSize - 12,
       height: _ringSize - 12,
       decoration: BoxDecoration(
-        color: scheme.primary,
+        color: Burrow.brandGreen,
         shape: BoxShape.circle,
       ),
-      child: Icon(Icons.check_rounded, size: 56, color: scheme.onPrimary),
+      child: const Icon(Icons.check_rounded, size: 56, color: Colors.white),
     ),
   );
 }

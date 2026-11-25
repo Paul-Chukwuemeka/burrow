@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/book.dart';
 import '../theme/burrow_tokens.dart';
@@ -18,9 +19,6 @@ import '../widgets/onboarding/theme_picker.dart';
 
 export '../services/onboarding_flow_controller.dart'
     show PickFilesFn, ScanFn, PermissionFn, ImportPathsFn;
-
-/// Warm off-white surface behind the onboarding pages.
-const Color _onboardingSurface = Color(0xFFF4F6F1);
 
 /// First-run welcome flow. Establishes the app's personality, seeds reader
 /// preferences (theme + typeface) and gets the user to their first book with
@@ -132,34 +130,43 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         if (didPop) return;
         if (!_ctrl.isFirstPage) _ctrl.goBack();
       },
-      child: Scaffold(
-        backgroundColor: _onboardingSurface,
-        body: SafeArea(
-          // The green action section paints into the bottom safe area; its
-          // content adds the inset back so the buttons stay above the bar.
-          bottom: false,
-          child: Column(
-            children: [
-              _topBar(context),
-              _progressHeader(context),
-              Expanded(
-                child: KeyedSubtree(
-                  key: const Key('onboarding-step-body'),
-                  // Swap the step body with no fade. The new content paints at
-                  // full strength the moment the page changes.
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.dark,
+          statusBarBrightness: Brightness.light,
+          systemNavigationBarColor: Colors.transparent,
+          systemNavigationBarIconBrightness: Brightness.dark,
+        ),
+        child: Scaffold(
+          backgroundColor: Burrow.onboardingSurface,
+          body: SafeArea(
+            // The green action section paints into the bottom safe area; its
+            // content adds the inset back so the buttons stay above the bar.
+            bottom: false,
+            child: Column(
+              children: [
+                _topBar(context),
+                _progressHeader(context),
+                Expanded(
                   child: KeyedSubtree(
-                    key: ValueKey<int>(_ctrl.currentPageIndex),
-                    child: _pageBody(context, _ctrl.currentPageIndex),
+                    key: const Key('onboarding-step-body'),
+                    // Swap the step body with no fade. The new content paints at
+                    // full strength the moment the page changes.
+                    child: KeyedSubtree(
+                      key: ValueKey<int>(_ctrl.currentPageIndex),
+                      child: _pageBody(context, _ctrl.currentPageIndex),
+                    ),
                   ),
                 ),
-              ),
-              if (_ctrl.isScanRunning)
-                ScanStatusBar(
-                  completed: _ctrl.scanProgress,
-                  total: _ctrl.scanTotal,
-                ),
-              _controls(context),
-            ],
+                if (_ctrl.isScanRunning)
+                  ScanStatusBar(
+                    completed: _ctrl.scanProgress,
+                    total: _ctrl.scanTotal,
+                  ),
+                _controls(context),
+              ],
+            ),
           ),
         ),
       ),
@@ -220,7 +227,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget _welcomePage(BuildContext context) {
     final duration = motionDuration(context, const Duration(milliseconds: 900));
     return ColoredBox(
-      color: _onboardingSurface,
+      color: Burrow.onboardingSurface,
       child: Stack(
         children: [
           TweenAnimationBuilder<AlignmentGeometry>(
