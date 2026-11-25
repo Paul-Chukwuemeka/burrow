@@ -2,6 +2,7 @@ import 'package:burrow/screens/onboarding_screen.dart';
 import 'package:burrow/services/library_service.dart';
 import 'package:burrow/theme/burrow_theme.dart';
 import 'package:burrow/theme/burrow_tokens.dart';
+import 'package:burrow/widgets/onboarding/scan_status_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,5 +61,35 @@ void main() {
     expect(overlay.value.statusBarIconBrightness, Brightness.dark);
     expect(overlay.value.statusBarBrightness, Brightness.light);
     expect(overlay.value.systemNavigationBarIconBrightness, Brightness.dark);
+  });
+
+  testWidgets('scan status bar stays light under a dark app theme', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: burrowTheme(
+          ColorScheme.fromSeed(
+            seedColor: const Color(0xFF2E6E4E),
+            brightness: Brightness.dark,
+          ),
+        ),
+        home: const Scaffold(
+          body: ScanStatusBar(completed: 2, total: 3),
+        ),
+      ),
+    );
+
+    final bar = tester.widget<Container>(
+      find.byKey(const Key('scan-status-bar')),
+    );
+    expect(
+      (bar.decoration! as BoxDecoration).color,
+      Burrow.onboardingCard,
+    );
+    final label = tester.widget<Text>(
+      find.text('Importing books… 2 / 3'),
+    );
+    expect(label.style!.color, Burrow.onboardingInk);
   });
 }

@@ -14,17 +14,17 @@ class ScanStatusBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final text = total > 0
         ? 'Importing books… $completed / $total'
         : 'Scanning for books…';
 
     return Container(
+      key: const Key('scan-status-bar'),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-      decoration: BoxDecoration(
-        color: scheme.surface,
+      decoration: const BoxDecoration(
+        color: Burrow.onboardingCard,
         border: Border(
-          top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.3)),
+          top: BorderSide(color: Burrow.onboardingCardBorder),
         ),
       ),
       child: Column(
@@ -32,23 +32,22 @@ class ScanStatusBar extends StatelessWidget {
         children: [
           Row(
             children: [
-              SizedBox(
+              const SizedBox(
                 width: 18,
                 height: 18,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.5,
-                  color: scheme.primary,
-                  value: total > 0 ? completed / total : null,
+                  color: Burrow.brandGreen,
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   text,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: scheme.onSurface,
+                    color: Burrow.onboardingInk,
                   ),
                 ),
               ),
@@ -61,8 +60,8 @@ class ScanStatusBar extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: completed / total,
                 minHeight: 4,
-                backgroundColor: scheme.primaryContainer,
-                color: scheme.primary,
+                backgroundColor: Burrow.brandGreen.withValues(alpha: 0.2),
+                color: Burrow.brandGreen,
               ),
             ),
           ],
