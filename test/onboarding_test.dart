@@ -845,18 +845,24 @@ void main() {
       expect(openedBook?.id, 'direct');
     });
 
-    testWidgets('Skip on the permission page lands on the import empty state', (
+    testWidgets('permission page flows through to the import empty state', (
       tester,
     ) async {
       await _pumpOnboarding(tester, _library());
 
       await tester.tap(find.text('Tuck in'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Skip'));
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Scan documents'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
 
-      expect(find.text('your den is waiting'), findsOneWidget);
-      expect(find.text('Add your first book'), findsOneWidget);
+      expect(find.text('no new books found'), findsOneWidget);
+      expect(find.text('Open your burrow'), findsOneWidget);
     });
 
     testWidgets('scan step scans documents and waits on its screen', (
@@ -996,12 +1002,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
-      // Denied permission: skip the scan step to the import empty state.
-      await tester.tap(find.text('Skip'));
+      // Denied permission still reaches the import empty state through the
+      // scan step.
+      await tester.tap(find.text('Scan documents'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
 
-      expect(find.text('your den is waiting'), findsOneWidget);
-      expect(find.text('Add your first book'), findsOneWidget);
+      expect(find.text('no new books found'), findsOneWidget);
+      expect(find.text('Open your burrow'), findsOneWidget);
     });
 
     testWidgets('back arrow returns to the previous page', (tester) async {
@@ -1058,7 +1067,7 @@ void main() {
       expect(library.settings.scanFolder, '/storage/books');
     });
 
-    testWidgets('picked file imports, opens the book and skips onboarding', (
+    testWidgets('picked file imports, opens the book and finishes onboarding', (
       tester,
     ) async {
       Book? openedBook;
@@ -1087,15 +1096,13 @@ void main() {
         },
       );
 
-      // Skip into the import page without scanning anything.
+      // Open file imports and leaves onboarding without running a scan.
       await tester.tap(find.text('Tuck in'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Skip'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Add your first book'));
+      await tester.tap(find.text('Open file'));
       await tester.pumpAndSettle();
 
-      expect(done, isTrue, reason: 'onboarding is skipped right away');
+      expect(done, isTrue, reason: 'picked file finishes onboarding right away');
       expect(openedBook?.id, 'dir');
       // No import summary page appears.
       expect(find.text('found 1 book'), findsNothing);
