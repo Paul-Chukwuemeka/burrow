@@ -1044,15 +1044,8 @@ void main() {
       expect(done, isTrue);
     });
 
-    testWidgets('set up later from personalization finishes onboarding', (
-      tester,
-    ) async {
-      var done = false;
-      await _pumpOnboarding(
-        tester,
-        _library(),
-        onDone: (_, {openBook}) => done = true,
-      );
+    testWidgets('the personalize step offers only Next', (tester) async {
+      await _pumpOnboarding(tester, _library());
       await tester.tap(find.text('Tuck in'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Find my books'));
@@ -1062,11 +1055,25 @@ void main() {
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
       expect(find.text('make it yours'), findsOneWidget);
+      expect(find.text('Next'), findsOneWidget);
+      expect(find.text('set up later'), findsNothing);
+    });
 
-      await tester.ensureVisible(find.text('set up later'));
-      await tester.tap(find.text('set up later'));
+    testWidgets('the finished scan offers only Continue', (tester) async {
+      await _pumpOnboarding(
+        tester,
+        _StubLibrary(),
+        scanDevice: () async => ['/books/a.epub'],
+      );
+      await tester.tap(find.text('Tuck in'));
       await tester.pumpAndSettle();
-      expect(done, isTrue);
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Scan documents'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Continue'), findsOneWidget);
+      expect(find.text('Browse library'), findsNothing);
     });
 
     testWidgets('back arrow returns to the previous page', (tester) async {
