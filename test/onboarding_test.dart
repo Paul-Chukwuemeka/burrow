@@ -462,6 +462,46 @@ void main() {
       expect(find.textContaining('0 added'), findsOneWidget);
     });
 
+    testWidgets('short step content sits in the middle of the body area', (
+      tester,
+    ) async {
+      await _pumpOnboarding(tester, _library());
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+
+      final body = tester.getRect(find.byKey(const Key('onboarding-step-body')));
+      final content = tester.getRect(
+        find.byKey(const Key('onboarding-step-content')),
+      );
+      expect(content.center.dy, closeTo(body.center.dy, 24));
+    });
+
+    testWidgets('step pages survive text scale 1.3', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData.fromView(
+              tester.view,
+            ).copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: OnboardingScreen(
+              library: _library(),
+              onDone: (_, {openBook}) {},
+              requestPermission: () async => true,
+              scanDevice: () async => const <String>[],
+              scanFolder: () async => const <String>[],
+              pickFile: () async => const <String>[],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('permission page offers file and folder side by side', (
       tester,
     ) async {

@@ -310,19 +310,24 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _pageBody(BuildContext context, int i) {
     if (i == 0) return _welcomePage(context);
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 28),
-      child: Column(
-        children: [
-          const SizedBox(height: 12),
-          _headline(context, i),
-          const SizedBox(height: 12),
-          _body(context, i),
-          const SizedBox(height: 28),
-          if (i == 2) _preferences(context),
-          if (i == 4) _importBody(context),
-          const SizedBox(height: 40),
-        ],
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: Column(
+            key: const Key('onboarding-step-content'),
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _headline(context, i),
+              const SizedBox(height: 12),
+              _body(context, i),
+              const SizedBox(height: 28),
+              if (i == 2) _preferences(context),
+              if (i == 4) _importBody(context),
+            ],
+          ),
+        ),
       ),
     );
   }
