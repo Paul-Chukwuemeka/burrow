@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import '../../theme/motion.dart';
 
@@ -97,8 +99,8 @@ Widget _progressCircle(
       builder: (context, animated, _) => RepaintBoundary(
         child: SizedBox(
           key: const Key('onboarding-progress'),
-          width: 144,
-          height: 144,
+          width: _ringSize,
+          height: _ringSize,
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -113,6 +115,7 @@ Widget _progressCircle(
                   backgroundColor: scheme.primary.withValues(alpha: 0.2),
                 ),
               ),
+              ..._ringTicks(scheme),
               if (showCheck) _checkBadge(scheme),
             ],
           ),
@@ -120,6 +123,40 @@ Widget _progressCircle(
       ),
     ),
   );
+}
+
+const double _ringSize = 144;
+
+/// The ring is divided into thirds: permission, theme, then the final step.
+/// Small ticks inside the track mark the 33 and 66 percent breakpoints.
+const List<double> _tickFractions = [1 / 3, 2 / 3];
+
+double _tickAngle(double fraction) =>
+    -math.pi / 2 + fraction * 2 * math.pi;
+
+List<Widget> _ringTicks(ColorScheme scheme) {
+  // Sit just inside the 16dp stroke so the ticks stay clear of the arc.
+  final radius = _ringSize / 2 - 20;
+  final center = _ringSize / 2;
+  return [
+    for (var i = 0; i < _tickFractions.length; i++)
+      Positioned(
+        left: center + math.cos(_tickAngle(_tickFractions[i])) * radius - 1,
+        top: center + math.sin(_tickAngle(_tickFractions[i])) * radius - 4,
+        child: Transform.rotate(
+          key: Key('onboarding-ring-tick-$i'),
+          angle: _tickAngle(_tickFractions[i]) + math.pi / 2,
+          child: Container(
+            width: 2,
+            height: 8,
+            decoration: BoxDecoration(
+              color: scheme.primary.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(1),
+            ),
+          ),
+        ),
+      ),
+  ];
 }
 
 Widget _checkBadge(ColorScheme scheme) {
