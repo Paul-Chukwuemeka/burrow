@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/burrow_tokens.dart';
+import '../../theme/onboarding_palette.dart';
 
 class ScanStatusBar extends StatelessWidget {
   const ScanStatusBar({
@@ -14,6 +15,7 @@ class ScanStatusBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = OnboardingPalette.of(context);
     final text = total > 0
         ? 'Importing books… $completed / $total'
         : 'Scanning for books…';
@@ -21,33 +23,31 @@ class ScanStatusBar extends StatelessWidget {
     return Container(
       key: const Key('scan-status-bar'),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-      decoration: const BoxDecoration(
-        color: Burrow.onboardingCard,
-        border: Border(
-          top: BorderSide(color: Burrow.onboardingCardBorder),
-        ),
+      decoration: BoxDecoration(
+        color: palette.card,
+        border: Border(top: BorderSide(color: palette.cardBorder)),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
-              const SizedBox(
+              SizedBox(
                 width: 18,
                 height: 18,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.5,
-                  color: Burrow.brandGreen,
+                  color: palette.accent,
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   text,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: Burrow.onboardingInk,
+                    color: palette.ink,
                   ),
                 ),
               ),
@@ -60,8 +60,8 @@ class ScanStatusBar extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: completed / total,
                 minHeight: 4,
-                backgroundColor: Burrow.brandGreen.withValues(alpha: 0.2),
-                color: Burrow.brandGreen,
+                backgroundColor: palette.track,
+                color: palette.accent,
               ),
             ),
           ],
