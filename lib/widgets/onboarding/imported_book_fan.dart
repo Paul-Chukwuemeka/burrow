@@ -10,10 +10,15 @@ class ImportedBookFan extends StatelessWidget {
   const ImportedBookFan({
     super.key,
     required this.books,
+    this.totalCount,
     this.coverWidth = 56,
   });
 
   final List<Book> books;
+
+  /// The true number of books added. The fan shows at most three covers, but
+  /// the screen reader must hear the full count.
+  final int? totalCount;
   final double coverWidth;
 
   @override
@@ -30,7 +35,7 @@ class ImportedBookFan extends StatelessWidget {
       2 => const [-0.05, 0.05],
       _ => const [-0.07, 0.0, 0.07],
     };
-    final count = books.length;
+    final count = totalCount ?? books.length;
 
     return Semantics(
       label: count == 1

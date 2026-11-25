@@ -292,10 +292,10 @@ void main() {
         find.byKey(const Key('onboarding-progress-arc')),
       );
       expect(indicator.value, closeTo(1 / 3, 0.001));
-      expect(indicator.strokeWidth, greaterThanOrEqualTo(14));
+      expect(indicator.strokeWidth, greaterThanOrEqualTo(10));
       final ring = tester.getSize(find.byType(CircularProgressIndicator));
-      expect(ring.width, greaterThanOrEqualTo(132));
-      expect(ring.height, greaterThanOrEqualTo(132));
+      expect(ring.width, greaterThanOrEqualTo(96));
+      expect(ring.height, greaterThanOrEqualTo(96));
       // The ring carries the progress; no percentage label inside it.
       expect(find.textContaining('%'), findsNothing);
 
@@ -401,6 +401,40 @@ void main() {
       );
       expect(arc.value, isNull);
       expect(find.byKey(const Key('onboarding-complete-check')), findsNothing);
+
+      pending.complete(const <String>[]);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('scan status bar grows without collapsing the body', (
+      tester,
+    ) async {
+      final pending = Completer<List<String>>();
+      await _pumpOnboarding(
+        tester,
+        _StubLibrary(),
+        scanDevice: () => pending.future,
+      );
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      final body = find.byKey(const Key('onboarding-step-body'));
+      final before = tester.getRect(body).height;
+
+      await tester.tap(find.text('Scan documents'));
+      await tester.pump();
+      final atStart = tester.getRect(body).height;
+      await tester.pump(const Duration(milliseconds: 80));
+      final during = tester.getRect(body).height;
+      await tester.pump(const Duration(milliseconds: 200));
+      final after = tester.getRect(body).height;
+
+      expect(atStart, closeTo(before, 1));
+      expect(after, lessThan(before));
+      expect(during, greaterThan(after + 4));
 
       pending.complete(const <String>[]);
       await tester.pumpAndSettle();
@@ -578,6 +612,108 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(BookCover), findsOneWidget);
+    });
+
+    testWidgets('the step body resizes gradually when the ring appears', (
+      tester,
+    ) async {
+      await _pumpOnboarding(tester, _library());
+      final body = find.byKey(const Key('onboarding-step-body'));
+      final before = tester.getRect(body).height;
+
+      await tester.tap(find.text('Tuck in'));
+      await tester.pump();
+      final atStart = tester.getRect(body).height;
+      await tester.pump(const Duration(milliseconds: 80));
+      final during = tester.getRect(body).height;
+      await tester.pumpAndSettle();
+      final after = tester.getRect(body).height;
+
+      expect(after, lessThan(before));
+      expect(atStart, closeTo(before, 1));
+      expect(during, greaterThan(after + 8));
+    });
+
+    testWidgets('onboarding fits a short landscape viewport', (tester) async {
+      tester.view.physicalSize = const Size(800, 360);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await _pumpOnboarding(tester, _library());
+
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text('Tuck in'));
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('let burrow find\nyour books'), findsOneWidget);
+    });
+
+    testWidgets('onboarding fits a small portrait with large text', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData.fromView(
+              tester.view,
+            ).copyWith(textScaler: const TextScaler.linear(1.3)),
+            child: OnboardingScreen(
+              library: _library(),
+              onDone: (_, {openBook}) {},
+              requestPermission: () async => true,
+              scanDevice: () async => const <String>[],
+              scanFolder: () async => const <String>[],
+              pickFile: () async => const <String>[],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text('Tuck in'));
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('cover fan announces the full imported count', (tester) async {
+      await _pumpOnboarding(
+        tester,
+        _StubLibrary(),
+        scanDevice: () async => [
+          '/books/a.epub',
+          '/books/b.epub',
+          '/books/c.epub',
+          '/books/d.epub',
+          '/books/e.epub',
+        ],
+      );
+      await tester.tap(find.text('Tuck in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find my books'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Scan documents'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BookCover), findsNWidgets(3));
+      final semantics = tester.widget<Semantics>(
+        find
+            .descendant(
+              of: find.byKey(const Key('imported-book-fan')),
+              matching: find.byType(Semantics),
+            )
+            .first,
+      );
+      expect(semantics.properties.label, '5 books added to your library');
     });
 
     testWidgets('permission page offers file and folder side by side', (

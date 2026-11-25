@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -152,7 +154,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             child: Column(
               children: [
                 _topBar(context),
-                _progressHeader(context),
+                if (shouldReduceMotion(context))
+                  _progressHeader(context)
+                else
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    clipBehavior: Clip.hardEdge,
+                    child: _progressHeader(context),
+                  ),
                 Expanded(
                   child: KeyedSubtree(
                     key: const Key('onboarding-step-body'),
@@ -183,11 +194,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                   ),
                 ),
-                if (_ctrl.isScanRunning)
-                  ScanStatusBar(
-                    completed: _ctrl.scanProgress,
-                    total: _ctrl.scanTotal,
-                  ),
+                _scanStatus(context),
                 _controls(context),
               ],
             ),
@@ -252,52 +259,65 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final duration = motionDuration(context, const Duration(milliseconds: 900));
     return ColoredBox(
       color: Burrow.onboardingSurface,
-      child: Stack(
-        children: [
-          TweenAnimationBuilder<AlignmentGeometry>(
-            tween: Tween<AlignmentGeometry>(
-              begin: Alignment.center,
-              end: const Alignment(0, -0.6),
-            ),
-            duration: duration,
-            curve: Easing.emphasizedDecelerate,
-            builder: (context, alignment, child) =>
-                Align(alignment: alignment, child: child),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _title(0),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontFamily: 'Fraunces',
-                    fontSize: 64,
-                    height: 1.0,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.5,
-                    color: Colors.black,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Short or split-screen viewports scroll the welcome rather than
+          // clipping the wordmark and artwork under the fixed CTA panel.
+          final canvasHeight = math.max(constraints.maxHeight, 340.0);
+          return SingleChildScrollView(
+            child: SizedBox(
+              width: constraints.maxWidth,
+              height: canvasHeight,
+              child: Stack(
+                children: [
+                  TweenAnimationBuilder<AlignmentGeometry>(
+                    tween: Tween<AlignmentGeometry>(
+                      begin: Alignment.center,
+                      end: const Alignment(0, -0.6),
+                    ),
+                    duration: duration,
+                    curve: Easing.emphasizedDecelerate,
+                    builder: (context, alignment, child) =>
+                        Align(alignment: alignment, child: child),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _title(0),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontFamily: 'Fraunces',
+                            fontSize: 64,
+                            height: 1.0,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.5,
+                            color: Colors.black,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          _subtitle(0),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Color(0xB3000000),
+                            fontSize: 15,
+                            height: 1.45,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  _subtitle(0),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Color(0xB3000000),
-                    fontSize: 15,
-                    height: 1.45,
+                  const Align(
+                    alignment: Alignment(0, 0.22),
+                    child: BookStackIllustration(
+                      key: Key('welcome-illustration'),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const Align(
-            alignment: Alignment(0, 0.22),
-            child: BookStackIllustration(
-              key: Key('welcome-illustration'),
-            ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -306,14 +326,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// fixed place and does not move when the headline or extras change.
   Widget _progressHeader(BuildContext context) {
     final i = _ctrl.currentPageIndex;
-    if (i == 0) return const SizedBox.shrink();
+    final viewportHeight = MediaQuery.sizeOf(context).height;
+    if (i == 0 || viewportHeight < 560) return const SizedBox.shrink();
+    final compact = viewportHeight < 700;
+    final ringSize = compact ? 104.0 : 144.0;
     return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 12),
+      padding: EdgeInsets.only(top: compact ? 4 : 8, bottom: compact ? 6 : 12),
       child: buildStage(
         context,
         progress: _stepProgress(i),
         active: _ctrl.isScanRunning && (i == 3 || i == 4),
         showCompletion: _ctrl.scanStatus == ScanStatus.done,
+        ringSize: ringSize,
+        strokeWidth: compact ? 12 : 16,
       ),
     );
   }
@@ -440,6 +465,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       recentBooks: books.length <= 3
           ? books
           : books.sublist(books.length - 3),
+      addedCount: _ctrl.added,
     );
   }
 
@@ -455,6 +481,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // -------------------------------------------------------------------------
   // Controls
   // -------------------------------------------------------------------------
+
+  /// The live scan strip grows and shrinks instead of taking its height in a
+  /// single frame, so the centered step content glides rather than jumping.
+  Widget _scanStatus(BuildContext context) {
+    final bar = _ctrl.isScanRunning
+        ? ScanStatusBar(
+            completed: _ctrl.scanProgress,
+            total: _ctrl.scanTotal,
+          )
+        : const SizedBox.shrink();
+    if (shouldReduceMotion(context)) return bar;
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      clipBehavior: Clip.hardEdge,
+      child: bar,
+    );
+  }
 
   /// Bottom action section in splash green, sized to its content so one CTA
   /// does not sit in a third of the screen of empty green.

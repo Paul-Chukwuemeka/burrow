@@ -13,12 +13,16 @@ class ImportBody extends StatelessWidget {
     required this.permissionDenied,
     this.onOpenSettings,
     this.recentBooks = const [],
+    this.addedCount = 0,
   });
 
   final ScanStatus scanStatus;
   final bool permissionDenied;
   final VoidCallback? onOpenSettings;
   final List<Book> recentBooks;
+
+  /// The real number added, which can exceed the three covers shown.
+  final int addedCount;
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +36,7 @@ class ImportBody extends StatelessWidget {
           children: [
             ImportedBookFan(
               books: recentBooks,
+              totalCount: addedCount,
               key: const Key('imported-book-fan'),
             ),
           ],

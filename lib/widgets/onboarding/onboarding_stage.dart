@@ -10,33 +10,43 @@ Widget buildStage(
   double? progress,
   bool active = false,
   bool showCompletion = false,
+  double ringSize = 144,
+  double strokeWidth = 16,
 }) {
-  if (active) return _activeCircle(context);
+  if (active) {
+    return _activeCircle(context, ringSize: ringSize, strokeWidth: strokeWidth);
+  }
   return _progressCircle(
     context,
     progress ?? 0,
     showCompletion: showCompletion,
+    ringSize: ringSize,
+    strokeWidth: strokeWidth,
   );
 }
 
-Widget _activeCircle(BuildContext context) {
+Widget _activeCircle(
+  BuildContext context, {
+  required double ringSize,
+  required double strokeWidth,
+}) {
   return Semantics(
     label: 'Scan in progress',
     child: RepaintBoundary(
       child: SizedBox(
         key: const Key('onboarding-progress'),
-        width: _ringSize,
-        height: _ringSize,
-        child: const Stack(
+        width: ringSize,
+        height: ringSize,
+        child: Stack(
           alignment: Alignment.center,
           children: [
             Positioned.fill(
               child: CircularProgressIndicator(
-                key: Key('onboarding-progress-arc'),
-                strokeWidth: 16,
+                key: const Key('onboarding-progress-arc'),
+                strokeWidth: strokeWidth,
                 strokeCap: StrokeCap.round,
                 color: Burrow.brandGreen,
-                backgroundColor: Color(0x332E6E4E),
+                backgroundColor: const Color(0x332E6E4E),
               ),
             ),
           ],
@@ -50,6 +60,8 @@ Widget _progressCircle(
   BuildContext context,
   double progress, {
   required bool showCompletion,
+  required double ringSize,
+  required double strokeWidth,
 }) {
   final value = progress.clamp(0.0, 1.0);
   final percent = (value * 100).round();
@@ -65,18 +77,18 @@ Widget _progressCircle(
       builder: (context, animated, _) => RepaintBoundary(
         child: SizedBox(
           key: const Key('onboarding-progress'),
-          width: _ringSize,
-          height: _ringSize,
+          width: ringSize,
+          height: ringSize,
           child: Stack(
             alignment: Alignment.center,
             children: [
-              // Positioned.fill makes the ring take the full 144dp. Without it
+              // Positioned.fill makes the ring take the full size. Without it
               // the indicator falls back to its 36dp minimum.
               Positioned.fill(
                 child: CircularProgressIndicator(
                   key: const Key('onboarding-progress-arc'),
                   value: animated,
-                  strokeWidth: 16,
+                  strokeWidth: strokeWidth,
                   strokeCap: StrokeCap.round,
                   color: Burrow.brandGreen,
                   backgroundColor: Burrow.brandGreen.withValues(alpha: 0.2),
@@ -85,7 +97,7 @@ Widget _progressCircle(
               // The check lands only once the arc has closed the full circle
               // and the caller confirms the flow actually completed.
               if (showCompletion && animated >= 0.999)
-                _completionCheck(context),
+                _completionCheck(context, ringSize),
             ],
           ),
         ),
@@ -94,10 +106,8 @@ Widget _progressCircle(
   );
 }
 
-const double _ringSize = 144;
-
 /// Fills the circle and pops a check into its centre when the arc completes.
-Widget _completionCheck(BuildContext context) {
+Widget _completionCheck(BuildContext context, double ringSize) {
   return TweenAnimationBuilder<double>(
     tween: Tween<double>(begin: 0, end: 1),
     duration: motionDuration(context, const Duration(milliseconds: 420)),
@@ -109,13 +119,17 @@ Widget _completionCheck(BuildContext context) {
     child: Container(
       key: const Key('onboarding-complete-check'),
       // Overlap the stroke's inner edge so the fill and ring read as one disc.
-      width: _ringSize - 12,
-      height: _ringSize - 12,
+      width: ringSize - 12,
+      height: ringSize - 12,
       decoration: const BoxDecoration(
         color: Burrow.brandGreen,
         shape: BoxShape.circle,
       ),
-      child: const Icon(Icons.check_rounded, size: 56, color: Colors.white),
+      child: Icon(
+        Icons.check_rounded,
+        size: ringSize * 0.39,
+        color: Colors.white,
+      ),
     ),
   );
 }
