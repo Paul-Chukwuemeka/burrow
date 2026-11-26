@@ -41,6 +41,29 @@ void main() {
     );
   });
 
+  testWidgets('FAB background animates with the rotation', (t) async {
+    final lib = LibraryService()..debugAddAll([_fakeBook('a')]);
+    addTearDown(lib.dispose);
+    await _pumpLibrary(t, lib);
+
+    final fab = find.ancestor(
+      of: find.byType(AnimatedRotation),
+      matching: find.byType(FloatingActionButton),
+    );
+    Color background() => t.widget<FloatingActionButton>(fab).backgroundColor!;
+
+    final start = background();
+    await t.tap(find.byTooltip('Add book'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    final mid = background();
+    await t.pumpAndSettle();
+    final end = background();
+
+    expect(mid, isNot(start));
+    expect(mid, isNot(end));
+  });
+
   testWidgets('opening the menu blurs the backdrop instead of dimming it', (
     t,
   ) async {

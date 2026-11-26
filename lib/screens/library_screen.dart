@@ -2745,22 +2745,37 @@ class _LibraryScreenState extends State<LibraryScreen>
           ],
           const SizedBox(height: 12),
         ],
-        FloatingActionButton(
-          onPressed: _busy ? null : () => setState(() => _fabOpen = !_fabOpen),
-          tooltip: _fabOpen ? 'Close add-book actions' : 'Add book',
-          backgroundColor: _fabOpen ? scheme.primary : scheme.primaryContainer,
-          foregroundColor: _fabOpen
-              ? scheme.onPrimary
-              : scheme.onPrimaryContainer,
-          shape: RoundedRectangleBorder(borderRadius: Burrow.r(Burrow.shapeLg)),
-          child: AnimatedRotation(
-            turns: _fabOpen ? 0.125 : 0,
-            duration: motionDuration(
-              context,
-              const Duration(milliseconds: 300),
+        TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: 0, end: _fabOpen ? 1 : 0),
+          duration: motionDuration(context, const Duration(milliseconds: 300)),
+          curve: Easing.emphasizedDecelerate,
+          builder: (context, t, _) => FloatingActionButton(
+            onPressed: _busy
+                ? null
+                : () => setState(() => _fabOpen = !_fabOpen),
+            tooltip: _fabOpen ? 'Close add-book actions' : 'Add book',
+            backgroundColor: Color.lerp(
+              scheme.primaryContainer,
+              scheme.primary,
+              t,
             ),
-            curve: Easing.emphasizedDecelerate,
-            child: const Icon(Icons.add_rounded, size: 28),
+            foregroundColor: Color.lerp(
+              scheme.onPrimaryContainer,
+              scheme.onPrimary,
+              t,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: Burrow.r(Burrow.shapeLg),
+            ),
+            child: AnimatedRotation(
+              turns: _fabOpen ? 0.125 : 0,
+              duration: motionDuration(
+                context,
+                const Duration(milliseconds: 300),
+              ),
+              curve: Easing.emphasizedDecelerate,
+              child: const Icon(Icons.add_rounded, size: 28),
+            ),
           ),
         ),
       ],
