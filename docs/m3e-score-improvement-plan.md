@@ -74,29 +74,57 @@ warnings and informational lints. The filter-chip regression remains red at
 
 ---
 
-## Phase 1 — Remove core accessibility barriers
+## Phase 1 — Remove core accessibility barriers ✓ Complete (2026-11-26)
 
 **Why now:** Text scaling and touch targets affect the primary library workflow and are the clearest M3E quality failures.
 
 ### Work
 
-- [ ] Make every filter chip’s actual interactive Material surface at least 48×48dp. Update `lib/widgets/pill_chip.dart` and retain the existing regression test.
-- [ ] Audit app-bar actions, reader controls, selection controls, toast actions, and custom `GestureDetector` actions. Give each a 48dp Android hit area or a documented platform-appropriate equivalent.
-- [ ] Change `lib/main.dart` so the app preference composes with, rather than replaces, the system text scaler.
-- [ ] Remove `TextScaler.noScaling` from library metadata in `lib/widgets/book_card.dart`; redesign card/list geometry so title, author, and progress remain available at enlarged text.
-- [ ] Verify custom selectable surfaces expose role, name, state, and action. Add selected semantics to theme cards and other custom selectors; ensure transient feedback is announced appropriately.
-- [ ] Ensure all explicit button and press animations honor `MediaQuery.disableAnimations`, including the shared expressive button theme.
+- [x] Make every filter chip’s actual interactive Material surface at least 48×48dp. Update `lib/widgets/pill_chip.dart` and retain the existing regression test.
+- [x] Audit app-bar actions, reader controls, selection controls, toast actions, and custom `GestureDetector` actions. Give each a 48dp Android hit area or a documented platform-appropriate equivalent.
+- [x] Change `lib/main.dart` so the app preference composes with, rather than replaces, the system text scaler.
+- [x] Remove `TextScaler.noScaling` from library metadata in `lib/widgets/book_card.dart`; redesign card/list geometry so title, author, and progress remain available at enlarged text.
+- [x] Verify custom selectable surfaces expose role, name, state, and action. Add selected semantics to theme cards and other custom selectors; ensure transient feedback is announced appropriately.
+- [x] Ensure all explicit button and press animations honor `MediaQuery.disableAnimations`, including the shared expressive button theme.
 
 ### Goal at the end of Phase 1
 
 A user can browse, filter, search, import, and open a book with enlarged system text, reduced motion, TalkBack, or touch input without losing a control, state, or essential label.
 
+### Progress log
+
+- **2026-11-26:** `PillChip` is a Material `FilterChip` whose surface is
+  pinned to 48dp tall with explicit padding and standard density, so the
+  ambient `ChipTheme` cannot shrink it. The existing regression test passes.
+- **2026-11-26:** Small targets raised: selection toolbar buttons are 48dp
+  and the row wraps instead of scaling down; reader brightness controls and
+  issue navigation buttons are 48dp; genre and collection chips in book info
+  get a 48dp `withMinTouchTarget` hit box; the expandable description exposes
+  button semantics.
+- **2026-11-26:** `lib/theme/ui_text_scale.dart` composes the stored app
+  preference with the live system scaler, including non-linear system
+  scalers. `main.dart` uses it in place of replacing the scaler.
+- **2026-11-26:** Book cards no longer suppress text scaling. Grid titles may
+  wrap to two lines and both grid and list cards take their natural text
+  height. The placeholder cover keeps fixed illustration type because its
+  title is repeated as scaled metadata and in the card semantics.
+- **2026-11-26:** `burrowTheme(..., reduceMotion:)` collapses the press
+  animation for filled, outlined, text, elevated, and icon buttons; the app
+  passes `MediaQuery.disableAnimations`. Shared press animations elsewhere
+  (cards, theme cards, toast, splash, FAB, reader chrome) already used the
+  `motionDuration` helper.
+- **2026-11-26:** The library sort/layout header wraps at large text instead
+  of overflowing; theme cards already exposed button/selected semantics and
+  now have tests for it.
+
 ### Exit checks
 
-- `flutter test test/widget_test.dart --plain-name 'filter chips meet the 48dp minimum target'` passes.
-- Widget tests cover 200% text scale for populated grid and list library states.
-- Widget tests cover `disableAnimations` for shared buttons and at least one selected custom control.
-- Manual Android pass: TalkBack announces book actions, selected theme/filter states, busy status, and errors; no common action is smaller than 48dp.
+- [x] `flutter test test/widget_test.dart --plain-name 'filter chips meet the 48dp minimum target'` passes.
+- [x] Widget tests cover 200% text scale for populated grid and list library states (`test/library_text_scale_test.dart`) and both card shapes (`test/book_card_text_scale_test.dart`).
+- [x] Widget tests cover `disableAnimations` for shared buttons (`test/expressive_buttons_test.dart`) and the selected theme card (`test/theme_picker_test.dart`).
+- [ ] Manual Android pass: not run in this environment (no device attached). The
+  automated semantics and target tests stand in for it; record a device pass
+  before release.
 
 ---
 
