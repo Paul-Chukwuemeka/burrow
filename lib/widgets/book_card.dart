@@ -441,9 +441,17 @@ class _PressableScaleState extends State<PressableScale> {
   @override
   Widget build(BuildContext context) {
     return Listener(
-      onPointerDown: (_) => setState(() => _down = true),
-      onPointerUp: (_) => setState(() => _down = false),
-      onPointerCancel: (_) => setState(() => _down = false),
+      // A pointer sequence can outlive its widget if the tree changes
+      // mid-gesture; never call setState on a disposed state.
+      onPointerDown: (_) {
+        if (mounted) setState(() => _down = true);
+      },
+      onPointerUp: (_) {
+        if (mounted) setState(() => _down = false);
+      },
+      onPointerCancel: (_) {
+        if (mounted) setState(() => _down = false);
+      },
       child: AnimatedScale(
         scale: _down ? 0.96 : 1,
         duration: motionDuration(context, MotionTokens.spatialFast),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../theme/motion.dart';
@@ -33,6 +35,9 @@ class _ChipMotionGroupState extends State<ChipMotionGroup> {
   int _origin = -1;
 
   void _pulse(int index) {
+    // The rebuild must keep each child element alive: a pointer-down starts a
+    // gesture sequence, and disposing the child here would leave a pointer-up
+    // routed to a dead listener.
     setState(() {
       _origin = index;
       _tick++;
@@ -50,7 +55,7 @@ class _ChipMotionGroupState extends State<ChipMotionGroup> {
             key: ValueKey('chip-motion-$i'),
             behavior: HitTestBehavior.translucent,
             onPointerDown: (_) => _pulse(i),
-            child: _ChipPulse(
+            child: ChipPulse(
               tick: _tick,
               delay: _tick == 0
                   ? Duration.zero
@@ -63,8 +68,13 @@ class _ChipMotionGroupState extends State<ChipMotionGroup> {
   }
 }
 
-class _ChipPulse extends StatelessWidget {
-  const _ChipPulse({
+/// Stable pulse wrapper for one chip in a [ChipMotionGroup].
+///
+/// The controller lives for as long as the chip does, so a rebuild during a
+/// pointer sequence never replaces the child with a new stateful subtree.
+class ChipPulse extends StatefulWidget {
+  const ChipPulse({
+    super.key,
     required this.tick,
     required this.delay,
     required this.child,
@@ -75,21 +85,60 @@ class _ChipPulse extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    if (tick == 0) return child;
+  State<ChipPulse> createState() => _ChipPulseState();
+}
 
-    final total = MotionTokens.spatialDefault + delay;
-    final start = delay.inMilliseconds / total.inMilliseconds;
-    return TweenAnimationBuilder<double>(
-      // A new key replays the tween on every tap, including a repeated tap on
-      // the same chip.
-      key: ValueKey(tick),
-      tween: Tween<double>(begin: 1.06, end: 1),
-      duration: motionDuration(context, total),
-      curve: Interval(start, 1, curve: Curves.easeOutBack),
-      builder: (context, scale, child) =>
-          Transform.scale(scale: scale, child: child),
-      child: child,
+class _ChipPulseState extends State<ChipPulse>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final CurvedAnimation _curve;
+  late final Animation<double> _scale;
+  Timer? _delayTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: Duration.zero,
+      value: 1,
+    );
+    _curve = CurvedAnimation(parent: _controller, curve: Curves.easeOutBack);
+    _scale = Tween<double>(begin: 1.06, end: 1).animate(_curve);
+  }
+
+  @override
+  void didUpdateWidget(covariant ChipPulse oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.tick == oldWidget.tick || widget.tick == 0) return;
+
+    _delayTimer?.cancel();
+    final duration = motionDuration(context, MotionTokens.spatialDefault);
+    _controller.duration = duration;
+    if (widget.delay > Duration.zero && duration > Duration.zero) {
+      _delayTimer = Timer(widget.delay, () {
+        if (mounted) _controller.forward(from: 0);
+      });
+    } else {
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _delayTimer?.cancel();
+    _curve.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) =>
+          Transform.scale(scale: _scale.value, child: child),
+      child: widget.child,
     );
   }
 }
