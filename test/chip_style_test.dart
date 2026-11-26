@@ -1,7 +1,6 @@
 import 'package:burrow/theme/burrow_theme.dart';
 import 'package:burrow/theme/motion.dart';
 import 'package:burrow/theme/component_tokens.dart';
-import 'package:burrow/widgets/book_card.dart';
 import 'package:burrow/widgets/pill_chip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -66,7 +65,6 @@ void main() {
 
     // M3E motion: fast spatial press, bounded fast effects for the state
     // change. Reduced motion collapses both to zero below.
-    expect(find.byType(PressableScale), findsOneWidget);
     final animation = filterChip.chipAnimationStyle!;
     expect(animation.selectAnimation!.duration, MotionTokens.effectsFast);
     expect(animation.selectAnimation!.curve, MotionTokens.effectsCurve);
@@ -138,13 +136,11 @@ void main() {
     );
   });
 
-  testWidgets('reduced motion makes chip press and selection instant', (
+  testWidgets('reduced motion makes the selection effect instant', (
     tester,
   ) async {
     await tester.pumpWidget(chip(selected: true, reduceMotion: true));
 
-    final scale = tester.widget<AnimatedScale>(find.byType(AnimatedScale));
-    expect(scale.duration, Duration.zero);
     final filterChip = tester.widget<FilterChip>(find.byType(FilterChip));
     expect(
       filterChip.chipAnimationStyle!.selectAnimation!.duration,

@@ -1,16 +1,20 @@
-import 'dart:async';
-
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 
-import '../theme/motion.dart';
+import '../theme/chip_springs.dart';
 
-/// A chip row whose selection sends a small bounce through nearby chips.
+/// A chip row with spring-driven press feedback.
 ///
-/// The tapped chip answers immediately. Its neighbours settle with a short
-/// stagger, so the change reads as a local wave instead of an isolated state
-/// flip. This is a Burrow adaptation of M3 Expressive spatial motion: the
-/// M3 easing tokens are bounded, while this uses a deliberately small
-/// overshoot on a transform only. Labels and hit boxes never move.
+/// The pressed chip contracts quickly, neighbours nudge slightly, and release
+/// uses a bouncy spatial spring that carries the current velocity, so rapid
+/// taps continue smoothly instead of snapping. This is a Burrow adaptation of
+/// M3 Expressive spring motion, not an official chip specification.
+///
+/// Press tracking is pointer based and intentionally strict: one primary
+/// pointer at a time, cancelled on scroll, ignored for secondary buttons.
+/// Keyboard and screen-reader activation still changes the native chip
+/// selection; it does not drive this pointer press animation.
 class ChipMotionGroup extends StatefulWidget {
   const ChipMotionGroup({
     super.key,
@@ -28,20 +32,56 @@ class ChipMotionGroup extends StatefulWidget {
 }
 
 class _ChipMotionGroupState extends State<ChipMotionGroup> {
-  static const _staggerStep = Duration(milliseconds: 35);
+  static const _pressedScale = 0.94;
+  static const _neighbourScale = 0.015;
   static const _maxNeighbours = 3;
 
-  int _tick = 0;
-  int _origin = -1;
+  int? _pointer;
+  int? _pressed;
+  Offset? _pressOrigin;
 
-  void _pulse(int index) {
-    // The rebuild must keep each child element alive: a pointer-down starts a
-    // gesture sequence, and disposing the child here would leave a pointer-up
-    // routed to a dead listener.
+  void _down(PointerDownEvent event, int index) {
+    if (_pointer != null) return; // One pointer owns the press.
+    if (event.kind == PointerDeviceKind.mouse &&
+        event.buttons != kPrimaryButton) {
+      return;
+    }
     setState(() {
-      _origin = index;
-      _tick++;
+      _pointer = event.pointer;
+      _pressed = index;
+      _pressOrigin = event.position;
     });
+  }
+
+  void _move(PointerMoveEvent event) {
+    if (event.pointer != _pointer || _pressOrigin == null) return;
+    // A drag belongs to the scroll view, not to a press.
+    if ((event.position - _pressOrigin!).distance > kTouchSlop) {
+      _release(event.pointer);
+    }
+  }
+
+  void _up(PointerEvent event) {
+    if (event.pointer == _pointer) _release(event.pointer);
+  }
+
+  void _release(int pointer) {
+    setState(() {
+      _pointer = null;
+      _pressed = null;
+      _pressOrigin = null;
+    });
+  }
+
+  double _targetFor(int index) {
+    final pressed = _pressed;
+    if (pressed == null) return 1;
+    final distance = (index - pressed).abs();
+    if (distance == 0) return _pressedScale;
+    if (distance <= _maxNeighbours) {
+      return 1 - _neighbourScale / distance;
+    }
+    return 1;
   }
 
   @override
@@ -54,12 +94,12 @@ class _ChipMotionGroupState extends State<ChipMotionGroup> {
           Listener(
             key: ValueKey('chip-motion-$i'),
             behavior: HitTestBehavior.translucent,
-            onPointerDown: (_) => _pulse(i),
-            child: ChipPulse(
-              tick: _tick,
-              delay: _tick == 0
-                  ? Duration.zero
-                  : _staggerStep * (i - _origin).abs().clamp(0, _maxNeighbours),
+            onPointerDown: (event) => _down(event, i),
+            onPointerMove: _move,
+            onPointerUp: _up,
+            onPointerCancel: _up,
+            child: ChipSpringScale(
+              target: _targetFor(i),
               child: widget.children[i],
             ),
           ),
@@ -68,66 +108,55 @@ class _ChipMotionGroupState extends State<ChipMotionGroup> {
   }
 }
 
-/// Stable pulse wrapper for one chip in a [ChipMotionGroup].
-///
-/// The controller lives for as long as the chip does, so a rebuild during a
-/// pointer sequence never replaces the child with a new stateful subtree.
-class ChipPulse extends StatefulWidget {
-  const ChipPulse({
+/// Spring scale for one chip. The controller lives as long as the chip, so a
+/// rebuild during a pointer sequence never replaces the child subtree.
+class ChipSpringScale extends StatefulWidget {
+  const ChipSpringScale({
     super.key,
-    required this.tick,
-    required this.delay,
+    required this.target,
     required this.child,
   });
 
-  final int tick;
-  final Duration delay;
+  final double target;
   final Widget child;
 
   @override
-  State<ChipPulse> createState() => _ChipPulseState();
+  State<ChipSpringScale> createState() => _ChipSpringScaleState();
 }
 
-class _ChipPulseState extends State<ChipPulse>
+class _ChipSpringScaleState extends State<ChipSpringScale>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final CurvedAnimation _curve;
-  late final Animation<double> _scale;
-  Timer? _delayTimer;
+  late final AnimationController _controller = AnimationController.unbounded(
+    vsync: this,
+    value: 1,
+  );
 
   @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: Duration.zero,
-      value: 1,
-    );
-    _curve = CurvedAnimation(parent: _controller, curve: Curves.easeOutBack);
-    _scale = Tween<double>(begin: 1.06, end: 1).animate(_curve);
-  }
-
-  @override
-  void didUpdateWidget(covariant ChipPulse oldWidget) {
+  void didUpdateWidget(covariant ChipSpringScale oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.tick == oldWidget.tick || widget.tick == 0) return;
+    if (widget.target == oldWidget.target) return;
 
-    _delayTimer?.cancel();
-    final duration = motionDuration(context, MotionTokens.spatialDefault);
-    _controller.duration = duration;
-    if (widget.delay > Duration.zero && duration > Duration.zero) {
-      _delayTimer = Timer(widget.delay, () {
-        if (mounted) _controller.forward(from: 0);
-      });
-    } else {
-      _controller.forward(from: 0);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+      _controller.value = widget.target;
+      return;
     }
+
+    final spring = widget.target < oldWidget.target
+        ? ChipSprings.pressIn
+        : ChipSprings.release;
+    _controller.animateWith(
+      SpringSimulation(
+        spring,
+        _controller.value,
+        widget.target,
+        _controller.velocity,
+      ),
+    );
   }
 
   @override
   void dispose() {
-    _delayTimer?.cancel();
-    _curve.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -137,7 +166,7 @@ class _ChipPulseState extends State<ChipPulse>
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) =>
-          Transform.scale(scale: _scale.value, child: child),
+          Transform.scale(scale: _controller.value, child: child),
       child: widget.child,
     );
   }

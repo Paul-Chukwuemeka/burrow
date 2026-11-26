@@ -75,10 +75,13 @@ named tokens live in `lib/theme/motion.dart`:
   `Easing.standardDecelerate`, which does not overshoot near text.
 - Container and sheet movement uses the standard and emphasized durations.
 
-`ChipMotionGroup` adds a Burrow-specific neighbour wave: a tap sends a
-1.06-to-1 scale pulse through nearby chips with a 35ms stagger, using
-`Curves.easeOutBack` on a transform only. Labels and hit boxes do not move,
-and this is a labelled custom adaptation rather than an official M3 token.
+`ChipMotionGroup` drives chip presses with `SpringSimulation` from
+`lib/theme/chip_springs.dart`. Press-in is a fast, critically damped spring,
+so the chip contracts under the finger. Release is a spatial spring that
+carries the current velocity and overshoots slightly before settling. Nearby
+chips nudge with the same spring. Labels and hit boxes do not move. The
+stiffness and ratio values are a labelled Burrow adaptation of the M3
+Expressive spring roles, not an official Flutter MotionScheme.
 
 `motionDuration(context, duration)` collapses any of these to zero when
 `MediaQuery.disableAnimations` is set. The chip's `ChipAnimationStyle` and
