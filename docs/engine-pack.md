@@ -1,16 +1,19 @@
 # On-demand native engine pack
 
-The release APK is about 30 to 36 MB. The three large native libraries are not
-in the APK. They are downloaded as one ZIP per ABI on first launch, verified by
-SHA-256, extracted to app storage, and loaded from there.
+The two large speech libraries are not in the APK. They are downloaded as one
+ZIP per ABI on first launch, verified by SHA-256, extracted to app storage, and
+loaded from there.
 
 The pack contains:
 
-- `librust_lib_burrow.so`, the G2P and JNI frontend
 - `libsherpa-onnx-jni.so`, the Piper fallback engine
 - `libonnxruntime.so`, the Paradee engine runtime
 
-The small `libonnxruntime4j_jni.so` wrapper stays in the APK.
+The Rust content engine (`librust_lib_burrow.so`) and the small
+`libonnxruntime4j_jni.so` wrapper stay in the APK. Reading must not depend on
+the download: if the pack is missing or the server is offline, EPUB, TXT,
+comic and PDF opens still work, and only neural read-aloud falls back to the
+system voice.
 
 ## Serving
 
@@ -21,9 +24,9 @@ clear-text traffic is limited to `192.168.1.20` and `10.0.2.2` in
 `res/xml/network_security_config.xml`. Point the constant at an HTTPS host for
 a real deployment and tighten that rule.
 
-While the pack is missing, reading falls back to system TTS. A failed download
-or a hash mismatch leaves the app usable with system TTS, and the next launch
-tries again.
+While the pack is missing, read-aloud falls back to system TTS. A failed
+download or a hash mismatch leaves the app usable for both reading and system
+TTS, and the next launch tries again.
 
 ## Rebuilding the packs
 

@@ -39,9 +39,11 @@ data class EngineManifest(val version: Int, val packs: Map<String, PackInfo>) {
 /**
  * Downloads and unpacks the native speech libraries on first neural use.
  *
- * The APK ships only the small Java JNI wrappers. The large libraries live in
- * one ZIP per ABI, pinned by a SHA-256 in the manifest. System TTS stays
- * available while the pack is missing or being downloaded.
+ * The large speech libraries live in one ZIP per ABI, pinned by a SHA-256 in
+ * the manifest. The Rust library is not part of the pack: it is the only
+ * content parser, ships in the APK, and is loaded from there when the pack is
+ * missing. System TTS stays available while the pack is missing or being
+ * downloaded.
  */
 class EnginePackManager(
     private val context: Context,
@@ -79,10 +81,11 @@ class EnginePackManager(
         return extracted && isReady()
     }
 
-    /** Absolute paths, for the Dart FFI loader and [loadLibrary]. */
+    /** Absolute paths of the downloaded speech libraries. */
     fun paths(): Map<String, String> =
         LIBRARIES.associateWith { File(libDir, it).absolutePath }
 
+    /** Loads a pack library, or the APK copy when the pack does not carry it. */
     fun loadLibrary(name: String) {
         val path = File(libDir, name)
         if (path.isFile) {
@@ -140,15 +143,16 @@ class EnginePackManager(
         private const val TAG = "EnginePack"
         const val DEFAULT_BASE_URL = "http://192.168.1.20:8000/"
         const val MANIFEST = "engine-packs.txt"
+        /** Libraries that the downloaded pack must contain. */
         val LIBRARIES = listOf(
-            "librust_lib_burrow.so",
             "libsherpa-onnx-jni.so",
             "libonnxruntime.so",
         )
+        private const val BUNDLED_RUST_LIBRARY = "librust_lib_burrow.so"
         private val LOAD_ORDER = listOf(
             "libonnxruntime.so",
             "libsherpa-onnx-jni.so",
-            "librust_lib_burrow.so",
+            BUNDLED_RUST_LIBRARY,
         )
 
         @Volatile
