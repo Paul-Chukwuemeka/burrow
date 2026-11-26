@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../theme/burrow_tokens.dart';
+import '../theme/component_tokens.dart';
+
 /// A compact Material filter chip used for filter and sort controls.
 class PillChip extends StatelessWidget {
   const PillChip({
@@ -22,13 +25,16 @@ class PillChip extends StatelessWidget {
       selected: selected,
       onSelected: (_) => onTap(),
       showCheckmark: true,
-      // Pin the chip's geometry instead of inheriting the ambient ChipTheme.
-      // Material's default chip is 32dp tall before theme padding, which can
-      // fall below the 48dp touch minimum. These values make the actual
-      // Material surface 48dp tall in every theme.
+      // A compact rounded rectangle with a leading check when selected. The
+      // visual face is smaller than the tap target, so chips read like the
+      // rest of the filter controls without shrinking the hit box.
+      shape: RoundedRectangleBorder(
+        borderRadius: Burrow.r(BurrowComponents.chip),
+      ),
       visualDensity: VisualDensity.standard,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
       padding: EdgeInsets.zero,
-      labelPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
       avatar: icon == null ? null : Icon(icon, size: 18),
       label: Text(label, overflow: TextOverflow.ellipsis),
       selectedColor: scheme.secondaryContainer,
@@ -40,12 +46,12 @@ class PillChip extends StatelessWidget {
         fontWeight: FontWeight.w700,
         fontSize: 13,
         letterSpacing: 0.15,
-        color: selected
-            ? scheme.onSecondaryContainer
-            : scheme.onSurfaceVariant,
+        color: selected ? scheme.onSecondaryContainer : scheme.onSurfaceVariant,
       ),
       side: BorderSide(
-        color: selected ? scheme.secondaryContainer : scheme.outline,
+        color: selected
+            ? scheme.secondaryContainer
+            : scheme.outline.withValues(alpha: 0.6),
       ),
     );
   }

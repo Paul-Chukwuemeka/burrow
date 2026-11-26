@@ -680,11 +680,31 @@ void main() {
 
       // Format section in the filter sheet.
       for (final label in ['All formats', 'EPUB', 'TXT', 'PDF', 'CBZ', 'CBR']) {
-        final chipMaterial = find
-            .ancestor(of: find.text(label), matching: find.byType(Material))
+        final chip = find
+            .ancestor(of: find.text(label), matching: find.byType(FilterChip))
             .first;
-        final size = tester.getSize(chipMaterial);
-        expect(size.height, greaterThanOrEqualTo(48), reason: '$label chip');
+        final hit = tester.getSize(chip);
+        expect(
+          hit.height,
+          greaterThanOrEqualTo(48),
+          reason: '$label chip tap target',
+        );
+        expect(
+          hit.width,
+          greaterThanOrEqualTo(48),
+          reason: '$label chip tap target',
+        );
+
+        // The visible chip is a compact rounded rectangle inside that 48dp
+        // target, like the rest of Burrow's filter controls.
+        final chipMaterial = find
+            .descendant(of: chip, matching: find.byType(Material))
+            .first;
+        expect(
+          tester.getSize(chipMaterial).height,
+          lessThan(42),
+          reason: '$label visual chip should not fill the whole hit box',
+        );
       }
     });
 

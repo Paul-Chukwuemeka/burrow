@@ -1,0 +1,78 @@
+import 'package:burrow/theme/burrow_theme.dart';
+import 'package:burrow/theme/component_tokens.dart';
+import 'package:burrow/widgets/pill_chip.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  Widget chip({required bool selected}) => MaterialApp(
+    theme: burrowTheme(
+      ColorScheme.fromSeed(
+        seedColor: const Color(0xFF2E6E4E),
+        brightness: Brightness.dark,
+      ),
+    ),
+    home: Scaffold(
+      body: Center(
+        child: PillChip(
+          label: selected ? 'All formats' : 'EPUB',
+          selected: selected,
+          onTap: () {},
+        ),
+      ),
+    ),
+  );
+
+  testWidgets('chips keep a 48dp target with a compact rounded face', (
+    tester,
+  ) async {
+    await tester.pumpWidget(chip(selected: true));
+
+    final filterChip = tester.widget<FilterChip>(find.byType(FilterChip));
+    expect(filterChip.showCheckmark, isTrue);
+
+    final hit = tester.getSize(find.byType(FilterChip));
+    expect(hit.height, greaterThanOrEqualTo(48));
+    expect(hit.width, greaterThanOrEqualTo(48));
+
+    final material = tester.widget<Material>(
+      find.descendant(
+        of: find.byType(FilterChip),
+        matching: find.byType(Material),
+      ),
+    );
+    final shape = material.shape! as RoundedRectangleBorder;
+    expect(
+      shape.borderRadius,
+      BorderRadius.circular(BurrowComponents.chip),
+      reason: 'chip radius should be the chip component alias',
+    );
+    expect(
+      tester.getSize(
+        find.descendant(
+          of: find.byType(FilterChip),
+          matching: find.byType(Material),
+        ),
+      ).height,
+      lessThan(42),
+    );
+  });
+
+  testWidgets('an unselected chip uses the same compact geometry', (
+    tester,
+  ) async {
+    await tester.pumpWidget(chip(selected: false));
+
+    final hit = tester.getSize(find.byType(FilterChip));
+    expect(hit.height, greaterThanOrEqualTo(48));
+    expect(
+      tester.getSize(
+        find.descendant(
+          of: find.byType(FilterChip),
+          matching: find.byType(Material),
+        ),
+      ).height,
+      lessThan(42),
+    );
+  });
+}

@@ -42,7 +42,8 @@ work below is real and measured; the score stops where the evidence stops.
 
 ### Accessibility
 
-- Filter chips are 48dp Material surfaces in every theme.
+- Filter chips have compact 8dp-rounded faces inside 48dp tap targets in
+  every theme.
 - Reader brightness, issue navigation, selection toolbar, metadata chips,
   toast actions, and theme dots clear 48dp.
 - App and system text scales compose; book metadata scales to 200 percent in

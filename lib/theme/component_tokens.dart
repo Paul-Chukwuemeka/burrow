@@ -6,8 +6,9 @@ import 'burrow_tokens.dart';
 /// scale themselves. Changing a component's geometry then happens in one
 /// place, and a reviewer can see why two surfaces differ.
 abstract final class BurrowComponents {
-  /// Filter and choice chips.
-  static const double chip = Burrow.shapeSm;
+  /// Filter and choice chips. The M3 small chip step, kept compact so the
+  /// chip reads as a rounded rectangle rather than a pill.
+  static const double chip = 8;
 
   /// Grid and list book cards, menu rows, reader rows.
   static const double card = Burrow.shapeMd;

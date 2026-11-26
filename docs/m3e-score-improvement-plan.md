@@ -93,9 +93,10 @@ A user can browse, filter, search, import, and open a book with enlarged system 
 
 ### Progress log
 
-- **2026-11-26:** `PillChip` is a Material `FilterChip` whose surface is
-  pinned to 48dp tall with explicit padding and standard density, so the
-  ambient `ChipTheme` cannot shrink it. The existing regression test passes.
+- **2026-11-26:** `PillChip` is a Material `FilterChip` with an 8dp rounded face and a
+  48dp padded tap target. Its leading check and tonal selected fill match
+  the chip reference. The regression test now measures the hit box and the
+  compact visual chip separately.
 - **2026-11-26:** Small targets raised: selection toolbar buttons are 48dp
   and the row wraps instead of scaling down; reader brightness controls and
   issue navigation buttons are 48dp; genre and collection chips in book info

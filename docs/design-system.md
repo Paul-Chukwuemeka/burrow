@@ -24,7 +24,7 @@ exception.
 
 | Component | Alias | Value |
 | --- | --- | --- |
-| Filter chip | `BurrowComponents.chip` | 12 |
+| Filter chip | `BurrowComponents.chip` | 8 |
 | Grid/list card, menu row | `BurrowComponents.card` | 16 |
 | Hero card, search field | `BurrowComponents.heroCard` | 28 |
 | FAB | `BurrowComponents.fab` | 28 |
@@ -49,7 +49,7 @@ Reader fonts are a separate, product-specific choice.
 
 | Component | Class | Intent | Semantics | Motion |
 | --- | --- | --- | --- | --- |
-| `FilterChip` via `PillChip` | Native M3, configured | Filter and sort | Native selected state, 48dp surface | Theme-managed |
+| `FilterChip` via `PillChip` | Native M3, configured | Filter and sort | Native selected state, compact rounded face inside a 48dp tap target | Theme-managed |
 | Common and icon buttons | Native M3 + shared `ButtonStyle` | Primary and secondary actions | Native button role and label | Round-to-square press morph, `MotionTokens`/`motionDuration`, instant under reduced motion |
 | `BookCard` / `BookListCard` | Custom layout around M3 `Material` + `InkWell` | Library browsing | Merged button label with title, author, progress; cover art excluded | `PressableScale`, instant under reduced motion |
 | `BookSupportingPane` | Custom | Expanded-window book inspection | Header semantics, native buttons | None |
