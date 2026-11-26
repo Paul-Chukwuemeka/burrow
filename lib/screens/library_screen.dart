@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -1802,19 +1803,19 @@ class _LibraryScreenState extends State<LibraryScreen>
               Positioned.fill(
                 child: IgnorePointer(
                   ignoring: !_fabOpen,
-                  child: AnimatedOpacity(
-                    opacity: _fabOpen ? 1 : 0,
-                    duration: motionDuration(context, const Duration(milliseconds: 220)),
-                    curve: Curves.easeOut,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.scrim.withValues(alpha: 0.45),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => _fabOpen = false),
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween<double>(begin: 0, end: _fabOpen ? 1 : 0),
+                      duration: motionDuration(
+                        context,
+                        const Duration(milliseconds: 240),
                       ),
-                      child: GestureDetector(
-                        onTap: () => setState(() => _fabOpen = false),
-                      ),
+                      curve: Curves.easeOut,
+                      builder: (context, strength, _) => strength == 0
+                          ? const SizedBox.expand()
+                          : _FabBlurScrim(strength: strength),
                     ),
                   ),
                 ),
@@ -2763,6 +2764,74 @@ class _LibraryScreenState extends State<LibraryScreen>
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Bottom-up progressive blur that sits behind the open add-book menu.
+///
+/// A [BackdropFilter] cannot take a gradient mask: the backdrop it captures is
+/// not part of an ancestor [ShaderMask] or [Opacity] layer, so masking the
+/// blurred output leaves nothing to fade. This stacks clipped blur bands whose
+/// sigma grows toward the bottom edge instead. Thin bands that overlap by a
+/// pixel read as one continuous ramp without a visible seam.
+class _FabBlurScrim extends StatelessWidget {
+  const _FabBlurScrim({required this.strength});
+
+  /// 0 is sharp and 1 is the full blur. Driven by the menu open animation.
+  final double strength;
+
+  static const _sigmaByBand = <double>[
+    0.3,
+    0.8,
+    1.5,
+    2.3,
+    3.2,
+    4.2,
+    5.3,
+    6.5,
+    7.7,
+    9.0,
+    10.4,
+    11.8,
+    13.3,
+    14.9,
+    16.5,
+    18.1,
+    20,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final height = constraints.maxHeight;
+        // Start the ramp at the middle so the menu sits in the strongest part
+        // of the frost while the header stays readable.
+        final rampTop = height * 0.5;
+        final bandHeight = (height - rampTop) / _sigmaByBand.length;
+
+        return Stack(
+          children: [
+            for (var i = 0; i < _sigmaByBand.length; i++)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: rampTop + bandHeight * i,
+                height: bandHeight + 1,
+                child: ClipRect(
+                  child: BackdropFilter(
+                    filter: ui.ImageFilter.blur(
+                      sigmaX: _sigmaByBand[i] * strength,
+                      sigmaY: _sigmaByBand[i] * strength,
+                    ),
+                    child: const SizedBox.expand(),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
