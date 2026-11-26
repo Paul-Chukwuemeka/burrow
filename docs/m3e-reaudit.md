@@ -42,7 +42,7 @@ work below is real and measured; the score stops where the evidence stops.
 
 ### Accessibility
 
-- Filter chips have compact 8dp-rounded faces inside 48dp tap targets in
+- Filter chips have full pill faces inside 48dp tap targets in
   every theme.
 - Reader brightness, issue navigation, selection toolbar, metadata chips,
   toast actions, and theme dots clear 48dp.

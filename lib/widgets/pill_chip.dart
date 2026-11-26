@@ -33,12 +33,9 @@ class PillChip extends StatelessWidget {
       selected: selected,
       onSelected: (_) => onTap(),
       showCheckmark: false,
-      // A compact rounded rectangle with a leading check when selected. The
-      // visual face is smaller than the tap target, so chips read like the
-      // rest of the filter controls without shrinking the hit box.
-      shape: RoundedRectangleBorder(
-        borderRadius: Burrow.r(BurrowComponents.chip),
-      ),
+      // Full pill chips with a leading check when selected. The visual face
+      // stays compact inside the 48dp tap target.
+      shape: BurrowComponents.chipShape,
       visualDensity: VisualDensity.standard,
       materialTapTargetSize: MaterialTapTargetSize.padded,
       padding: const EdgeInsets.symmetric(horizontal: 12),

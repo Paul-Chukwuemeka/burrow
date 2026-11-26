@@ -93,7 +93,7 @@ A user can browse, filter, search, import, and open a book with enlarged system 
 
 ### Progress log
 
-- **2026-11-26:** `PillChip` is a Material `FilterChip` with an 8dp rounded face and a
+- **2026-11-26:** `PillChip` is a Material `FilterChip` with a full pill face and a
   48dp padded tap target. Its leading check and tonal selected fill match
   the chip reference. The regression test now measures the hit box and the
   compact visual chip separately.

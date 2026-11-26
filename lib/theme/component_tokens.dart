@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 import 'burrow_tokens.dart';
 
 /// Component aliases: one named radius or shape per component class.
@@ -9,6 +11,9 @@ abstract final class BurrowComponents {
   /// Filter and choice chips. The M3 small chip step, kept compact so the
   /// chip reads as a rounded rectangle rather than a pill.
   static const double chip = 8;
+
+  /// Filter and choice chips use a full pill, not a rounded rectangle.
+  static const OutlinedBorder chipShape = StadiumBorder();
 
   /// Grid and list book cards, menu rows, reader rows.
   static const double card = Burrow.shapeMd;

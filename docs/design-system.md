@@ -24,7 +24,7 @@ exception.
 
 | Component | Alias | Value |
 | --- | --- | --- |
-| Filter chip | `BurrowComponents.chip` | 8 |
+| Filter chip | `BurrowComponents.chipShape` | Full pill (`StadiumBorder`) |
 | Grid/list card, menu row | `BurrowComponents.card` | 16 |
 | Hero card, search field | `BurrowComponents.heroCard` | 28 |
 | FAB | `BurrowComponents.fab` | 28 |

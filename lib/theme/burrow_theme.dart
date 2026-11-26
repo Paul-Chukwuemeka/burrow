@@ -35,9 +35,7 @@ ThemeData burrowTheme(
     elevatedButtonTheme: ExpressiveButtons.elevated(reduceMotion: reduceMotion),
     iconButtonTheme: ExpressiveButtons.icon(reduceMotion: reduceMotion),
     chipTheme: ChipThemeData(
-      shape: RoundedRectangleBorder(
-        borderRadius: Burrow.r(BurrowComponents.chip),
-      ),
+      shape: BurrowComponents.chipShape,
       side: BorderSide(color: scheme.outlineVariant),
       labelPadding: const EdgeInsets.symmetric(horizontal: 2),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),

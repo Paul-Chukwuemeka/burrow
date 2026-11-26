@@ -74,12 +74,12 @@ void main() {
         matching: find.byType(Material),
       ),
     );
-    final shape = material.shape! as RoundedRectangleBorder;
     expect(
-      shape.borderRadius,
-      BorderRadius.circular(BurrowComponents.chip),
-      reason: 'chip radius should be the chip component alias',
+      material.shape,
+      isA<StadiumBorder>(),
+      reason: 'chips use the full pill component shape',
     );
+    expect(BurrowComponents.chipShape, isA<StadiumBorder>());
     expect(
       tester.getSize(
         find.descendant(
