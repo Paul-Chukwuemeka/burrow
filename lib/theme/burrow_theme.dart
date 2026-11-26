@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/reader_settings.dart';
+import 'breakpoints.dart';
 import 'burrow_tokens.dart';
 import 'expressive_buttons.dart';
 
@@ -48,6 +49,9 @@ ThemeData burrowTheme(
     ),
     bottomSheetTheme: BottomSheetThemeData(
       showDragHandle: true,
+      // Contextual sheets become reading-width panels on large windows
+      // instead of stretching edge to edge.
+      constraints: const BoxConstraints(maxWidth: kSheetMaxWidth),
       backgroundColor: scheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(

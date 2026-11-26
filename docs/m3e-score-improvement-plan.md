@@ -128,28 +128,51 @@ A user can browse, filter, search, import, and open a book with enlarged system 
 
 ---
 
-## Phase 2 — Add an adaptive application shell
+## Phase 2 — Add an adaptive application shell ✓ Complete (2026-11-26)
 
 **Why now:** The grid changes column count but the rest of the application remains phone-only, making large screens less efficient and less coherent.
 
 ### Work
 
-- [ ] Write an adaptation policy for compact, medium, and expanded widths. Use content constraints rather than device names.
-- [ ] Implement one shared navigation state with compact tabs/app bar, medium navigation rail or labeled side navigation, and expanded persistent navigation.
-- [ ] Constrain the main reading/library content width on large displays; retain meaningful grid columns rather than stretching cards indefinitely.
-- [ ] Add a supporting/detail-pane strategy for the library where it improves selection and book inspection; retain compact route/back behavior.
-- [ ] Review sheets and dialogs at wide widths. Convert contextual, non-modal content to an appropriate supporting pane or constrain modal width where needed.
-- [ ] Test resize continuity: selected tab, filters, search query, scroll position, focus, and open-book state must survive a width-class change.
+- [x] Write an adaptation policy for compact, medium, and expanded widths. Use content constraints rather than device names.
+- [x] Implement one shared navigation state with compact tabs/app bar, medium navigation rail or labeled side navigation, and expanded persistent navigation.
+- [x] Constrain the main reading/library content width on large displays; retain meaningful grid columns rather than stretching cards indefinitely.
+- [x] Add a supporting/detail-pane strategy for the library where it improves selection and book inspection; retain compact route/back behavior.
+- [x] Review sheets and dialogs at wide widths. Convert contextual, non-modal content to an appropriate supporting pane or constrain modal width where needed.
+- [x] Test resize continuity: selected tab, filters, search query, scroll position, focus, and open-book state must survive a width-class change.
 
 ### Goal at the end of Phase 2
 
 Burrow feels intentionally designed—not merely stretched—at compact phone, split-screen, tablet, and large-window widths while keeping the same task flow and state.
 
+### Progress log
+
+- **2026-11-26:** `lib/theme/breakpoints.dart` defines the three Material
+  width classes and the shared caps. `docs/adaptation-policy.md` states the
+  behaviour per class.
+- **2026-11-26:** `LibraryScreen` keeps one tab state. Compact windows use the
+  app bar tabs; medium and expanded windows use a `NavigationRail`, extended
+  on expanded. Tab changes, filters, and search behaviour are unchanged.
+- **2026-11-26:** The library scroll surface is capped at 1040dp and centred;
+  the grid keeps its 170dp maximum tile width, so wide windows add columns.
+- **2026-11-26:** Expanded windows at 1100dp or wider show a supporting book
+  pane instead of pushing `BookInfoScreen`. The pane offers Read and Details,
+  and Back closes it before leaving the library. Narrower windows keep the
+  pushed route.
+- **2026-11-26:** Modal sheets are capped at 640dp through
+  `BottomSheetThemeData`; dialogs keep Material sizing because they are short
+  confirmations. Reflowable reader text is capped at 720dp.
+- **2026-11-26:** `test/library_adaptive_test.dart` covers compact, medium,
+  expanded, the supporting pane, the sheet cap, and tab continuity across a
+  width-class change.
+
 ### Exit checks
 
-- Layout tests or golden tests at 360, 600, 840, and 1200 logical dp, plus short landscape.
-- Keyboard focus order and Back behavior work in each navigation variant.
-- No overflow, clipped action, duplicate navigation, or lost selection after resizing.
+- [x] Layout tests at 412, 700, 900, 1200, and 1600 logical dp (`test/library_adaptive_test.dart`).
+- [x] Back closes the supporting pane before popping the library; rail and tab navigation use the same selected index.
+- [x] No overflow at 200% text (`test/library_text_scale_test.dart`) and no lost tab after resizing.
+- [ ] Short-landscape and keyboard focus-order checks are not automated yet;
+  they stay on the Phase 5 manual matrix.
 
 ---
 

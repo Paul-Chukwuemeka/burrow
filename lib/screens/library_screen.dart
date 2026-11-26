@@ -14,6 +14,7 @@ import '../services/library_service.dart';
 import '../services/scan_service.dart';
 import '../services/dictionary_router.dart';
 import '../services/share_intent_service.dart';
+import '../theme/breakpoints.dart';
 import '../theme/burrow_tokens.dart';
 import '../theme/touch_target.dart';
 import '../theme/motion.dart';
@@ -23,6 +24,7 @@ import '../utils/file_size.dart';
 import '../widgets/book_card.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/book_grid.dart';
+import '../widgets/book_supporting_pane.dart';
 import '../widgets/library_filter_widgets.dart';
 import '../widgets/library_header.dart';
 import '../widgets/library_sheet_widgets.dart';
@@ -135,6 +137,20 @@ class _LibraryScreenState extends State<LibraryScreen>
   SortMode _sort = SortMode.recent;
   late LayoutMode _layout;
   LibraryTab _tab = LibraryTab.books;
+
+  /// Expanded-layout supporting pane, keyed by book id so edits and deletes
+  /// flow through the live library list.
+  String? _previewBookId;
+
+  Book? get _previewBook {
+    final id = _previewBookId;
+    if (id == null) return null;
+    for (final book in widget.library.activeBooks) {
+      if (book.id == id) return book;
+    }
+    return null;
+  }
+
   _ReadingStatus _statusFilter = _ReadingStatus.all;
   String? _genreFilter;
   String? _seriesFilter;
@@ -527,6 +543,16 @@ class _LibraryScreenState extends State<LibraryScreen>
   }
 
   Future<void> _openBookInfo(Book book, {String? heroTag}) async {
+    // Expanded windows keep the library visible and show the book in a
+    // supporting pane. Compact and medium windows keep the pushed route.
+    if (MediaQuery.sizeOf(context).width >= kSupportingPaneMinWidth) {
+      setState(() => _previewBookId = book.id);
+      return;
+    }
+    await _pushBookInfo(book, heroTag: heroTag);
+  }
+
+  Future<void> _pushBookInfo(Book book, {String? heroTag}) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => BookInfoScreen(
@@ -537,6 +563,10 @@ class _LibraryScreenState extends State<LibraryScreen>
       ),
     );
     if (mounted) setState(() {});
+  }
+
+  void _closePreview() {
+    if (_previewBookId != null) setState(() => _previewBookId = null);
   }
 
   Future<void> _pickFile() async {
@@ -1715,144 +1745,249 @@ class _LibraryScreenState extends State<LibraryScreen>
       length: 3,
       initialIndex: _tab.index,
       child: PopScope(
-        // Back clears the selection first instead of leaving the screen.
-        canPop: !_selection.isSelecting,
+        // Back clears the selection or the supporting pane first instead of
+        // leaving the screen.
+        canPop: !_selection.isSelecting && _previewBookId == null,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop && _selection.isSelecting) _selection.clear();
+          if (didPop) return;
+          if (_selection.isSelecting) {
+            _selection.clear();
+          } else {
+            _closePreview();
+          }
         },
-        child: Scaffold(
-          body: Stack(
-            children: [
-              _refreshable(
-                CustomScrollView(
-                  slivers: [
-                    BurrowHeader(
-                      tab: _tab,
-                      onTabChanged: (tab) {
-                        if (_selection.isSelecting) _selection.clear();
-                        setState(() {
-                          _tab = tab;
-                          _query = '';
-                          _searchController.clear();
-                          _searchOpen = false;
-                        });
-                      },
-                      activeFilterCount: _activeFilterCount,
-                      onFilterTap: () => _showFilterSheet(context),
-                      onStats: () =>
-                          StatsScreen.show(context, library: widget.library),
-                      onRemoveAllMissing: _removeAllMissing,
-                      missingCount: widget.library.missingActiveIds.length,
-                      archiveCount: widget.library.archivedBooks.length,
-                      onArchive: _openArchive,
-                      onSettings: () =>
-                          SettingsScreen.show(context, library: widget.library),
-                      onSearch: () => setState(() {
-                        _searchOpen = !_searchOpen;
-                        if (!_searchOpen) {
-                          _query = '';
-                          _searchController.clear();
-                        }
-                      }),
-                    ),
-                    if (widget.library.settings.scanMode == ScanMode.folder &&
-                        widget.library.settings.scanFolder.isNotEmpty)
-                      SliverToBoxAdapter(child: _folderScopeNote(context)),
-                    if (widget.library.missingActiveIds.isNotEmpty)
-                      SliverToBoxAdapter(child: _missingSnack(context)),
-                    if (_selection.isSelecting) _selectionBar(),
-                    if (hasLibrary && widget.library.isScanning)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-                          child: _ScanningBanner(library: widget.library),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final sizeClass = windowSizeClassOf(constraints.maxWidth);
+            final workspace = Scaffold(
+              body: Stack(
+                children: [
+                  _refreshable(
+                    Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: kWorkspaceMaxWidth,
                         ),
-                      ),
-                    if (hasLibrary &&
-                        widget.library.storageUnavailable &&
-                        !_storageBannerDismissed)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                          child: MaterialBanner(
-                            content: const Text(
-                              'Storage unavailable — missing check skipped',
+                        child: CustomScrollView(
+                          slivers: [
+                            BurrowHeader(
+                              tab: _tab,
+                              showTabs: sizeClass == WindowSizeClass.compact,
+                              onTabChanged: _selectTab,
+                              activeFilterCount: _activeFilterCount,
+                              onFilterTap: () => _showFilterSheet(context),
+                              onStats: () => StatsScreen.show(
+                                context,
+                                library: widget.library,
+                              ),
+                              onRemoveAllMissing: _removeAllMissing,
+                              missingCount:
+                                  widget.library.missingActiveIds.length,
+                              archiveCount: widget.library.archivedBooks.length,
+                              onArchive: _openArchive,
+                              onSettings: () => SettingsScreen.show(
+                                context,
+                                library: widget.library,
+                              ),
+                              onSearch: () => setState(() {
+                                _searchOpen = !_searchOpen;
+                                if (!_searchOpen) {
+                                  _query = '';
+                                  _searchController.clear();
+                                }
+                              }),
                             ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => setState(
-                                  () => _storageBannerDismissed = true,
+                            if (widget.library.settings.scanMode ==
+                                    ScanMode.folder &&
+                                widget.library.settings.scanFolder.isNotEmpty)
+                              SliverToBoxAdapter(
+                                child: _folderScopeNote(context),
+                              ),
+                            if (widget.library.missingActiveIds.isNotEmpty)
+                              SliverToBoxAdapter(child: _missingSnack(context)),
+                            if (_selection.isSelecting) _selectionBar(),
+                            if (hasLibrary && widget.library.isScanning)
+                              SliverToBoxAdapter(
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    20,
+                                    0,
+                                    20,
+                                    0,
+                                  ),
+                                  child: _ScanningBanner(
+                                    library: widget.library,
+                                  ),
                                 ),
-                                child: const Text('Dismiss'),
                               ),
-                            ],
-                          ),
+                            if (hasLibrary &&
+                                widget.library.storageUnavailable &&
+                                !_storageBannerDismissed)
+                              SliverToBoxAdapter(
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    20,
+                                    8,
+                                    20,
+                                    0,
+                                  ),
+                                  child: MaterialBanner(
+                                    content: const Text(
+                                      'Storage unavailable — missing check skipped',
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () => setState(
+                                          () => _storageBannerDismissed = true,
+                                        ),
+                                        child: const Text('Dismiss'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            if (hasLibrary)
+                              ..._tabContent(context, books, recent, filtered),
+                            if (!hasLibrary)
+                              SliverFillRemaining(
+                                hasScrollBody: false,
+                                child: _busy || widget.library.isScanning
+                                    ? const BusyState()
+                                    : EmptyState(
+                                        onPickFile: _pickFile,
+                                        onScan: _scanPreferred,
+                                      ),
+                              ),
+                          ],
                         ),
                       ),
-                    if (hasLibrary)
-                      ..._tabContent(context, books, recent, filtered),
-                    if (!hasLibrary)
-                      SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: _busy || widget.library.isScanning
-                            ? const BusyState()
-                            : EmptyState(
-                                onPickFile: _pickFile,
-                                onScan: _scanPreferred,
-                              ),
-                      ),
-                  ],
-                ),
-              ),
-              Positioned.fill(
-                child: IgnorePointer(
-                  ignoring: !_fabOpen,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => setState(() => _fabOpen = false),
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween<double>(begin: 0, end: _fabOpen ? 1 : 0),
-                      duration: motionDuration(
-                        context,
-                        const Duration(milliseconds: 240),
-                      ),
-                      curve: Curves.easeOut,
-                      builder: (context, strength, _) => strength == 0
-                          ? const SizedBox.expand()
-                          : Align(
-                              alignment: Alignment.bottomCenter,
-                              child: FractionallySizedBox(
-                                widthFactor: 1,
-                                heightFactor: 0.55,
-                                child: ProgressiveBlur(maxSigma: 22 * strength),
-                              ),
-                            ),
                     ),
                   ),
-                ),
-              ),
-              if (_activeStatus != null)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: StatusBanner(
-                    status: _activeStatus!,
-                    completed: _statusCompleted,
-                    total: _statusTotal,
-                    bookTitle: _statusBookTitle,
-                    result: _statusResult,
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      ignoring: !_fabOpen,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() => _fabOpen = false),
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween<double>(begin: 0, end: _fabOpen ? 1 : 0),
+                          duration: motionDuration(
+                            context,
+                            const Duration(milliseconds: 240),
+                          ),
+                          curve: Curves.easeOut,
+                          builder: (context, strength, _) => strength == 0
+                              ? const SizedBox.expand()
+                              : Align(
+                                  alignment: Alignment.bottomCenter,
+                                  child: FractionallySizedBox(
+                                    widthFactor: 1,
+                                    heightFactor: 0.55,
+                                    child: ProgressiveBlur(
+                                      maxSigma: 22 * strength,
+                                    ),
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              if (_searchOpen) _buildSearchOverlay(context),
-            ],
-          ),
-          floatingActionButton: _tab == LibraryTab.books
-              ? _buildFab(context)
-              : null,
+                  if (_activeStatus != null)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: StatusBanner(
+                        status: _activeStatus!,
+                        completed: _statusCompleted,
+                        total: _statusTotal,
+                        bookTitle: _statusBookTitle,
+                        result: _statusResult,
+                      ),
+                    ),
+                  if (_searchOpen) _buildSearchOverlay(context),
+                ],
+              ),
+              floatingActionButton: _tab == LibraryTab.books
+                  ? _buildFab(context)
+                  : null,
+            );
+
+            if (sizeClass == WindowSizeClass.compact) return workspace;
+
+            final preview = _previewBook;
+            final showPane =
+                sizeClass == WindowSizeClass.expanded &&
+                constraints.maxWidth >= kSupportingPaneMinWidth &&
+                preview != null;
+
+            return Scaffold(
+              body: Row(
+                children: [
+                  SafeArea(
+                    child: NavigationRail(
+                      selectedIndex: _tab.index,
+                      onDestinationSelected: (i) =>
+                          _selectTab(LibraryTab.values[i]),
+                      extended: sizeClass == WindowSizeClass.expanded,
+                      labelType: sizeClass == WindowSizeClass.expanded
+                          ? NavigationRailLabelType.none
+                          : NavigationRailLabelType.all,
+                      leading: const SizedBox(height: 12),
+                      destinations: const [
+                        NavigationRailDestination(
+                          icon: Icon(Icons.menu_book_outlined),
+                          selectedIcon: Icon(Icons.menu_book_rounded),
+                          label: Text('Books'),
+                        ),
+                        NavigationRailDestination(
+                          icon: Icon(Icons.people_outline_rounded),
+                          selectedIcon: Icon(Icons.people_rounded),
+                          label: Text('Authors'),
+                        ),
+                        NavigationRailDestination(
+                          icon: Icon(Icons.collections_bookmark_outlined),
+                          selectedIcon: Icon(
+                            Icons.collections_bookmark_rounded,
+                          ),
+                          label: Text('Collections'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const VerticalDivider(width: 1, thickness: 1),
+                  Expanded(child: workspace),
+                  if (showPane) ...[
+                    const VerticalDivider(width: 1, thickness: 1),
+                    SizedBox(
+                      width: kSupportingPaneWidth,
+                      child: BookSupportingPane(
+                        book: preview,
+                        onRead: () => _openBook(preview),
+                        onDetails: () => _pushBookInfo(preview),
+                        onClose: _closePreview,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
+  }
+
+  void _selectTab(LibraryTab tab) {
+    if (_selection.isSelecting) _selection.clear();
+    setState(() {
+      _tab = tab;
+      _query = '';
+      _searchController.clear();
+      _searchOpen = false;
+      _previewBookId = null;
+    });
   }
 
   List<Widget> _tabContent(

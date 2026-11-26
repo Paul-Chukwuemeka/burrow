@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../theme/breakpoints.dart';
 import '../theme/motion.dart';
 import '../theme/touch_target.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -2328,7 +2329,14 @@ class ReaderScreenState extends State<ReaderScreen>
     } else if (_isComic) {
       body = _buildComic(theme);
     } else {
-      body = _buildReflowable(context, theme);
+      // Keep the running text at a readable measure on large windows
+      // instead of stretching lines across the full display.
+      body = Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kReaderMeasureMaxWidth),
+          child: _buildReflowable(context, theme),
+        ),
+      );
     }
     return Theme(
       data: Theme.of(context).copyWith(colorScheme: readerColorScheme(theme)),
