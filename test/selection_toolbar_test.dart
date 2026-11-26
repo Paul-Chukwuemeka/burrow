@@ -115,6 +115,52 @@ void main() {
     expect(noted, 1);
   });
 
+  testWidgets('every action keeps a 48dp target when the row must wrap', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 320,
+            child: toolbar(
+              singleWord: true,
+              onReadFromHere: () {},
+              onReadSelection: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    for (final label in [
+      'Define',
+      'Copy',
+      'Share',
+      'Read from here',
+      'Read selection',
+      'Highlight',
+      'Note',
+    ]) {
+      final size = tester.getSize(find.byTooltip(label));
+      expect(
+        size.width,
+        greaterThanOrEqualTo(48),
+        reason: '$label target is too narrow',
+      );
+      expect(
+        size.height,
+        greaterThanOrEqualTo(48),
+        reason: '$label target is too short',
+      );
+    }
+  });
+
   testWidgets('Copy shows the plain confirmation, not the selected text', (
     tester,
   ) async {

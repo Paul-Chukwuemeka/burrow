@@ -317,27 +317,29 @@ class _BookInfoScreenState extends State<BookInfoScreen> {
                                       .split(',')
                                       .map((s) => s.trim())
                                       .where((s) => s.isNotEmpty))
-                                InkWell(
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => GenreScreen(
-                                        genre: g,
-                                        library: widget.library,
+                                withMinTouchTarget(
+                                  InkWell(
+                                    onTap: () => Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => GenreScreen(
+                                          genre: g,
+                                          library: widget.library,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Chip(
-                                    label: Text(g),
-                                    backgroundColor: scheme.tertiaryContainer,
-                                    labelStyle: TextStyle(
-                                      color: scheme.onTertiaryContainer,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Chip(
+                                      label: Text(g),
+                                      backgroundColor: scheme.tertiaryContainer,
+                                      labelStyle: TextStyle(
+                                        color: scheme.onTertiaryContainer,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                      materialTapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      visualDensity: VisualDensity.compact,
                                     ),
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    visualDensity: VisualDensity.compact,
                                   ),
                                 ),
                             ],
@@ -458,27 +460,30 @@ class _BookInfoScreenState extends State<BookInfoScreen> {
                             runSpacing: 8,
                             children: [
                               for (final c in _collections)
-                                InkWell(
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => CollectionScreen(
-                                        collection: c,
-                                        library: widget.library,
+                                withMinTouchTarget(
+                                  InkWell(
+                                    onTap: () => Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => CollectionScreen(
+                                          collection: c,
+                                          library: widget.library,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Chip(
-                                    label: Text(c.name),
-                                    backgroundColor: scheme.secondaryContainer,
-                                    labelStyle: TextStyle(
-                                      color: scheme.onSecondaryContainer,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
+                                    borderRadius: BorderRadius.circular(8),
+                                    child: Chip(
+                                      label: Text(c.name),
+                                      backgroundColor:
+                                          scheme.secondaryContainer,
+                                      labelStyle: TextStyle(
+                                        color: scheme.onSecondaryContainer,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                      materialTapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      visualDensity: VisualDensity.compact,
                                     ),
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    visualDensity: VisualDensity.compact,
                                   ),
                                 ),
                             ],
@@ -744,16 +749,23 @@ class _ExpandableTextState extends State<_ExpandableText> {
           ),
         ),
         const SizedBox(height: 4),
-        GestureDetector(
-          onTap: () => setState(() => _expanded = !_expanded),
-          child: Text(
-            widget.text,
-            maxLines: _expanded ? null : 4,
-            overflow: _expanded ? null : TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 13,
-              color: scheme.onSurface,
-              height: 1.5,
+        Semantics(
+          button: true,
+          hint: _expanded
+              ? 'Collapses the description'
+              : 'Shows the full description',
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: Text(
+              widget.text,
+              maxLines: _expanded ? null : 4,
+              overflow: _expanded ? null : TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                color: scheme.onSurface,
+                height: 1.5,
+              ),
             ),
           ),
         ),

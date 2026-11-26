@@ -79,4 +79,28 @@ void main() {
     final screen = t.widget<CollectionScreen>(find.byType(CollectionScreen));
     expect(screen.collection.id, collection.id);
   });
+
+  testWidgets('metadata chips keep a 48dp touch target', (t) async {
+    final (lib, _) = await _seed();
+    _book().genre = 'Science';
+    await _pumpInfo(t, lib);
+
+    for (final label in ['Favourites']) {
+      // Skip the disabled InkWell inside the Chip and measure the tappable
+      // ancestor that owns the navigation.
+      final ink = find
+          .ancestor(
+            of: find.text(label),
+            matching: find.byWidgetPredicate(
+              (w) => w is InkWell && w.onTap != null,
+            ),
+          )
+          .first;
+      expect(
+        t.getSize(ink).height,
+        greaterThanOrEqualTo(48),
+        reason: '$label chip is below the touch minimum',
+      );
+    }
+  });
 }
