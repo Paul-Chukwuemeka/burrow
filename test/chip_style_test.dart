@@ -29,7 +29,18 @@ void main() {
     await tester.pumpWidget(chip(selected: true));
 
     final filterChip = tester.widget<FilterChip>(find.byType(FilterChip));
-    expect(filterChip.showCheckmark, isTrue);
+    expect(filterChip.showCheckmark, isFalse);
+    expect(filterChip.labelPadding, const EdgeInsets.symmetric(horizontal: 8, vertical: 2));
+
+    final check = tester.widget<Icon>(
+      find.descendant(
+        of: find.byType(FilterChip),
+        matching: find.byWidgetPredicate(
+          (w) => w is Icon && w.icon == Icons.check,
+        ),
+      ),
+    );
+    expect(check.size, 14);
 
     final hit = tester.getSize(find.byType(FilterChip));
     expect(hit.height, greaterThanOrEqualTo(48));

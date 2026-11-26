@@ -21,10 +21,18 @@ class PillChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    // A small leading check drawn in the avatar slot. Using an avatar keeps
+    // the check at a fixed size instead of scaling it with the chip height.
+    final Widget? leading = selected
+        ? Icon(Icons.check, size: 14, color: scheme.onSecondaryContainer)
+        : icon == null
+        ? null
+        : Icon(icon, size: 16, color: scheme.onSurfaceVariant);
+
     return FilterChip(
       selected: selected,
       onSelected: (_) => onTap(),
-      showCheckmark: true,
+      showCheckmark: false,
       // A compact rounded rectangle with a leading check when selected. The
       // visual face is smaller than the tap target, so chips read like the
       // rest of the filter controls without shrinking the hit box.
@@ -34,8 +42,8 @@ class PillChip extends StatelessWidget {
       visualDensity: VisualDensity.standard,
       materialTapTargetSize: MaterialTapTargetSize.padded,
       padding: EdgeInsets.zero,
-      labelPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-      avatar: icon == null ? null : Icon(icon, size: 18),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      avatar: leading,
       label: Text(label, overflow: TextOverflow.ellipsis),
       selectedColor: scheme.secondaryContainer,
       checkmarkColor: scheme.onSecondaryContainer,
