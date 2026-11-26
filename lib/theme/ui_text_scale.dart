@@ -22,5 +22,8 @@ class _ComposedTextScaler extends TextScaler {
   double scale(double fontSize) => system.scale(fontSize * appScaleFactor);
 
   @override
+  // Required by the TextScaler interface; the deprecated getter only feeds
+  // legacy widgets, which is why this adapter avoids it elsewhere.
+  // ignore: deprecated_member_use
   double get textScaleFactor => system.textScaleFactor * appScaleFactor;
 }
