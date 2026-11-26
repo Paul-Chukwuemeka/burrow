@@ -3,11 +3,12 @@ import 'package:flutter/material.dart';
 import '../theme/component_tokens.dart';
 import '../theme/motion.dart';
 
-/// A compact Material filter chip used for filter and sort controls.
+/// A compact filter chip built as an M3-style custom surface.
 ///
-/// The leading avatar slot is always present. An unselected chip holds an
-/// invisible placeholder there; a selected chip shows the check. This keeps
-/// chip widths fixed and the label centred in both states.
+/// The native chip sizes its label intrinsically and cannot spread a check and
+/// title across the face. This keeps the same semantics and native ink
+/// feedback, but uses an explicit row so the check and label can sit around
+/// each other. The leading slot is always present, so selection never reflows.
 class PillChip extends StatelessWidget {
   const PillChip({
     super.key,
@@ -26,67 +27,79 @@ class PillChip extends StatelessWidget {
   final IconData? icon;
 
   static const double _slot = 18;
+  static const double _gap = 4;
+  static const double _minLabelWidth = 48;
+  static const double _maxLabelWidth = 288;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final effects = AnimationStyle(
-      duration: motionDuration(context, MotionTokens.effectsFast),
-      curve: MotionTokens.effectsCurve,
-      reverseDuration: motionDuration(context, MotionTokens.effectsFast),
-      reverseCurve: MotionTokens.effectsCurve,
-    );
+    final background = selected
+        ? scheme.secondaryContainer
+        : scheme.surfaceContainerHighest;
+    final foreground = selected
+        ? scheme.onSecondaryContainer
+        : scheme.onSurfaceVariant;
 
-    final Widget leading;
+    final Widget? glyph;
     if (selected) {
-      leading = Icon(Icons.check, size: 14, color: scheme.onSecondaryContainer);
+      glyph = Icon(Icons.check, size: 14, color: foreground);
     } else if (icon != null) {
-      leading = Icon(icon, size: 16, color: scheme.onSurfaceVariant);
+      glyph = Icon(icon, size: 16, color: foreground);
     } else {
-      leading = const SizedBox(width: _slot, height: _slot);
+      glyph = null;
     }
 
-    return FilterChip(
+    return Semantics(
+      button: true,
       selected: selected,
-      onSelected: (_) => onTap(),
-      showCheckmark: false,
-      // Full pill chips. The face stays compact inside the 48dp tap target.
-      shape: BurrowComponents.chipShape,
-      visualDensity: VisualDensity.standard,
-      materialTapTargetSize: MaterialTapTargetSize.padded,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      // Left inset: 12 outer + 18 avatar + 4 label. Right inset: 12 + 22,
-      // so the label stays centred whether the slot shows a check or nothing.
-      labelPadding: const EdgeInsets.only(
-        left: 4,
-        right: 22,
-        top: 2,
-        bottom: 2,
-      ),
-      avatar: leading,
-      avatarBoxConstraints: const BoxConstraints.tightFor(
-        width: _slot,
-        height: _slot,
-      ),
-      label: Text(
-        label,
-        textAlign: TextAlign.center,
-        overflow: TextOverflow.ellipsis,
-      ),
-      // Surface pills with no outline. The selected chip keeps its tonal
-      // fill so the check is not the only state cue.
-      backgroundColor: scheme.surfaceContainerHighest,
-      selectedColor: scheme.secondaryContainer,
-      labelStyle: TextStyle(
-        fontWeight: FontWeight.w700,
-        fontSize: 13,
-        letterSpacing: 0.15,
-        color: selected ? scheme.onSecondaryContainer : scheme.onSurfaceVariant,
-      ),
-      side: BorderSide.none,
-      chipAnimationStyle: ChipAnimationStyle(
-        selectAnimation: effects,
-        avatarDrawerAnimation: effects,
+      label: label,
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        shape: BurrowComponents.chipShape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: motionDuration(context, MotionTokens.effectsFast),
+            curve: MotionTokens.effectsCurve,
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: background,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: _slot,
+                  height: _slot,
+                  child: Center(child: glyph ?? const SizedBox.shrink()),
+                ),
+                const SizedBox(width: _gap),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: _minLabelWidth,
+                    maxWidth: _maxLabelWidth,
+                  ),
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                      letterSpacing: 0.15,
+                      color: foreground,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
