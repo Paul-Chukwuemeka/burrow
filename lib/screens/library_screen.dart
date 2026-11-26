@@ -125,6 +125,7 @@ typedef ScanDeviceFn = Future<List<String>> Function({Set<String> knownPaths});
 class _LibraryScreenState extends State<LibraryScreen>
     with WidgetsBindingObserver {
   bool _busy = false;
+  bool _importing = false;
   bool _fabOpen = false;
   bool _searchOpen = false;
 
@@ -588,7 +589,7 @@ class _LibraryScreenState extends State<LibraryScreen>
       if (picked == null || picked.isEmpty) return;
       folder = picked;
     }
-    await _runScan(widget.scanFolder(folder, knownPaths: _knownPaths()));
+    await _runScan(() => widget.scanFolder(folder, knownPaths: _knownPaths()));
   }
 
   Future<void> _scanDevice() async {
@@ -597,7 +598,7 @@ class _LibraryScreenState extends State<LibraryScreen>
       _snack('Storage permission is required to scan the device');
       return;
     }
-    await _runScan(widget.scanDevice(knownPaths: _knownPaths()));
+    await _runScan(() => widget.scanDevice(knownPaths: _knownPaths()));
   }
 
   /// Runs the scan type chosen in Settings.
@@ -637,19 +638,22 @@ class _LibraryScreenState extends State<LibraryScreen>
         } else {
           // Quiet rescan; skipped when permission was previously denied.
           if (!await ScanService.hasScanPermission()) return;
-          await _runScan(widget.scanDevice(knownPaths: _knownPaths()));
+          await _runScan(() => widget.scanDevice(knownPaths: _knownPaths()));
         }
       case ScanMode.folder:
         final folder = widget.library.settings.scanFolder;
         if (folder.isNotEmpty) {
-          await _runScan(widget.scanFolder(folder, knownPaths: _knownPaths()));
+          await _runScan(
+            () => widget.scanFolder(folder, knownPaths: _knownPaths()),
+          );
         }
     }
   }
 
   Set<String> _knownPaths() => widget.library.books.map((b) => b.path).toSet();
 
-  Future<void> _runScan(Future<List<String>> scan) async {
+  Future<void> _runScan(Future<List<String>> Function() scan) async {
+    if (_busy) return; // One scan at a time; a second press is a no-op.
     setState(() {
       _busy = true;
       _fabOpen = false;
@@ -662,7 +666,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     try {
       final (paths, added, failed) = await BookImporter.runScan(
         widget.library,
-        scan,
+        scan(),
         onScanComplete: (pathCount) {
           if (!mounted) return;
           setState(() {
@@ -711,19 +715,14 @@ class _LibraryScreenState extends State<LibraryScreen>
     } catch (e) {
       debugPrint('Scan failed: $e');
       if (mounted) {
+        // Keep the failure on screen with an explicit retry instead of
+        // flashing a banner that looks like success. The timer-driven clear
+        // used for completion must not run here.
         setState(() {
-          _activeStatus = StatusType.completed;
+          _activeStatus = StatusType.failed;
           _statusResult = e is TimeoutException
               ? 'Scan timed out — try a specific folder'
               : 'Scan failed. Please try again.';
-        });
-        Future<void>.delayed(const Duration(seconds: 2), () {
-          if (mounted) {
-            setState(() {
-              _activeStatus = null;
-              _statusResult = null;
-            });
-          }
         });
       }
     } finally {
@@ -732,6 +731,19 @@ class _LibraryScreenState extends State<LibraryScreen>
   }
 
   Future<void> _importPaths(List<String> paths, {bool openFirst = true}) async {
+    if (_importing) return; // Guard against a repeated import action.
+    _importing = true;
+    try {
+      await _importPathsOnce(paths, openFirst: openFirst);
+    } finally {
+      _importing = false;
+    }
+  }
+
+  Future<void> _importPathsOnce(
+    List<String> paths, {
+    bool openFirst = true,
+  }) async {
     final errors = <String>[];
     final (added, failed) = await BookImporter.importPaths(
       widget.library,
@@ -750,7 +762,16 @@ class _LibraryScreenState extends State<LibraryScreen>
       }
       _snack(msg.toString());
     } else if (errors.isNotEmpty) {
-      _snack(errors.first);
+      if (added.isEmpty && mounted) {
+        BurrowToast.show(
+          context,
+          errors.first,
+          actionLabel: 'Retry',
+          onAction: () => _importPaths(paths, openFirst: openFirst),
+        );
+      } else {
+        _snack(errors.first);
+      }
     }
   }
 
@@ -1904,6 +1925,17 @@ class _LibraryScreenState extends State<LibraryScreen>
                         total: _statusTotal,
                         bookTitle: _statusBookTitle,
                         result: _statusResult,
+                        onRetry: () {
+                          setState(() {
+                            _activeStatus = null;
+                            _statusResult = null;
+                          });
+                          unawaited(_scanPreferred());
+                        },
+                        onDismiss: () => setState(() {
+                          _activeStatus = null;
+                          _statusResult = null;
+                        }),
                       ),
                     ),
                   if (_searchOpen) _buildSearchOverlay(context),

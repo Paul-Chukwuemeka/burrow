@@ -1,5 +1,20 @@
 import 'package:flutter/material.dart';
 
+/// Named motion durations by purpose.
+///
+/// Screens pass one of these through [motionDuration] instead of writing
+/// ad-hoc millisecond literals, so reduced motion and pacing stay coherent.
+abstract final class MotionTokens {
+  /// Quick state feedback: press, hover, selection highlight.
+  static const Duration fast = Duration(milliseconds: 120);
+
+  /// Default spatial transition: cards, chips, theme changes, sheets.
+  static const Duration standard = Duration(milliseconds: 220);
+
+  /// Larger entrances: menu stagger, splash hand-off, page affordances.
+  static const Duration emphasized = Duration(milliseconds: 380);
+}
+
 /// True when the platform asks the app to reduce motion.
 ///
 /// Flutter exposes this through [MediaQueryData.disableAnimations]. A missing

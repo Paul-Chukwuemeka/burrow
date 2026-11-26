@@ -8,7 +8,7 @@ import 'book_card.dart';
 import 'book_cover.dart';
 import 'progress_bar.dart';
 
-enum StatusType { scanning, importing, extracting, completed }
+enum StatusType { scanning, importing, extracting, completed, failed }
 
 class BusyState extends StatelessWidget {
   const BusyState();
@@ -96,7 +96,9 @@ class EmptyState extends StatelessWidget {
               height: 104,
               decoration: ShapeDecoration(
                 color: scheme.secondaryContainer,
-                shape: RoundedSuperellipseBorder(borderRadius: Burrow.r(Burrow.shapeXl)),
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: Burrow.r(Burrow.shapeXl),
+                ),
               ),
               child: Icon(
                 Icons.auto_stories_outlined,
@@ -122,10 +124,7 @@ class EmptyState extends StatelessWidget {
             const SizedBox(height: 30),
             FilledButton.icon(
               style: FilledButton.styleFrom(
-                minimumSize: const Size(
-                  210,
-                  ExpressiveButtons.mediumHeight,
-                ),
+                minimumSize: const Size(210, ExpressiveButtons.mediumHeight),
               ),
               onPressed: onPickFile,
               icon: const Icon(Icons.upload_file_outlined),
@@ -134,10 +133,7 @@ class EmptyState extends StatelessWidget {
             const SizedBox(height: 12),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                minimumSize: const Size(
-                  210,
-                  ExpressiveButtons.mediumHeight,
-                ),
+                minimumSize: const Size(210, ExpressiveButtons.mediumHeight),
               ),
               onPressed: onScan,
               icon: const Icon(Icons.travel_explore_outlined),
@@ -195,6 +191,8 @@ class StatusBanner extends StatelessWidget {
     required this.total,
     this.bookTitle,
     this.result,
+    this.onRetry,
+    this.onDismiss,
   });
 
   final StatusType status;
@@ -202,6 +200,13 @@ class StatusBanner extends StatelessWidget {
   final int total;
   final String? bookTitle;
   final String? result;
+
+  /// Retry is only offered for [StatusType.failed], where repeating the
+  /// operation is safe.
+  final VoidCallback? onRetry;
+
+  /// Dismisses a failed banner. Completion banners disappear on their own.
+  final VoidCallback? onDismiss;
 
   @override
   Widget build(BuildContext context) {
@@ -215,7 +220,9 @@ class StatusBanner extends StatelessWidget {
             ? 'Extracting metadata… $completed / $total'
             : 'Extracting metadata…',
       StatusType.completed => result ?? 'Done',
+      StatusType.failed => result ?? 'Something went wrong',
     };
+    final failed = status == StatusType.failed;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
@@ -240,6 +247,12 @@ class StatusBanner extends StatelessWidget {
                           Icons.check_circle_rounded,
                           size: 18,
                           color: scheme.primary,
+                        )
+                      : failed
+                      ? Icon(
+                          Icons.error_outline_rounded,
+                          size: 18,
+                          color: scheme.error,
                         )
                       : CircularProgressIndicator(
                           strokeWidth: 2.5,
@@ -279,7 +292,30 @@ class StatusBanner extends StatelessWidget {
                 ),
               ],
             ),
-            if (total > 0 && status != StatusType.scanning) ...[
+            if (failed && (onRetry != null || onDismiss != null)) ...[
+              const SizedBox(height: 4),
+              // Start-aligned so the docked FAB cannot cover the actions.
+              Padding(
+                padding: const EdgeInsets.only(left: 30),
+                child: Row(
+                  children: [
+                    if (onRetry != null)
+                      TextButton(
+                        onPressed: onRetry,
+                        child: const Text('Retry'),
+                      ),
+                    if (onDismiss != null)
+                      TextButton(
+                        onPressed: onDismiss,
+                        child: const Text('Dismiss'),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+            if (total > 0 &&
+                status != StatusType.scanning &&
+                status != StatusType.failed) ...[
               const SizedBox(height: 10),
               ClipRRect(
                 borderRadius: Burrow.r(Burrow.shapeXs),

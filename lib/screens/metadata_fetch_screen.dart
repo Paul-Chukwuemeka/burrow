@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../models/async_phase.dart';
 import '../models/book.dart';
 import '../services/metadata_api_service.dart';
 import '../utils/book_title.dart';
@@ -30,12 +31,16 @@ class MetadataFetchScreen extends StatefulWidget {
     super.key,
     required this.book,
     required this.onSelected,
+    this.search,
   });
 
   final Book book;
 
   /// Called when the user picks a metadata result.
   final ValueChanged<ApiBookMetadata> onSelected;
+
+  /// Injectable search for tests. Defaults to the live metadata service.
+  final Future<List<ApiBookMetadata>> Function(String query)? search;
 
   @override
   State<MetadataFetchScreen> createState() => _MetadataFetchScreenState();
@@ -44,10 +49,14 @@ class MetadataFetchScreen extends StatefulWidget {
 class _MetadataFetchScreenState extends State<MetadataFetchScreen> {
   final _searchCtrl = TextEditingController();
   final _scrollCtrl = ScrollController();
-  bool _loading = false;
+  AsyncPhase _phase = AsyncPhase.ready;
   bool _autoFetched = false;
   List<ApiBookMetadata> _results = [];
   String? _error;
+  String? _lastQuery;
+
+  /// Guards against an older response landing after a newer search.
+  int _requestId = 0;
 
   @override
   void initState() {
@@ -64,66 +73,70 @@ class _MetadataFetchScreenState extends State<MetadataFetchScreen> {
   }
 
   Future<void> _autoFetch() async {
-    if (_loading) return;
-    setState(() {
-      _loading = true;
-      _error = null;
-      _results = [];
-      _autoFetched = true;
-    });
-
     final query = _buildAutoQuery();
     if (query == null) {
       setState(() {
-        _loading = false;
+        _phase = AsyncPhase.error;
         _error = 'No title or ISBN available to search with';
+        _autoFetched = true;
       });
       return;
     }
-
-    try {
-      final results = await MetadataApiService.search(query: query);
-      if (!mounted) return;
-      setState(() {
-        _results = results;
-        _loading = false;
-        if (results.isEmpty) _error = 'No results found';
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _error = 'Search failed: $e';
-      });
-    }
+    _autoFetched = true;
+    await _search(query);
   }
 
   Future<void> _manualSearch() async {
     final query = _searchCtrl.text.trim();
     if (query.isEmpty) return;
-    if (_loading) return;
+    await _search(query);
+  }
 
+  Future<void> _search(String query) async {
+    // Ignore a second submit while a request is running, and invalidate any
+    // older response that is still in flight.
+    if (_phase.isBusy) return;
+    final request = ++_requestId;
     setState(() {
-      _loading = true;
+      _phase = _results.isEmpty
+          ? AsyncPhase.initialLoading
+          : AsyncPhase.refreshing;
       _error = null;
-      _results = [];
+      _lastQuery = query;
     });
 
     try {
-      final results = await MetadataApiService.search(query: query);
-      if (!mounted) return;
+      final search = widget.search ?? _liveSearch;
+      final results = await search(query);
+      if (!mounted || request != _requestId) return;
       setState(() {
         _results = results;
-        _loading = false;
-        if (results.isEmpty) _error = 'No results found';
+        _phase = results.isEmpty ? AsyncPhase.empty : AsyncPhase.ready;
+      });
+    } on SocketException catch (e) {
+      debugPrint('Metadata search offline: $e');
+      if (!mounted || request != _requestId) return;
+      setState(() {
+        _phase = AsyncPhase.offline;
+        _error = 'No internet connection. Check your network and try again.';
       });
     } catch (e) {
-      if (!mounted) return;
+      debugPrint('Metadata search failed: $e');
+      if (!mounted || request != _requestId) return;
       setState(() {
-        _loading = false;
-        _error = 'Search failed: $e';
+        _phase = AsyncPhase.error;
+        _error = 'Metadata search failed. Please try again.';
       });
     }
+  }
+
+  Future<List<ApiBookMetadata>> _liveSearch(String query) =>
+      MetadataApiService.search(query: query);
+
+  Future<void> _retry() async {
+    final query = _lastQuery ?? _searchCtrl.text.trim();
+    if (query.isEmpty) return;
+    await _search(query);
   }
 
   String? _buildAutoQuery() => buildAutoMetadataQuery(widget.book);
@@ -139,9 +152,7 @@ class _MetadataFetchScreenState extends State<MetadataFetchScreen> {
     final scheme = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Fetch metadata'),
-      ),
+      appBar: AppBar(title: const Text('Fetch metadata')),
       body: Column(
         children: [
           // Book context header
@@ -159,9 +170,8 @@ class _MetadataFetchScreenState extends State<MetadataFetchScreen> {
                           child: Image.file(
                             File(widget.book.coverPath!),
                             fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => _MiniPlaceholder(
-                              book: widget.book,
-                            ),
+                            errorBuilder: (_, _, _) =>
+                                _MiniPlaceholder(book: widget.book),
                           ),
                         )
                       : _MiniPlaceholder(book: widget.book),
@@ -219,8 +229,9 @@ class _MetadataFetchScreenState extends State<MetadataFetchScreen> {
                 ),
                 const SizedBox(width: 8),
                 IconButton.filled(
-                  onPressed: _loading ? null : _manualSearch,
-                  icon: _loading
+                  key: const Key('metadata-search'),
+                  onPressed: _phase.isBusy ? null : _manualSearch,
+                  icon: _phase.isBusy
                       ? const SizedBox(
                           width: 18,
                           height: 18,
@@ -239,7 +250,7 @@ class _MetadataFetchScreenState extends State<MetadataFetchScreen> {
               child: SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
-                  onPressed: _loading ? null : _autoFetch,
+                  onPressed: _phase.isBusy ? null : _autoFetch,
                   icon: const Icon(Icons.auto_fix_high, size: 18),
                   label: const Text('Auto-fetch from book data'),
                 ),
@@ -262,6 +273,11 @@ class _MetadataFetchScreenState extends State<MetadataFetchScreen> {
                       style: TextStyle(fontSize: 13, color: scheme.error),
                     ),
                   ),
+                  if (_lastQuery != null)
+                    TextButton(
+                      onPressed: _phase.isBusy ? null : _retry,
+                      child: const Text('Retry'),
+                    ),
                 ],
               ),
             ),
@@ -286,10 +302,10 @@ class _MetadataFetchScreenState extends State<MetadataFetchScreen> {
           Expanded(
             child: _results.isEmpty
                 ? Center(
-                    child: _loading
+                    child: _phase.isBusy
                         ? const CircularProgressIndicator()
                         : Text(
-                            _autoFetched
+                            _phase == AsyncPhase.empty || _autoFetched
                                 ? 'No results. Try a different search.'
                                 : 'Search or auto-fetch to find metadata',
                             style: TextStyle(
@@ -356,9 +372,8 @@ class _ResultCard extends StatelessWidget {
                   ? Image.network(
                       metadata.coverUrl!,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => _CoverPlaceholder(
-                        title: metadata.title ?? '',
-                      ),
+                      errorBuilder: (_, _, _) =>
+                          _CoverPlaceholder(title: metadata.title ?? ''),
                     )
                   : _CoverPlaceholder(title: metadata.title ?? ''),
             ),
@@ -396,10 +411,7 @@ class _ResultCard extends StatelessWidget {
                       runSpacing: 4,
                       children: [
                         if (metadata.isbn != null && metadata.isbn!.isNotEmpty)
-                          _MetaChip(
-                            icon: Icons.qr_code,
-                            label: metadata.isbn!,
-                          ),
+                          _MetaChip(icon: Icons.qr_code, label: metadata.isbn!),
                         if (metadata.publisher != null &&
                             metadata.publisher!.isNotEmpty)
                           _MetaChip(
@@ -456,10 +468,7 @@ class _MetaChip extends StatelessWidget {
           const SizedBox(width: 3),
           Text(
             label,
-            style: TextStyle(
-              fontSize: 10,
-              color: scheme.onSurfaceVariant,
-            ),
+            style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant),
           ),
         ],
       ),

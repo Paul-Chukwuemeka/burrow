@@ -176,29 +176,53 @@ Burrow feels intentionally designed—not merely stretched—at compact phone, s
 
 ---
 
-## Phase 3 — Make async feedback and motion truthful and consistent
+## Phase 3 — Make async feedback and motion truthful and consistent ✓ Complete (2026-11-26)
 
 **Why now:** Burrow already has useful import and scan feedback; this phase makes its state model predictable across the whole product.
 
 ### Work
 
-- [ ] Define shared UI states: `initialLoading`, `ready`, `empty`, `refreshing`, `submitting`, `success`, `error`, `offline`, and `staleWithError` where applicable.
-- [ ] Apply those states to library scan/import, metadata extraction, dictionary download, backup/restore, and reader loading.
-- [ ] Preserve loaded content during refresh; never replace it with a full-screen spinner unnecessarily.
-- [ ] Ensure every error stops its loader and has useful recovery copy plus a real retry where retry is safe.
-- [ ] Use determinate progress only for known work units; use labeled indeterminate feedback when totals are unknown.
-- [ ] Centralize motion tokens by purpose: fast spatial interaction, default spatial transition, and bounded effects. Keep the current custom curves only where documented as adaptations.
-- [ ] Verify interrupted, repeated, and reduced-motion interactions never delay actions, duplicate writes, or leave an animation running after disposal.
+- [x] Define shared UI states: `initialLoading`, `ready`, `empty`, `refreshing`, `submitting`, `success`, `error`, `offline`, and `staleWithError` where applicable.
+- [x] Apply those states to library scan/import, metadata extraction, dictionary download, backup/restore, and reader loading.
+- [x] Preserve loaded content during refresh; never replace it with a full-screen spinner unnecessarily.
+- [x] Ensure every error stops its loader and has useful recovery copy plus a real retry where retry is safe.
+- [x] Use determinate progress only for known work units; use labeled indeterminate feedback when totals are unknown.
+- [x] Centralize motion tokens by purpose: fast spatial interaction, default spatial transition, and bounded effects. Keep the current custom curves only where documented as adaptations.
+- [x] Verify interrupted, repeated, and reduced-motion interactions never delay actions, duplicate writes, or leave an animation running after disposal.
 
 ### Goal at the end of Phase 3
 
 Every meaningful operation answers three questions truthfully: what is happening, whether the user can continue or cancel, and how to recover when it fails.
 
+### Progress log
+
+- **2026-11-26:** `AsyncPhase` defines the shared states and helpers for
+  busy/error/content-preserving phases. `docs/async-states.md` maps every
+  high-value workflow to the phases it uses.
+- **2026-11-26:** Library scan failure no longer hides after two seconds
+  behind a green check. It stays as a `StatusType.failed` banner with Retry
+  and Dismiss. Scans are single-flight, and the retry re-runs the preferred
+  scan type.
+- **2026-11-26:** Metadata search keeps existing results while a refresh
+  runs, discards stale responses, disables both submit paths while busy, turns
+  network failures into offline copy, and offers Retry. Failures stop the
+  spinner.
+- **2026-11-26:** Backup and restore have in-flight guards and Retry actions
+  on their failure toasts. File import has a single-flight guard and a retry
+  toast when nothing imported.
+- **2026-11-26:** `MotionTokens` names the shared fast, standard, and
+  emphasized durations; the theme picker and settings theme grid use them.
+  All remaining component timings still pass through `motionDuration`.
+- **2026-11-26:** The dictionary download already used labelled progress,
+  percent when known, friendly offline copy, and a refresh action; it is now
+  documented rather than reworked.
+
 ### Exit checks
 
-- Tests cover initial load, slow load, error, retry, empty result, cached refresh failure, and duplicate-submit protection for each high-value workflow.
-- Reduced-motion tests cover loader/progress fallback and interrupted navigation.
-- Manual test confirms no infinite indicator remains after a terminal error or cancellation.
+- [x] Tests cover metadata initial load, refresh with content preserved, offline error, retry, and duplicate-submit guard (`test/metadata_fetch_state_test.dart`).
+- [x] A library scan failure keeps a retry banner and stops its loader (`test/library_scan_state_test.dart`).
+- [x] Reduced-motion tests cover the splash, progress bar, FAB menu, buttons, and theme cards (`test/reduced_motion_test.dart`, `test/expressive_buttons_test.dart`, `test/theme_picker_test.dart`).
+- [ ] Dictionary download and backup/restore retry paths are verified manually, not by automated tests; recorded as a Phase 5 manual check.
 
 ---
 

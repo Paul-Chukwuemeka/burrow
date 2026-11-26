@@ -66,6 +66,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _restoring = false;
 
   Future<void> _backUpLibrary() async {
+    if (_backingUp) return; // A second tap or a retry cannot start twice.
     setState(() => _backingUp = true);
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -84,13 +85,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
       BurrowToast.show(context, 'Backup ready');
     } catch (_) {
       if (!mounted) return;
-      BurrowToast.show(context, 'Could not create the backup');
+      BurrowToast.show(
+        context,
+        'Could not create the backup',
+        actionLabel: 'Retry',
+        onAction: _backUpLibrary,
+      );
     } finally {
       if (mounted) setState(() => _backingUp = false);
     }
   }
 
   Future<void> _restoreFromBackup() async {
+    if (_restoring) return; // One restore at a time.
     final picked = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['zip'],
@@ -137,7 +144,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       BurrowToast.show(context, e.message);
     } catch (_) {
       if (!mounted) return;
-      BurrowToast.show(context, 'Could not restore that backup');
+      BurrowToast.show(
+        context,
+        'Could not restore that backup',
+        actionLabel: 'Retry',
+        onAction: _restoreFromBackup,
+      );
     } finally {
       if (mounted) setState(() => _restoring = false);
     }
@@ -649,10 +661,7 @@ class _ThemeGrid extends StatelessWidget {
         child: InkWell(
           onTap: () => onSelect(mode),
           child: AnimatedContainer(
-            duration: motionDuration(
-              context,
-              const Duration(milliseconds: 220),
-            ),
+            duration: motionDuration(context, MotionTokens.standard),
             curve: Easing.emphasizedDecelerate,
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
@@ -663,10 +672,7 @@ class _ThemeGrid extends StatelessWidget {
               children: [
                 AnimatedScale(
                   scale: isSel ? 1.06 : 1,
-                  duration: motionDuration(
-                    context,
-                    const Duration(milliseconds: 220),
-                  ),
+                  duration: motionDuration(context, MotionTokens.standard),
                   curve: Curves.easeOutBack,
                   child: Container(
                     height: 72,
