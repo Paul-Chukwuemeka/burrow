@@ -447,7 +447,7 @@ class _PressableScaleState extends State<PressableScale> {
       child: AnimatedScale(
         scale: _down ? 0.96 : 1,
         duration: motionDuration(context, MotionTokens.spatialFast),
-        curve: MotionTokens.spatialCurve,
+        curve: _down ? MotionTokens.spatialCurve : Curves.easeOutBack,
         child: widget.child,
       ),
     );

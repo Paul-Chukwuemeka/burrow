@@ -22,6 +22,9 @@ abstract final class MotionTokens {
   /// Fast spatial feedback: press, selection indicator, drag release.
   static const Duration spatialFast = Duration(milliseconds: 120);
 
+  /// Default spatial transition: containers, neighbour feedback.
+  static const Duration spatialDefault = standard;
+
   /// Fast local effects: state layer, check and colour changes.
   static const Duration effectsFast = Duration(milliseconds: 120);
 

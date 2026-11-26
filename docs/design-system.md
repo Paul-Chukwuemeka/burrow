@@ -75,6 +75,11 @@ named tokens live in `lib/theme/motion.dart`:
   `Easing.standardDecelerate`, which does not overshoot near text.
 - Container and sheet movement uses the standard and emphasized durations.
 
+`ChipMotionGroup` adds a Burrow-specific neighbour wave: a tap sends a
+1.06-to-1 scale pulse through nearby chips with a 35ms stagger, using
+`Curves.easeOutBack` on a transform only. Labels and hit boxes do not move,
+and this is a labelled custom adaptation rather than an official M3 token.
+
 `motionDuration(context, duration)` collapses any of these to zero when
 `MediaQuery.disableAnimations` is set. The chip's `ChipAnimationStyle` and
 `PressableScale` both use this path, so reduced motion keeps the selected
