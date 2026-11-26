@@ -13,6 +13,23 @@ abstract final class MotionTokens {
 
   /// Larger entrances: menu stagger, splash hand-off, page affordances.
   static const Duration emphasized = Duration(milliseconds: 380);
+
+  // -- M3E motion categories -------------------------------------------------
+  //
+  // Spatial motion moves geometry. Effects motion changes colour or opacity
+  // and stays bounded, so a state change never overshoots its label.
+
+  /// Fast spatial feedback: press, selection indicator, drag release.
+  static const Duration spatialFast = Duration(milliseconds: 120);
+
+  /// Fast local effects: state layer, check and colour changes.
+  static const Duration effectsFast = Duration(milliseconds: 120);
+
+  /// Bounded expressive curve for spatial movement.
+  static const Curve spatialCurve = Easing.emphasizedDecelerate;
+
+  /// Bounded curve for opacity and colour; no overshoot near text.
+  static const Curve effectsCurve = Easing.standardDecelerate;
 }
 
 /// True when the platform asks the app to reduce motion.

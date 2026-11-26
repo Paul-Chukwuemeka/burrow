@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'motion.dart';
+
 /// Material 3 Expressive rules for common and icon buttons.
 ///
 /// Expressive buttons are fully round at rest and morph to a square-ish shape
@@ -18,7 +20,7 @@ abstract final class ExpressiveButtons {
   );
 
   /// How long the round-to-square press morph takes.
-  static const Duration morphDuration = Duration(milliseconds: 200);
+  static const Duration morphDuration = MotionTokens.spatialFast;
 
   static const OutlinedBorder restShape = StadiumBorder();
 

@@ -49,7 +49,7 @@ Reader fonts are a separate, product-specific choice.
 
 | Component | Class | Intent | Semantics | Motion |
 | --- | --- | --- | --- | --- |
-| `FilterChip` via `PillChip` | Native M3, configured | Filter and sort | surfaceContainerHighest pill with no border, tonal selected fill, 14dp leading check, 4dp label gap, 48dp tap target | Theme-managed |
+| `FilterChip` via `PillChip` | Native M3, configured | Filter and sort | surfaceContainerHighest pill with no border, tonal selected fill, 14dp leading check, 4dp label gap, 48dp tap target | Fast spatial press, bounded fast effects for selection, instant under reduced motion |
 | Common and icon buttons | Native M3 + shared `ButtonStyle` | Primary and secondary actions | Native button role and label | Round-to-square press morph, `MotionTokens`/`motionDuration`, instant under reduced motion |
 | `BookCard` / `BookListCard` | Custom layout around M3 `Material` + `InkWell` | Library browsing | Merged button label with title, author, progress; cover art excluded | `PressableScale`, instant under reduced motion |
 | `BookSupportingPane` | Custom | Expanded-window book inspection | Header semantics, native buttons | None |
@@ -62,6 +62,23 @@ Reader fonts are a separate, product-specific choice.
 
 Custom components are Burrow adaptations, not official Material components.
 Native Material widgets are used wherever the behaviour matches.
+
+## Motion
+
+Motion follows the Material 3 Expressive decision table: spatial motion moves
+geometry, effects motion changes colour or opacity and stays bounded. The
+named tokens live in `lib/theme/motion.dart`:
+
+- Fast spatial press and selection feedback uses `MotionTokens.spatialFast`
+  (120ms) with `Easing.emphasizedDecelerate`.
+- Local state and colour changes use `MotionTokens.effectsFast` (120ms) with
+  `Easing.standardDecelerate`, which does not overshoot near text.
+- Container and sheet movement uses the standard and emphasized durations.
+
+`motionDuration(context, duration)` collapses any of these to zero when
+`MediaQuery.disableAnimations` is set. The chip's `ChipAnimationStyle` and
+`PressableScale` both use this path, so reduced motion keeps the selected
+state and the press feedback without movement.
 
 ## Contrast and tests
 

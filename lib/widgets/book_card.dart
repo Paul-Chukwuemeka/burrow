@@ -62,7 +62,9 @@ class BookCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(child: _CoverArea(book: book, selected: selected)),
+                    Expanded(
+                      child: _CoverArea(book: book, selected: selected),
+                    ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
                       child: Column(
@@ -444,11 +446,8 @@ class _PressableScaleState extends State<PressableScale> {
       onPointerCancel: (_) => setState(() => _down = false),
       child: AnimatedScale(
         scale: _down ? 0.96 : 1,
-        duration: motionDuration(
-          context,
-          Duration(milliseconds: _down ? 90 : 220),
-        ),
-        curve: _down ? Curves.easeOut : Curves.easeOutBack,
+        duration: motionDuration(context, MotionTokens.spatialFast),
+        curve: MotionTokens.spatialCurve,
         child: widget.child,
       ),
     );
