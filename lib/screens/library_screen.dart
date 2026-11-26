@@ -1891,45 +1891,52 @@ class _LibraryScreenState extends State<LibraryScreen>
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
           sliver: SliverToBoxAdapter(
-            child: Row(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      filtered
-                          ? '${books.length} found'
-                          : 'All books · ${books.length}',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.2,
-                      ),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    filtered
+                        ? '${books.length} found'
+                        : 'All books · ${books.length}',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
                     ),
                   ),
                 ),
-                PillChip(
-                  label: _sortLabel,
-                  icon: Icons.sort_rounded,
-                  onTap: () => setState(() {
-                    _sort = SortMode
-                        .values[(_sort.index + 1) % SortMode.values.length];
-                    // Cycle must persist immediately, like the layout chip;
-                    // otherwise the sort resets to Recent after a restart.
-                    _saveFilters();
-                  }),
-                ),
-                const SizedBox(width: 8),
-                PillChip(
-                  label: _layout == LayoutMode.grid ? 'Grid' : 'List',
-                  icon: _layout == LayoutMode.grid
-                      ? Icons.grid_view_rounded
-                      : Icons.view_list_rounded,
-                  onTap: () {
-                    final next = LayoutMode
-                        .values[(_layout.index + 1) % LayoutMode.values.length];
-                    setState(() => _layout = next);
-                    widget.library.saveLibraryLayout(next.name);
-                  },
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    PillChip(
+                      label: _sortLabel,
+                      icon: Icons.sort_rounded,
+                      onTap: () => setState(() {
+                        _sort = SortMode
+                            .values[(_sort.index + 1) % SortMode.values.length];
+                        // Cycle must persist immediately, like the layout chip;
+                        // otherwise the sort resets to Recent after a restart.
+                        _saveFilters();
+                      }),
+                    ),
+                    PillChip(
+                      label: _layout == LayoutMode.grid ? 'Grid' : 'List',
+                      icon: _layout == LayoutMode.grid
+                          ? Icons.grid_view_rounded
+                          : Icons.view_list_rounded,
+                      onTap: () {
+                        final next =
+                            LayoutMode.values[(_layout.index + 1) %
+                                LayoutMode.values.length];
+                        setState(() => _layout = next);
+                        widget.library.saveLibraryLayout(next.name);
+                      },
+                    ),
+                  ],
                 ),
               ],
             ),

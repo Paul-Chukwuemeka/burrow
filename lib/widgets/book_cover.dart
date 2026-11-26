@@ -117,58 +117,64 @@ class _PlaceholderCover extends StatelessWidget {
     final deep = HSLColor.fromAHSL(1, hue, 0.50, 0.20).toColor();
     final lift = HSLColor.fromAHSL(1, hue, 0.38, 0.44).toColor();
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          stops: const [0, 0.55, 1],
-          colors: [lift, base, deep],
+    return MediaQuery.withNoTextScaling(
+      // The placeholder is cover artwork drawn at a fixed aspect ratio. Its
+      // type is part of the illustration, not UI chrome, so it must not grow
+      // with the system text scale and overflow the frame. The real title and
+      // author remain available as scaled card metadata and semantics.
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            stops: const [0, 0.55, 1],
+            colors: [lift, base, deep],
+          ),
         ),
-      ),
-      child: CustomPaint(
-        foregroundPainter: _PlaceholderTexture(),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Container(
-                  width: 17,
-                  height: 17,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.16),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    _formatIcons[book.format],
-                    size: 11,
-                    color: Colors.white.withValues(alpha: 0.92),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Center(
-                  child: _FittedTitle(
-                    title: book.displayTitle,
-                    author: book.author,
+        child: CustomPaint(
+          foregroundPainter: _PlaceholderTexture(),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    width: 17,
+                    height: 17,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      _formatIcons[book.format],
+                      size: 11,
+                      color: Colors.white.withValues(alpha: 0.92),
+                    ),
                   ),
                 ),
-              ),
-              Text(
-                book.format.name.toUpperCase(),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.72),
-                  fontSize: 7,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 2,
-                  height: 1,
+                Expanded(
+                  child: Center(
+                    child: _FittedTitle(
+                      title: book.displayTitle,
+                      author: book.author,
+                    ),
+                  ),
                 ),
-              ),
-            ],
+                Text(
+                  book.format.name.toUpperCase(),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.72),
+                    fontSize: 7,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 2,
+                    height: 1,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -256,8 +262,8 @@ class _FittedTitle extends StatelessWidget {
       maxLines: 3,
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: constraints.maxWidth);
-    final fits = painter.height <= constraints.maxHeight &&
-        !painter.didExceedMaxLines;
+    final fits =
+        painter.height <= constraints.maxHeight && !painter.didExceedMaxLines;
     painter.dispose();
     return fits;
   }
