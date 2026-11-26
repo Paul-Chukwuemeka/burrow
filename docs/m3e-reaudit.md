@@ -8,6 +8,14 @@ Scope: the branch `m3e/phase-1-accessibility`, phases 1 to 4 of
 This is a static and widget-test audit. It is not a device pass. Items that
 need a real device are marked **untested**, not assumed to pass.
 
+Verification at the end of this work: `flutter analyze` reports 61
+informational issues and no errors. The full suite reports 1057 passed and 9
+failed. All 9 failures reproduce on the pre-Phase-1 baseline commit
+(`5af6bab`, run in a separate worktree): two dictionary picker tests, five
+stale scan-picker tests, one Rust parse parity test that needs the native
+engine, and two PDF cover tests that need pdfium. They are not caused by
+these phases.
+
 ## Score
 
 **86/100, provisional.**
