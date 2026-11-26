@@ -4,7 +4,6 @@ import 'package:burrow/theme/burrow_theme.dart';
 import 'package:burrow/theme/burrow_tokens.dart';
 import 'package:burrow/widgets/onboarding/theme_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -109,9 +108,9 @@ void main() {
     final light = tester.getSemantics(find.bySemanticsLabel(RegExp('Light')));
     final dark = tester.getSemantics(find.bySemanticsLabel(RegExp('Dark')));
 
-    expect(light.hasFlag(SemanticsFlag.isButton), isTrue);
-    expect(light.hasFlag(SemanticsFlag.isSelected), isTrue);
-    expect(dark.hasFlag(SemanticsFlag.isSelected), isFalse);
+    expect(light.flagsCollection.isButton, isTrue);
+    expect(light.flagsCollection.isSelected.toBoolOrNull(), isTrue);
+    expect(dark.flagsCollection.isSelected.toBoolOrNull(), isFalse);
     semantics.dispose();
   });
 
