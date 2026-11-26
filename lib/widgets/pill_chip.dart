@@ -44,6 +44,12 @@ class PillChip extends StatelessWidget {
       padding: EdgeInsets.zero,
       labelPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       avatar: leading,
+      // Keep the leading icon in a tight slot. The chip's default avatar box
+      // is as tall as the chip, which leaves a wide gap before the label.
+      avatarBoxConstraints: const BoxConstraints.tightFor(
+        width: 18,
+        height: 18,
+      ),
       label: Text(label, overflow: TextOverflow.ellipsis),
       selectedColor: scheme.secondaryContainer,
       checkmarkColor: scheme.onSecondaryContainer,

@@ -41,6 +41,23 @@ void main() {
       ),
     );
     expect(check.size, 14);
+    expect(
+      filterChip.avatarBoxConstraints,
+      const BoxConstraints.tightFor(width: 18, height: 18),
+    );
+
+    // The visible gap from the check to the label stays tight; the chip's
+    // default avatar box would centre the 14dp check in a ~32dp slot.
+    final checkRect = tester.getRect(
+      find.descendant(
+        of: find.byType(FilterChip),
+        matching: find.byWidgetPredicate(
+          (w) => w is Icon && w.icon == Icons.check,
+        ),
+      ),
+    );
+    final labelRect = tester.getRect(find.text('All formats'));
+    expect(labelRect.left - checkRect.right, lessThanOrEqualTo(8));
 
     final hit = tester.getSize(find.byType(FilterChip));
     expect(hit.height, greaterThanOrEqualTo(48));
