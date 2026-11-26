@@ -23,6 +23,7 @@ import 'services/library_service.dart';
 import 'services/system_ui.dart';
 import 'src/rust/frb_generated.dart';
 import 'theme/burrow_theme.dart';
+import 'theme/ui_text_scale.dart';
 import 'widgets/progressive_blur.dart';
 
 Future<void> main() async {
@@ -135,9 +136,12 @@ class _BurrowAppState extends State<BurrowApp> {
     final settings = library?.settings;
 
     return MediaQuery(
-      data: MediaQuery.of(
-        context,
-      ).copyWith(textScaler: TextScaler.linear(settings?.uiTextScale ?? 1.0)),
+      data: MediaQuery.of(context).copyWith(
+        textScaler: composeTextScaler(
+          MediaQuery.textScalerOf(context),
+          settings?.uiTextScale ?? 1.0,
+        ),
+      ),
       child: MaterialApp(
         title: 'burrow',
         debugShowCheckedModeBanner: false,
