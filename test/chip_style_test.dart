@@ -30,6 +30,14 @@ void main() {
 
     final filterChip = tester.widget<FilterChip>(find.byType(FilterChip));
     expect(filterChip.showCheckmark, isFalse);
+    expect(filterChip.side, BorderSide.none);
+    expect(
+      filterChip.backgroundColor,
+      ColorScheme.fromSeed(
+        seedColor: const Color(0xFF2E6E4E),
+        brightness: Brightness.dark,
+      ).surface,
+    );
     expect(filterChip.labelPadding, const EdgeInsets.symmetric(horizontal: 4, vertical: 2));
     expect(
       filterChip.padding,
