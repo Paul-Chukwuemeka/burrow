@@ -44,10 +44,11 @@ configure<ApplicationExtension> {
             // Burrow ships arm64, armv7 and x86_64, so that copy is unused and
             // it clashes with onnxruntime-android's copy of the same file.
             pickFirsts.add("lib/x86/libonnxruntime.so")
-            // These three go into a per-ABI download served on first neural
-            // use. The small onnxruntime4j_jni wrapper stays in the APK.
+            // The Rust engine is the only content parser, so it ships in the
+            // APK: reading must never depend on the optional speech download.
+            // The two speech libraries go into a per-ABI pack served on first
+            // neural use. The small onnxruntime4j_jni wrapper stays in the APK.
             excludes += listOf(
-                "**/librust_lib_burrow.so",
                 "**/libsherpa-onnx-jni.so",
                 "**/libonnxruntime.so",
             )
