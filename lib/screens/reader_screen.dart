@@ -5,6 +5,8 @@ import 'dart:math' as math;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../theme/breakpoints.dart';
+import '../theme/component_tokens.dart';
+import '../theme/burrow_tokens.dart';
 import '../theme/motion.dart';
 import '../theme/touch_target.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -3644,11 +3646,11 @@ class ReaderScreenState extends State<ReaderScreen>
       bottom: 24,
       child: Material(
         color: readerColorScheme(theme).surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: Burrow.r(BurrowComponents.card),
         elevation: 6,
         child: InkWell(
           onTap: () => _goToIssue(next),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: Burrow.r(BurrowComponents.card),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
             child: Row(

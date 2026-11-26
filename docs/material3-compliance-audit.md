@@ -4,6 +4,45 @@ Date: 2026-11-19
 Branch: `audit/material3-compliance`
 Scope: static audit of `lib/`, `pubspec.yaml`, `design/`, and the design assertions in `test/`.
 
+## Current status (2026-11-26)
+
+This section supersedes the 2026-11-19 verdict and any earlier claim it
+contradicts. The rest of the document is kept as the historical audit.
+
+- **Reduced motion:** implemented. Every animated component routes its
+  duration through `motionDuration` or the named `MotionTokens`, and the app
+  passes `MediaQuery.disableAnimations` into `burrowTheme`, so button morphs
+  settle instantly. Tested in `reduced_motion_test.dart` and
+  `expressive_buttons_test.dart`.
+- **Touch targets:** filter chips, reader brightness and issue controls,
+  selection toolbar actions, metadata chips, toast actions, and theme dots
+  clear 48dp. Tested where the widget is directly pumpable.
+- **Semantics:** theme cards and theme dots expose button and selected state;
+  the toast is a live region; custom selectors have labels. Tested for the
+  onboarding theme cards.
+- **Type tokens:** `BurrowType` holds the M3 scale. The shipped UI font is
+  static Inter, with a user override. The "Roboto Flex bundled" claim in
+  `design/library-redesign.md` was corrected.
+- **Color:** custom pairs are layered into reference, feature, and component
+  tokens. Reader muted text and accent text clear 4.5:1 in all five themes;
+  the sepia accent was darkened from `#9C5B2B` to `#8F5024`.
+  `test/theme_tokens_contrast_test.dart` measures format badges, onboarding
+  light/dark/OLED pairs, every reader theme, and OLED system roles.
+- **Shape:** grid cards use `shapeMd`; component radii come from
+  `BurrowComponents` aliases rather than scattered literals.
+- **Navigation:** compact windows keep the app bar tabs; medium and expanded
+  windows use a navigation rail, with a supporting book pane on wide
+  windows. See `docs/adaptation-policy.md`.
+- **Async feedback:** scan, import, metadata, dictionary, backup, restore,
+  and reader loading use the shared `AsyncPhase` contract in
+  `docs/async-states.md`, with retries where repeating is safe.
+- **Design contract:** `docs/design-system.md` classifies every custom
+  component as native, wrapper, or adaptation and records the exceptions.
+
+Remaining work is the release gate: visual regression, the manual
+accessibility matrix, and a re-audit score (Phase 5 of
+`docs/m3e-score-improvement-plan.md`).
+
 ## Fix status (updated 2026-11-19)
 
 The P0 and P1 fixes from section 6 are implemented and merged into `main`,

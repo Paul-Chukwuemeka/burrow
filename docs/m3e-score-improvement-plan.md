@@ -226,29 +226,51 @@ Every meaningful operation answers three questions truthfully: what is happening
 
 ---
 
-## Phase 4 — Formalize Burrow’s M3E design contract
+## Phase 4 — Formalize Burrow’s M3E design contract ✓ Complete (2026-11-26)
 
 **Why now:** The app has a strong visual direction, but custom roles and expressive adaptations need a stable, testable contract.
 
 ### Work
 
-- [ ] Separate reference values, semantic system roles, component aliases, and feature aliases in `lib/theme/`.
-- [ ] Promote custom format, status, reader-chrome, and onboarding color pairs to named semantic tokens. Keep reading-page palettes separate when they are product content rather than app chrome.
-- [ ] Measure rendered foreground/background contrast for all custom pairs in light, dark, and OLED modes.
-- [ ] Document each expressive custom component: intent, variants, shape, states, semantics, motion category, reduced-motion fallback, and native/custom classification.
-- [ ] Normalize component shape use: cards, buttons, chips, sheets, menus, and snackbars should use named component aliases rather than scattered radii.
-- [ ] Replace raw colors and dimensions in high-traffic screens first; permit deliberate content-art exceptions with documentation.
-- [ ] Update the existing Material audit/design documentation so it accurately describes the shipped font, custom adaptations, and test coverage.
+- [x] Separate reference values, semantic system roles, component aliases, and feature aliases in `lib/theme/`.
+- [x] Promote custom format, status, reader-chrome, and onboarding color pairs to named semantic tokens. Keep reading-page palettes separate when they are product content rather than app chrome.
+- [x] Measure rendered foreground/background contrast for all custom pairs in light, dark, and OLED modes.
+- [x] Document each expressive custom component: intent, variants, shape, states, semantics, motion category, reduced-motion fallback, and native/custom classification.
+- [x] Normalize component shape use: cards, buttons, chips, sheets, menus, and snackbars should use named component aliases rather than scattered radii.
+- [x] Replace raw colors and dimensions in high-traffic screens first; permit deliberate content-art exceptions with documentation.
+- [x] Update the existing Material audit/design documentation so it accurately describes the shipped font, custom adaptations, and test coverage.
 
 ### Goal at the end of Phase 4
 
 Burrow has one explainable design system: a contributor can identify why a component looks and behaves as it does, update it centrally, and know which parts are M3-native versus Burrow-specific.
 
+### Progress log
+
+- **2026-11-26:** Tokens are layered: `reference_tokens.dart` (raw values),
+  `feature_tokens.dart` (format badges and onboarding pairs),
+  `component_tokens.dart` (one radius per component class), then Flutter
+  `ColorScheme` for general roles. `Burrow` keeps its existing API and
+  delegates to the new layers.
+- **2026-11-26:** `burrowTheme` reads component aliases for FAB, chips,
+  cards, snackbar, dialog, sheet, and menu shapes.
+- **2026-11-26:** `test/theme_tokens_contrast_test.dart` measures format
+  badges in light/dark/OLED, onboarding light and dark/OLED pairs, all five
+  reader themes, and OLED system roles. The sepia reader accent was darkened
+  from `#9C5B2B` to `#8F5024` so accent text clears 4.5:1 on the chrome.
+- **2026-11-26:** Raw component radii in the reader issue banner, metadata
+  chip links, settings dropdown and hover row, dictionary synonyms, and
+  stats cards now use aliases. Micro radii on progress segments stay as
+  documented ornament.
+- **2026-11-26:** `docs/design-system.md` classifies each custom component
+  and lists the deliberate exceptions. The Material compliance audit now
+  opens with a current-status section that supersedes its stale 2026-11-19
+  claims.
+
 ### Exit checks
 
-- Token/component tests cover light, dark, and OLED role pairs and contrast.
-- New UI code in library, onboarding, settings, and reader chrome contains no unexplained raw component color or radius.
-- Documentation has no claims about unshipped fonts, APIs, or test enforcement.
+- [x] Token/component tests cover light, dark, and OLED role pairs and contrast (`test/theme_tokens_contrast_test.dart`, 117 assertions).
+- [x] High-traffic component radii use aliases; no raw component hexes were added, and the remaining raw values are reference or content art.
+- [x] Documentation names the shipped Inter font, the custom adaptations, and what the tests actually enforce.
 
 ---
 

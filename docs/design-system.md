@@ -1,0 +1,91 @@
+# Burrow design system contract
+
+Burrow follows Material 3 and uses Material 3 Expressive treatment where the
+Flutter SDK supports it. Some parts are native Material widgets, some are
+thin wrappers, and a few are custom. This document says which is which, and
+where the tokens live.
+
+## Token layers
+
+| Layer | File | Holds |
+| --- | --- | --- |
+| Reference | `lib/theme/reference_tokens.dart` | Raw brand hexes, onboarding palette, OLED surface ladder, format badge pairs |
+| Feature aliases | `lib/theme/feature_tokens.dart` | Named product pairs: format badges, onboarding semantic roles |
+| Component aliases | `lib/theme/component_tokens.dart` | One radius per component class: chip, card, hero card, sheet, snackbar, menu, dialog, badge |
+| System roles | Flutter `ColorScheme` | Every general foreground/background pair in the app chrome |
+| Shape and type scale | `lib/theme/burrow_tokens.dart` | Non-uniform shape scale and the M3 type scale in sp |
+
+Screens read system roles or component aliases. New UI code should not
+introduce a raw hex or a bare radius; add a named alias instead. Content art
+(cover gradients, highlight colours, reader page palettes) is the documented
+exception.
+
+## Shape map
+
+| Component | Alias | Value |
+| --- | --- | --- |
+| Filter chip | `BurrowComponents.chip` | 12 |
+| Grid/list card, menu row | `BurrowComponents.card` | 16 |
+| Hero card, search field | `BurrowComponents.heroCard` | 28 |
+| FAB | `BurrowComponents.fab` | 28 |
+| Bottom sheet | `BurrowComponents.sheet` | 32 |
+| Snackbar / toast | `BurrowComponents.snackbar` | 16 |
+| Popup menu | `BurrowComponents.menu` | 20 |
+| Dialog | `BurrowComponents.dialog` | 28 |
+| Badge, progress end | `BurrowComponents.badge` | 6 |
+
+These are deliberate brand steps, slightly larger than the M3 baseline. They
+are named, applied centrally, and documented as an adaptation rather than a
+claim of exact M3 conformance.
+
+## Type
+
+The app ships static Inter for UI text through `ThemeData.fontFamily`, with
+an optional user override from Settings. The M3 2021 type scale stays intact.
+`BurrowType` mirrors the scale for the few places that need a raw size.
+Reader fonts are a separate, product-specific choice.
+
+## Components
+
+| Component | Class | Intent | Semantics | Motion |
+| --- | --- | --- | --- | --- |
+| `FilterChip` via `PillChip` | Native M3, configured | Filter and sort | Native selected state, 48dp surface | Theme-managed |
+| Common and icon buttons | Native M3 + shared `ButtonStyle` | Primary and secondary actions | Native button role and label | Round-to-square press morph, `MotionTokens`/`motionDuration`, instant under reduced motion |
+| `BookCard` / `BookListCard` | Custom layout around M3 `Material` + `InkWell` | Library browsing | Merged button label with title, author, progress; cover art excluded | `PressableScale`, instant under reduced motion |
+| `BookSupportingPane` | Custom | Expanded-window book inspection | Header semantics, native buttons | None |
+| `ThemePicker` cards | Custom selectors (onboarding) | Theme choice | Button role, selected state, visible label | Scale and colour, instant under reduced motion |
+| Reader theme dots | Custom selectors | Reader mood | Button role, selected state | None |
+| `StatusBanner` | Custom async status | Scan/import progress and failure | Text status; Retry/Dismiss are native buttons | None |
+| `BurrowToast` | Custom overlay | Transient confirmation | Live region announcement | Slide and fade, instant under reduced motion |
+| `SegmentedProgressBar` | Custom painter | Reading progress | Value exposed by surrounding card/pane labels | Paint-only, no timer |
+| Selection toolbar | M3 `IconButton` row | Word actions | Tooltips and native buttons | Theme-managed |
+
+Custom components are Burrow adaptations, not official Material components.
+Native Material widgets are used wherever the behaviour matches.
+
+## Contrast and tests
+
+`test/theme_tokens_contrast_test.dart` computes WCAG contrast for:
+
+- format badge pairs in light, dark, and OLED
+- onboarding light brand pairs, including muted text
+- onboarding dark and OLED pairs
+- every reader theme: page, chrome, muted, accent, selection
+- OLED system role pairs, including outlines at 3:1
+
+`test/expressive_buttons_test.dart`, `test/reduced_motion_test.dart`,
+`test/theme_picker_test.dart`, and `test/library_text_scale_test.dart` cover
+the expressive shapes, reduced motion, selector semantics, and text scaling.
+These tests do not replace a device pass for TalkBack, keyboard, or RTL.
+
+## Deliberate exceptions
+
+- Placeholder cover typography ignores the system text scale because it is
+  fixed-aspect artwork. The title remains available as scaled metadata and in
+  the card semantics.
+- Format badge pairs and onboarding fixed-light colours are hand tuned, not
+  seed-derived. They are measured and tested.
+- Reader page colours and highlight colours are product content. Reader
+  chrome derives from a `ColorScheme` seeded from the reader accent.
+- Micro radii (2–4dp) on progress segments and ornamental lines are not
+  component shapes.

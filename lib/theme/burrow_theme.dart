@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/reader_settings.dart';
 import 'breakpoints.dart';
 import 'burrow_tokens.dart';
+import 'component_tokens.dart';
 import 'expressive_buttons.dart';
 
 /// Material 3 Expressive-flavoured foundation: Inter sans for UI type,
@@ -24,7 +25,9 @@ ThemeData burrowTheme(
       scrolledUnderElevation: 0,
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      shape: RoundedRectangleBorder(borderRadius: Burrow.r(Burrow.shapeLg)),
+      shape: RoundedRectangleBorder(
+        borderRadius: Burrow.r(BurrowComponents.fab),
+      ),
     ),
     filledButtonTheme: ExpressiveButtons.filled(reduceMotion: reduceMotion),
     outlinedButtonTheme: ExpressiveButtons.outlined(reduceMotion: reduceMotion),
@@ -32,7 +35,9 @@ ThemeData burrowTheme(
     elevatedButtonTheme: ExpressiveButtons.elevated(reduceMotion: reduceMotion),
     iconButtonTheme: ExpressiveButtons.icon(reduceMotion: reduceMotion),
     chipTheme: ChipThemeData(
-      shape: RoundedRectangleBorder(borderRadius: Burrow.r(Burrow.shapeSm)),
+      shape: RoundedRectangleBorder(
+        borderRadius: Burrow.r(BurrowComponents.chip),
+      ),
       side: BorderSide(color: scheme.outlineVariant),
       labelPadding: const EdgeInsets.symmetric(horizontal: 2),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
@@ -40,12 +45,21 @@ ThemeData burrowTheme(
     cardTheme: CardThemeData(
       elevation: 0,
       color: scheme.surfaceContainerLow,
-      shape: RoundedSuperellipseBorder(borderRadius: Burrow.r(Burrow.shapeMd)),
+      shape: RoundedSuperellipseBorder(
+        borderRadius: Burrow.r(BurrowComponents.card),
+      ),
       margin: EdgeInsets.zero,
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: Burrow.r(Burrow.shapeSm + 4)),
+      shape: RoundedRectangleBorder(
+        borderRadius: Burrow.r(BurrowComponents.snackbar),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      shape: RoundedRectangleBorder(
+        borderRadius: Burrow.r(BurrowComponents.dialog),
+      ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       showDragHandle: true,
@@ -55,7 +69,7 @@ ThemeData burrowTheme(
       backgroundColor: scheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
-          top: Burrow.r(Burrow.shapeXl).topLeft,
+          top: Burrow.r(BurrowComponents.sheet).topLeft,
         ),
       ),
     ),
@@ -65,7 +79,9 @@ ThemeData burrowTheme(
     ),
     popupMenuTheme: PopupMenuThemeData(
       color: scheme.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(
+        borderRadius: Burrow.r(BurrowComponents.menu),
+      ),
     ),
     dividerTheme: DividerThemeData(color: scheme.outlineVariant),
   );

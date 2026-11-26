@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/burrow_tokens.dart';
+import '../theme/component_tokens.dart';
 
 import '../db/database.dart';
 import '../models/book_stats.dart';
@@ -389,7 +390,7 @@ class _StreakCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: Burrow.r(BurrowComponents.card),
       ),
       child: Row(
         children: [
@@ -450,7 +451,7 @@ class _StatTile extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: Burrow.r(BurrowComponents.card),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -468,12 +469,18 @@ class _StatTile extends StatelessWidget {
           if (secondary != null)
             Text(
               secondary!,
-              style: TextStyle(fontSize: BurrowType.bodySmall, color: scheme.onSurfaceVariant),
+              style: TextStyle(
+                fontSize: BurrowType.bodySmall,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           const SizedBox(height: 2),
           Text(
             label,
-            style: TextStyle(fontSize: BurrowType.bodySmall, color: scheme.onSurfaceVariant),
+            style: TextStyle(
+              fontSize: BurrowType.bodySmall,
+              color: scheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),
@@ -513,7 +520,7 @@ class _WeeklyChart extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: Burrow.r(BurrowComponents.card),
       ),
       child: Column(
         children: [
@@ -612,7 +619,7 @@ class _MonthlyChart extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: Burrow.r(BurrowComponents.card),
       ),
       child: Column(
         children: recent.map((entry) {
@@ -727,7 +734,7 @@ class _HourlyHeatmap extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: Burrow.r(BurrowComponents.card),
       ),
       child: Column(
         children: [
@@ -797,7 +804,7 @@ class _PerBookStatsTile extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: Burrow.r(BurrowComponents.card),
       ),
       child: Row(
         children: [

@@ -8,6 +8,7 @@ import '../models/book.dart';
 import '../services/library_service.dart';
 import '../services/metadata_api_service.dart';
 import '../theme/burrow_tokens.dart';
+import '../theme/component_tokens.dart';
 import '../theme/expressive_buttons.dart';
 import '../utils/book_title.dart';
 import '../utils/date_format.dart';
@@ -327,7 +328,9 @@ class _BookInfoScreenState extends State<BookInfoScreen> {
                                         ),
                                       ),
                                     ),
-                                    borderRadius: BorderRadius.circular(8),
+                                    borderRadius: Burrow.r(
+                                      BurrowComponents.chip,
+                                    ),
                                     child: Chip(
                                       label: Text(g),
                                       backgroundColor: scheme.tertiaryContainer,
@@ -470,7 +473,9 @@ class _BookInfoScreenState extends State<BookInfoScreen> {
                                         ),
                                       ),
                                     ),
-                                    borderRadius: BorderRadius.circular(8),
+                                    borderRadius: Burrow.r(
+                                      BurrowComponents.chip,
+                                    ),
                                     child: Chip(
                                       label: Text(c.name),
                                       backgroundColor:
