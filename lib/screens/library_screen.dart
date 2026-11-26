@@ -2705,20 +2705,14 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   Widget _buildFab(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        if (_fabOpen) ...[
-          FabMenuItem(
+    final actions =
+        <({IconData icon, String label, VoidCallback onTap})>[
+          (
             icon: Icons.upload_file_outlined,
             label: 'Import file',
-            scheme: scheme,
-            delay: 0.0,
             onTap: () => _runFromFab(_pickFile),
           ),
-          const SizedBox(height: 12),
-          FabMenuItem(
+          (
             icon: switch (widget.library.settings.scanMode) {
               ScanMode.device => Icons.travel_explore_outlined,
               ScanMode.folder => Icons.folder_open_outlined,
@@ -2727,23 +2721,45 @@ class _LibraryScreenState extends State<LibraryScreen>
               ScanMode.device => 'Scan device',
               ScanMode.folder => 'Scan folder…',
             },
-            scheme: scheme,
-            delay: 0.12,
             onTap: () => _runFromFab(_scanPreferred),
           ),
-          const SizedBox(height: 18),
+        ]..sort((a, b) {
+          final lengthOrder = b.label.length.compareTo(a.label.length);
+          return lengthOrder != 0 ? lengthOrder : a.label.compareTo(b.label);
+        });
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        if (_fabOpen) ...[
+          for (var i = 0; i < actions.length; i++) ...[
+            FabMenuItem(
+              icon: actions[i].icon,
+              label: actions[i].label,
+              scheme: scheme,
+              delay: i * 0.1,
+              onTap: actions[i].onTap,
+            ),
+            if (i < actions.length - 1) const SizedBox(height: 8),
+          ],
+          const SizedBox(height: 12),
         ],
         FloatingActionButton(
           onPressed: _busy ? null : () => setState(() => _fabOpen = !_fabOpen),
-          tooltip: 'Add book',
-          backgroundColor: _fabOpen ? scheme.secondaryContainer : null,
-          foregroundColor: _fabOpen ? scheme.onSecondaryContainer : null,
+          tooltip: _fabOpen ? 'Close add-book actions' : 'Add book',
+          backgroundColor: _fabOpen ? scheme.primary : scheme.primaryContainer,
+          foregroundColor: _fabOpen
+              ? scheme.onPrimary
+              : scheme.onPrimaryContainer,
           shape: RoundedRectangleBorder(borderRadius: Burrow.r(Burrow.shapeLg)),
           child: AnimatedRotation(
             turns: _fabOpen ? 0.125 : 0,
-            duration: motionDuration(context, const Duration(milliseconds: 260)),
-            curve: Curves.easeOutBack,
-            child: const Icon(Icons.add, size: 28),
+            duration: motionDuration(
+              context,
+              const Duration(milliseconds: 300),
+            ),
+            curve: Easing.emphasizedDecelerate,
+            child: const Icon(Icons.add_rounded, size: 28),
           ),
         ),
       ],

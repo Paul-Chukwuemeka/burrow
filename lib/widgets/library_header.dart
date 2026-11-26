@@ -159,59 +159,21 @@ class FabMenuItem extends StatelessWidget {
       builder: (context, t, child) => Opacity(
         opacity: t,
         child: Transform.translate(
-          offset: Offset(24 * (1 - t), 0),
-          child: Transform.scale(scale: 0.8 + 0.2 * t, child: child),
+          offset: Offset(0, 40 * (1 - t)),
+          child: Transform.scale(scale: 0.6 + 0.4 * t, child: child),
         ),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // The label pill is part of the tap target: tapping the visible
-          // label must run the action, not dead-end.
-          Material(
-            color: scheme.surfaceContainerHighest.withValues(alpha: 0.96),
-            shape: RoundedRectangleBorder(
-              borderRadius: Burrow.r(Burrow.shapeSm),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 15,
-                ),
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: scheme.onSurface,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Material(
-            color: scheme.primary,
-            shape: RoundedRectangleBorder(
-              borderRadius: Burrow.r(Burrow.shapeLg),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Semantics(
-              button: true,
-              label: label,
-              child: InkWell(
-                onTap: onTap,
-                child: SizedBox(
-                  width: 54,
-                  height: 54,
-                  child: Icon(icon, size: 22, color: scheme.onPrimary),
-                ),
-              ),
-            ),
-          ),
-        ],
+      // An extended FAB keeps the icon and label in one obvious, accessible
+      // action instead of pairing a detached label with a second icon button.
+      child: FloatingActionButton.extended(
+        heroTag: null,
+        onPressed: onTap,
+        icon: Icon(icon, size: 20),
+        label: Text(label),
+        backgroundColor: scheme.primaryContainer,
+        foregroundColor: scheme.onPrimaryContainer,
+        extendedPadding: const EdgeInsetsDirectional.only(start: 18, end: 20),
+        shape: const StadiumBorder(),
       ),
     );
   }
