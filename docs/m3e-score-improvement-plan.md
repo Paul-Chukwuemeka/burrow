@@ -1,0 +1,211 @@
+# Material 3 Expressive score-improvement plan
+
+**Date:** 2026-11-26  
+**Baseline:** 60/100, conditional M3E audit outcome  
+**Target:** 90+/100 with no open major findings
+
+## Scope and guardrails
+
+- Preserve existing import, scan, reader, persistence, and navigation behavior.
+- Use Flutter 3.47 / Material 3; do not add a second design system or new UI dependency solely for styling.
+- Treat M3 Expressive as a documented custom Flutter adaptation where native support is unavailable.
+- Use semantic tokens and Flutter Material components before custom paint or raw color values.
+- Every phase must finish with its stated goal, automated checks, and a short manual accessibility pass before the next phase begins.
+
+## Score path
+
+| Phase | Primary audit categories | Expected score after completion |
+| --- | --- | ---: |
+| 0. Establish a reliable baseline | Engineering quality | 60 |
+| 1. Fix core accessibility | Accessibility, components | 74 |
+| 2. Make layouts adaptive | Adaptive layout, task usability | 81 |
+| 3. Standardize feedback and motion | Async, motion and expression | 86 |
+| 4. Formalize the design system | Foundations and tokens | 90+ |
+| 5. Release-gate the experience | All categories | 90+ sustained |
+
+---
+
+## Phase 0 — Establish a trustworthy baseline ✓ Complete (2026-11-26)
+
+**Why first:** The audit found a failing UI test and analyzer noise. Without a dependable signal, later visual and accessibility improvements cannot be safely verified.
+
+### Work
+
+- [x] Reproduce and preserve the failing filter-chip touch-target test in `test/widget_test.dart`.
+- [x] Resolve the project-owned test API mismatch reported by `flutter analyze` (`onVoiceChanged`).
+- [x] Configure analysis so vendored `lexicor` diagnostics do not obscure Burrow diagnostics, without weakening analysis of `lib/` or `test/`.
+- [x] Create a documented, repeatable verification command set for format, targeted widget tests, full tests, and analysis.
+- [x] Record existing uncommitted UI changes separately; do not overwrite or fold them into this work without review.
+
+### Progress log
+
+- **2026-11-26:** The filter-chip test was reproduced at 37dp (target: 48dp)
+  and intentionally remains failing until Phase 1.
+- **2026-11-26:** Removed the stale `onVoiceChanged` test argument in
+  `test/menu_position_probe_test.dart`; root analysis now has no Burrow-owned
+  errors. Informational lints and warnings remain outside Phase 0 scope.
+- **2026-11-26:** Excluded `vendor/**` from root analysis because it is a path
+  dependency with its own configuration; application and test analysis remain
+  included. Added `docs/verification.md` as the shared command reference.
+- **2026-11-26:** Pre-existing working-tree changes were preserved in
+  `lib/main.dart`, `lib/screens/library_screen.dart`,
+  `lib/screens/onboarding_screen.dart`, `lib/screens/settings_screen.dart`,
+  `lib/widgets/library_header.dart`, `lib/widgets/pill_chip.dart`, and
+  `lib/widgets/read_aloud_settings_section.dart`, plus the existing preview
+  artifacts. None were overwritten by Phase 0.
+
+### Goal at the end of Phase 0
+
+The team has a reproducible baseline: project analysis is actionable, the known chip failure is red for the right reason, and every later phase can show whether it improved or regressed UI quality.
+
+### Exit checks
+
+```bash
+flutter analyze
+flutter test test/widget_test.dart --plain-name 'filter chips meet the 48dp minimum target'
+```
+
+The second command must still fail until Phase 1. The first must have no unresolved Burrow-owned errors.
+
+**Outcome:** Complete. Root analysis reports no errors after excluding the
+separately configured vendored dependency; it still reports 61 existing
+warnings and informational lints. The filter-chip regression remains red at
+37dp as intended for Phase 1.
+
+---
+
+## Phase 1 — Remove core accessibility barriers
+
+**Why now:** Text scaling and touch targets affect the primary library workflow and are the clearest M3E quality failures.
+
+### Work
+
+- [ ] Make every filter chip’s actual interactive Material surface at least 48×48dp. Update `lib/widgets/pill_chip.dart` and retain the existing regression test.
+- [ ] Audit app-bar actions, reader controls, selection controls, toast actions, and custom `GestureDetector` actions. Give each a 48dp Android hit area or a documented platform-appropriate equivalent.
+- [ ] Change `lib/main.dart` so the app preference composes with, rather than replaces, the system text scaler.
+- [ ] Remove `TextScaler.noScaling` from library metadata in `lib/widgets/book_card.dart`; redesign card/list geometry so title, author, and progress remain available at enlarged text.
+- [ ] Verify custom selectable surfaces expose role, name, state, and action. Add selected semantics to theme cards and other custom selectors; ensure transient feedback is announced appropriately.
+- [ ] Ensure all explicit button and press animations honor `MediaQuery.disableAnimations`, including the shared expressive button theme.
+
+### Goal at the end of Phase 1
+
+A user can browse, filter, search, import, and open a book with enlarged system text, reduced motion, TalkBack, or touch input without losing a control, state, or essential label.
+
+### Exit checks
+
+- `flutter test test/widget_test.dart --plain-name 'filter chips meet the 48dp minimum target'` passes.
+- Widget tests cover 200% text scale for populated grid and list library states.
+- Widget tests cover `disableAnimations` for shared buttons and at least one selected custom control.
+- Manual Android pass: TalkBack announces book actions, selected theme/filter states, busy status, and errors; no common action is smaller than 48dp.
+
+---
+
+## Phase 2 — Add an adaptive application shell
+
+**Why now:** The grid changes column count but the rest of the application remains phone-only, making large screens less efficient and less coherent.
+
+### Work
+
+- [ ] Write an adaptation policy for compact, medium, and expanded widths. Use content constraints rather than device names.
+- [ ] Implement one shared navigation state with compact tabs/app bar, medium navigation rail or labeled side navigation, and expanded persistent navigation.
+- [ ] Constrain the main reading/library content width on large displays; retain meaningful grid columns rather than stretching cards indefinitely.
+- [ ] Add a supporting/detail-pane strategy for the library where it improves selection and book inspection; retain compact route/back behavior.
+- [ ] Review sheets and dialogs at wide widths. Convert contextual, non-modal content to an appropriate supporting pane or constrain modal width where needed.
+- [ ] Test resize continuity: selected tab, filters, search query, scroll position, focus, and open-book state must survive a width-class change.
+
+### Goal at the end of Phase 2
+
+Burrow feels intentionally designed—not merely stretched—at compact phone, split-screen, tablet, and large-window widths while keeping the same task flow and state.
+
+### Exit checks
+
+- Layout tests or golden tests at 360, 600, 840, and 1200 logical dp, plus short landscape.
+- Keyboard focus order and Back behavior work in each navigation variant.
+- No overflow, clipped action, duplicate navigation, or lost selection after resizing.
+
+---
+
+## Phase 3 — Make async feedback and motion truthful and consistent
+
+**Why now:** Burrow already has useful import and scan feedback; this phase makes its state model predictable across the whole product.
+
+### Work
+
+- [ ] Define shared UI states: `initialLoading`, `ready`, `empty`, `refreshing`, `submitting`, `success`, `error`, `offline`, and `staleWithError` where applicable.
+- [ ] Apply those states to library scan/import, metadata extraction, dictionary download, backup/restore, and reader loading.
+- [ ] Preserve loaded content during refresh; never replace it with a full-screen spinner unnecessarily.
+- [ ] Ensure every error stops its loader and has useful recovery copy plus a real retry where retry is safe.
+- [ ] Use determinate progress only for known work units; use labeled indeterminate feedback when totals are unknown.
+- [ ] Centralize motion tokens by purpose: fast spatial interaction, default spatial transition, and bounded effects. Keep the current custom curves only where documented as adaptations.
+- [ ] Verify interrupted, repeated, and reduced-motion interactions never delay actions, duplicate writes, or leave an animation running after disposal.
+
+### Goal at the end of Phase 3
+
+Every meaningful operation answers three questions truthfully: what is happening, whether the user can continue or cancel, and how to recover when it fails.
+
+### Exit checks
+
+- Tests cover initial load, slow load, error, retry, empty result, cached refresh failure, and duplicate-submit protection for each high-value workflow.
+- Reduced-motion tests cover loader/progress fallback and interrupted navigation.
+- Manual test confirms no infinite indicator remains after a terminal error or cancellation.
+
+---
+
+## Phase 4 — Formalize Burrow’s M3E design contract
+
+**Why now:** The app has a strong visual direction, but custom roles and expressive adaptations need a stable, testable contract.
+
+### Work
+
+- [ ] Separate reference values, semantic system roles, component aliases, and feature aliases in `lib/theme/`.
+- [ ] Promote custom format, status, reader-chrome, and onboarding color pairs to named semantic tokens. Keep reading-page palettes separate when they are product content rather than app chrome.
+- [ ] Measure rendered foreground/background contrast for all custom pairs in light, dark, and OLED modes.
+- [ ] Document each expressive custom component: intent, variants, shape, states, semantics, motion category, reduced-motion fallback, and native/custom classification.
+- [ ] Normalize component shape use: cards, buttons, chips, sheets, menus, and snackbars should use named component aliases rather than scattered radii.
+- [ ] Replace raw colors and dimensions in high-traffic screens first; permit deliberate content-art exceptions with documentation.
+- [ ] Update the existing Material audit/design documentation so it accurately describes the shipped font, custom adaptations, and test coverage.
+
+### Goal at the end of Phase 4
+
+Burrow has one explainable design system: a contributor can identify why a component looks and behaves as it does, update it centrally, and know which parts are M3-native versus Burrow-specific.
+
+### Exit checks
+
+- Token/component tests cover light, dark, and OLED role pairs and contrast.
+- New UI code in library, onboarding, settings, and reader chrome contains no unexplained raw component color or radius.
+- Documentation has no claims about unshipped fonts, APIs, or test enforcement.
+
+---
+
+## Phase 5 — Release-gate the M3E experience
+
+**Why last:** This turns the preceding improvements into a durable quality bar instead of a one-time redesign.
+
+### Work
+
+- [ ] Build a compact visual-regression suite for onboarding, empty/populated library, filters, settings, reader chrome, error, and offline states.
+- [ ] Add a manual accessibility checklist for TalkBack, keyboard, enlarged text, RTL, high contrast, and reduced motion.
+- [ ] Add a responsive test matrix for compact, medium, expanded, short-height, and landscape windows.
+- [ ] Run performance checks on library scrolling, reader transitions, and progress animation; do not claim a frame-rate target without device evidence.
+- [ ] Establish a pull-request checklist requiring state coverage, semantic controls, token use, adaptive behavior, and reduced-motion behavior for UI changes.
+- [ ] Re-run the M3E audit and record evidence for each rubric category, including items that remain intentionally custom or not tested.
+
+### Goal at the end of Phase 5
+
+Burrow can be released as a polished, accessible Material 3 Expressive adaptation with evidence—not assertion—that its primary workflows work across themes, inputs, states, and window sizes.
+
+### Release criteria
+
+- No open blocker or major M3E findings.
+- `flutter analyze` has no Burrow-owned errors.
+- Full widget/integration suite passes.
+- Visual and manual accessibility matrices have recorded results.
+- Re-audit score is at least 90/100; any untested category is explicitly marked rather than assumed to pass.
+
+## Recommended execution order
+
+1. Phase 0, then Phase 1 as a single accessibility milestone.
+2. Phase 2 before significant library or settings redesign work.
+3. Phase 3 alongside backend-facing feature work so async contracts do not diverge.
+4. Phase 4 once the component behavior is stable.
+5. Phase 5 before the release candidate.

@@ -46,14 +46,16 @@ Future<void> main() async {
   // library from that pack when it is ready, otherwise fall back to the copy
   // bundled in older builds.
   final enginePaths =
-      await const MethodChannel('burrow/engine_pack')
-          .invokeMapMethod<String, String>('ensure') ??
+      await const MethodChannel(
+        'burrow/engine_pack',
+      ).invokeMapMethod<String, String>('ensure') ??
       const <String, String>{};
   final rustPath = enginePaths['librust_lib_burrow.so'];
   try {
     await RustLib.init(
-      externalLibrary:
-          rustPath != null ? frb_platform.ExternalLibrary.open(rustPath) : null,
+      externalLibrary: rustPath != null
+          ? frb_platform.ExternalLibrary.open(rustPath)
+          : null,
     );
     setRustEngineAvailable(true);
   } catch (e) {
@@ -290,9 +292,9 @@ class _BurrowAppState extends State<BurrowApp> {
   Future<void> _retryStartup(BuildContext context) async {
     final home = await _buildHome(context);
     if (!context.mounted) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => home),
-    );
+    Navigator.of(
+      context,
+    ).pushReplacement(MaterialPageRoute(builder: (_) => home));
   }
 
   Future<void> _resetLibrary(BuildContext context) async {
@@ -306,11 +308,10 @@ class _BurrowAppState extends State<BurrowApp> {
     // Also clear the PDF plugin cache so a corrupt cache can't block startup.
     final home = await _buildHome(context);
     if (!context.mounted) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => home),
-    );
+    Navigator.of(
+      context,
+    ).pushReplacement(MaterialPageRoute(builder: (_) => home));
   }
-
 }
 
 /// Shown when startup initialization fails instead of leaving the splash

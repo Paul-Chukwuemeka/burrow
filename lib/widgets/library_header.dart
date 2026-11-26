@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../models/library_enums.dart';
-import '../theme/burrow_tokens.dart';
 import '../theme/motion.dart';
 import 'library_filter_widgets.dart';
 
 class BurrowHeader extends StatelessWidget {
   const BurrowHeader({
+    super.key,
     required this.tab,
     required this.onTabChanged,
     this.activeFilterCount = 0,
@@ -137,6 +137,7 @@ class BurrowHeader extends StatelessWidget {
 
 class FabMenuItem extends StatelessWidget {
   const FabMenuItem({
+    super.key,
     required this.icon,
     required this.label,
     required this.scheme,

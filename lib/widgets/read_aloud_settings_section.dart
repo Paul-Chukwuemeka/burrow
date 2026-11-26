@@ -40,47 +40,50 @@ class ReadAloudSettingsSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-        const Text('Read aloud', style: TextStyle(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        DropdownButton<ReadAloudEngineKind>(
-          value: settings.readAloudEngine,
-          isExpanded: true,
-          onChanged: (kind) {
-            if (kind != null) onEngineChanged(kind);
-          },
-          items: const [
-            DropdownMenuItem(
-              value: ReadAloudEngineKind.system,
-              child: Text('System'),
-            ),
-            DropdownMenuItem(
-              value: ReadAloudEngineKind.neural,
-              child: Text('Neural'),
+          const Text(
+            'Read aloud',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          DropdownMenu<ReadAloudEngineKind>(
+            initialSelection: settings.readAloudEngine,
+            expandedInsets: EdgeInsets.zero,
+            onSelected: (kind) {
+              if (kind != null) onEngineChanged(kind);
+            },
+            dropdownMenuEntries: const [
+              DropdownMenuEntry(
+                value: ReadAloudEngineKind.system,
+                label: 'System',
+              ),
+              DropdownMenuEntry(
+                value: ReadAloudEngineKind.neural,
+                label: 'Neural',
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (neuralVoices.isNotEmpty) ...[
+            const Text('Neural', style: TextStyle(fontWeight: FontWeight.w600)),
+            ...neuralVoices.map(_voiceTile),
+          ],
+          if (systemVoices.isNotEmpty) ...[
+            const Text('System', style: TextStyle(fontWeight: FontWeight.w600)),
+            ...systemVoices.map(_voiceTile),
+          ],
+          if (!neural) ...[
+            const SizedBox(height: 8),
+            const Text('Pitch'),
+            Text('${settings.readAloudPitch.toStringAsFixed(1)}×'),
+            Slider(
+              value: settings.readAloudPitch.clamp(0.5, 2.0),
+              min: 0.5,
+              max: 2.0,
+              divisions: 6,
+              onChanged: onPitchChanged,
             ),
           ],
-        ),
-        const SizedBox(height: 8),
-        if (neuralVoices.isNotEmpty) ...[
-          const Text('Neural', style: TextStyle(fontWeight: FontWeight.w600)),
-          ...neuralVoices.map(_voiceTile),
         ],
-        if (systemVoices.isNotEmpty) ...[
-          const Text('System', style: TextStyle(fontWeight: FontWeight.w600)),
-          ...systemVoices.map(_voiceTile),
-        ],
-        if (!neural) ...[
-          const SizedBox(height: 8),
-          const Text('Pitch'),
-          Text('${settings.readAloudPitch.toStringAsFixed(1)}×'),
-          Slider(
-            value: settings.readAloudPitch.clamp(0.5, 2.0),
-            min: 0.5,
-            max: 2.0,
-            divisions: 6,
-            onChanged: onPitchChanged,
-          ),
-        ],
-      ],
       ),
     );
   }

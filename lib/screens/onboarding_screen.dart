@@ -63,6 +63,7 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen> {
   late final OnboardingFlowController _ctrl;
   int _shownPage = 0;
+  int _previousPage = 0;
   final _analytics = OnboardingAnalytics.instance;
   DateTime? _flowStartedAt;
 
@@ -93,6 +94,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   void _onControllerUpdate() {
     if (_shownPage != _ctrl.currentPageIndex) {
+      _previousPage = _shownPage;
       _shownPage = _ctrl.currentPageIndex;
       _analytics.pageViewed(_shownPage, _pageName(_shownPage));
     }
@@ -120,7 +122,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Book? _openedBook;
 
   bool _finished = false;
-
 
   // -------------------------------------------------------------------------
   // Build
@@ -339,7 +340,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _stepLayout(BuildContext context) {
     final i = _ctrl.currentPageIndex;
+    final movingForward = i >= _previousPage;
     final showRing = MediaQuery.sizeOf(context).height >= 560;
+    final transitionDuration = motionDuration(
+      context,
+      const Duration(milliseconds: 360),
+    );
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 28),
@@ -355,24 +361,36 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 _stepContent(context, i)
               else
                 AnimatedSize(
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
+                  duration: transitionDuration,
+                  curve: Curves.easeInOutCubicEmphasized,
                   alignment: Alignment.topCenter,
                   clipBehavior: Clip.hardEdge,
                   child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 220),
+                    duration: transitionDuration,
+                    reverseDuration: transitionDuration,
                     switchInCurve: Curves.easeOutCubic,
                     switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (child, animation) => FadeTransition(
-                      opacity: animation,
-                      child: SlideTransition(
-                        position: Tween<Offset>(
-                          begin: const Offset(0, 0.015),
-                          end: Offset.zero,
-                        ).animate(animation),
-                        child: child,
-                      ),
+                    layoutBuilder: (currentChild, previousChildren) => Stack(
+                      alignment: Alignment.topCenter,
+                      children: [...previousChildren, ?currentChild],
                     ),
+                    transitionBuilder: (child, animation) {
+                      final isIncoming = child.key == ValueKey<int>(i);
+                      final direction = movingForward ? 1.0 : -1.0;
+                      final start = isIncoming
+                          ? Offset(0, 0.055 * direction)
+                          : Offset(0, -0.035 * direction);
+                      return FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: start,
+                            end: Offset.zero,
+                          ).animate(animation),
+                          child: child,
+                        ),
+                      );
+                    },
                     child: KeyedSubtree(
                       key: ValueKey<int>(i),
                       child: _stepContent(context, i),
@@ -557,11 +575,29 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           child: Padding(
             padding: EdgeInsets.fromLTRB(24, 20, 24, 20 + bottomInset),
             child: Center(
-              child: KeyedSubtree(
-                key: ValueKey<int>(_ctrl.currentPageIndex),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: _ctas(context),
+              child: AnimatedSwitcher(
+                duration: motionDuration(
+                  context,
+                  const Duration(milliseconds: 280),
+                ),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(
+                      begin: const Offset(0, 0.035),
+                      end: Offset.zero,
+                    ).animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: KeyedSubtree(
+                  key: ValueKey<int>(_ctrl.currentPageIndex),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: _ctas(context),
+                  ),
                 ),
               ),
             ),
@@ -619,22 +655,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(
-                ExpressiveButtons.mediumHeight,
-              ),
-              backgroundColor: palette.filledCta,
-              foregroundColor: palette.filledCtaInk,
-              textStyle: labelStyle,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-            ).copyWith(
-              shape: WidgetStateProperty.resolveWith<OutlinedBorder>(
-                (states) => segment(
-                  left: states.contains(WidgetState.pressed) ? 16 : outer,
-                  right: inner,
+            style:
+                FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(
+                    ExpressiveButtons.mediumHeight,
+                  ),
+                  backgroundColor: palette.filledCta,
+                  foregroundColor: palette.filledCtaInk,
+                  textStyle: labelStyle,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ).copyWith(
+                  shape: WidgetStateProperty.resolveWith<OutlinedBorder>(
+                    (states) => segment(
+                      left: states.contains(WidgetState.pressed) ? 16 : outer,
+                      right: inner,
+                    ),
+                  ),
                 ),
-              ),
-            ),
           ),
         ),
         const SizedBox(width: 2),
@@ -647,22 +684,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(
-                ExpressiveButtons.mediumHeight,
-              ),
-              backgroundColor: palette.tonalCta,
-              foregroundColor: palette.tonalCtaInk,
-              textStyle: labelStyle,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-            ).copyWith(
-              shape: WidgetStateProperty.resolveWith<OutlinedBorder>(
-                (states) => segment(
-                  left: inner,
-                  right: states.contains(WidgetState.pressed) ? 16 : outer,
+            style:
+                FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(
+                    ExpressiveButtons.mediumHeight,
+                  ),
+                  backgroundColor: palette.tonalCta,
+                  foregroundColor: palette.tonalCtaInk,
+                  textStyle: labelStyle,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ).copyWith(
+                  shape: WidgetStateProperty.resolveWith<OutlinedBorder>(
+                    (states) => segment(
+                      left: inner,
+                      right: states.contains(WidgetState.pressed) ? 16 : outer,
+                    ),
+                  ),
                 ),
-              ),
-            ),
           ),
         ),
       ],
@@ -693,12 +731,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         _group(_fileFolderGroup(context)),
         const SizedBox(height: 4),
         _single(
-          buildCta(
-            context,
-            'set up later',
-            _finish,
-            variant: CtaVariant.text,
-          ),
+          buildCta(context, 'set up later', _finish, variant: CtaVariant.text),
         ),
       ],
       2 => switch (_ctrl.scanStatus) {
@@ -714,8 +747,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             buildCta(context, 'Scanning…', null, variant: CtaVariant.text),
           ),
         ],
-        ScanStatus.done ||
-        ScanStatus.error => [
+        ScanStatus.done || ScanStatus.error => [
           _single(
             buildCta(context, 'Continue', () {
               _ctrl.nextPage();
@@ -752,8 +784,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             buildCta(context, 'Scanning…', null, variant: CtaVariant.text),
           ),
         ],
-        ScanStatus.done ||
-        ScanStatus.error => [
+        ScanStatus.done || ScanStatus.error => [
           _single(buildCta(context, 'Open your burrow', _finish)),
         ],
         ScanStatus.none => [

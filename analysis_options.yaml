@@ -11,6 +11,9 @@ analyzer:
   exclude:
     - build/**
     - android/**
+    # Local dependency; analyze Burrow's source and tests independently of
+    # the vendor package's own, separately managed analyzer configuration.
+    - vendor/**
 include: package:flutter_lints/flutter.yaml
 
 linter:

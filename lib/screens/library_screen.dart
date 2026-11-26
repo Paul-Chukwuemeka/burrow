@@ -845,75 +845,75 @@ class _LibraryScreenState extends State<LibraryScreen>
         },
         child: StatefulBuilder(
           builder: (context, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            24,
-            24,
-            24,
-            MediaQuery.of(sheetContext).viewInsets.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Edit metadata',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                controller: titleController,
-                decoration: const InputDecoration(
-                  labelText: 'Title',
-                  border: OutlineInputBorder(),
-                ),
-                textCapitalization: TextCapitalization.sentences,
-                onChanged: (_) => setSheetState(() {}),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: authorController,
-                decoration: const InputDecoration(
-                  labelText: 'Author',
-                  border: OutlineInputBorder(),
-                ),
-                textCapitalization: TextCapitalization.words,
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(sheetContext),
-                      child: const Text('Cancel'),
-                    ),
+            padding: EdgeInsets.fromLTRB(
+              24,
+              24,
+              24,
+              MediaQuery.of(sheetContext).viewInsets.bottom + 24,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Edit metadata',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: titleController.text.trim().isEmpty
-                          ? null
-                          : () {
-                              final newTitle = titleController.text.trim();
-                              final newAuthor = authorController.text.trim();
-                              widget.library.updateBook(
-                                book.id,
-                                title: newTitle,
-                                author: newAuthor,
-                              );
-                              Navigator.pop(sheetContext);
-                            },
-                      child: const Text('Save'),
-                    ),
+                ),
+                const SizedBox(height: 20),
+                TextField(
+                  controller: titleController,
+                  decoration: const InputDecoration(
+                    labelText: 'Title',
+                    border: OutlineInputBorder(),
                   ),
-                ],
-              ),
-            ],
+                  textCapitalization: TextCapitalization.sentences,
+                  onChanged: (_) => setSheetState(() {}),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: authorController,
+                  decoration: const InputDecoration(
+                    labelText: 'Author',
+                    border: OutlineInputBorder(),
+                  ),
+                  textCapitalization: TextCapitalization.words,
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(sheetContext),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: titleController.text.trim().isEmpty
+                            ? null
+                            : () {
+                                final newTitle = titleController.text.trim();
+                                final newAuthor = authorController.text.trim();
+                                widget.library.updateBook(
+                                  book.id,
+                                  title: newTitle,
+                                  author: newAuthor,
+                                );
+                                Navigator.pop(sheetContext);
+                              },
+                        child: const Text('Save'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
         ),
       ),
     );
@@ -1397,82 +1397,82 @@ class _LibraryScreenState extends State<LibraryScreen>
       builder: (sheetContext) => DisposeOnUnmount(
         onDispose: controller.dispose,
         child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          24,
-          24,
-          24,
-          MediaQuery.of(sheetContext).viewInsets.bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'New collection',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 20),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Name',
-                border: OutlineInputBorder(),
-              ),
-              textCapitalization: TextCapitalization.words,
-              onSubmitted: (_) async {
-                final name = controller.text.trim();
-                if (name.isEmpty) return;
-                final id = await widget.library.createCollection(name);
-                if (id.isNotEmpty) {
-                  await widget.library.addBooksToCollection(id, [
-                    for (final b in books) b.id,
-                  ]);
-                }
-                if (!mounted) return;
-                _selection.clear();
-                _snack('Added ${books.length} books to "$name"');
-                if (sheetContext.mounted) Navigator.pop(sheetContext);
-              },
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(sheetContext),
-                    child: const Text('Cancel'),
-                  ),
+          padding: EdgeInsets.fromLTRB(
+            24,
+            24,
+            24,
+            MediaQuery.of(sheetContext).viewInsets.bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'New collection',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurface,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () async {
-                      final name = controller.text.trim();
-                      if (name.isEmpty || !sheetContext.mounted) return;
-                      Navigator.pop(sheetContext);
-                      final id = await widget.library.createCollection(name);
-                      if (id.isNotEmpty) {
-                        await widget.library.addBooksToCollection(id, [
-                          for (final b in books) b.id,
-                        ]);
-                      }
-                      if (!mounted) return;
-                      _selection.clear();
-                      _snack('Added ${books.length} books to "$name"');
-                    },
-                    child: const Text('Create & add'),
-                  ),
+              ),
+              const SizedBox(height: 20),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Name',
+                  border: OutlineInputBorder(),
                 ),
-              ],
-            ),
-          ],
+                textCapitalization: TextCapitalization.words,
+                onSubmitted: (_) async {
+                  final name = controller.text.trim();
+                  if (name.isEmpty) return;
+                  final id = await widget.library.createCollection(name);
+                  if (id.isNotEmpty) {
+                    await widget.library.addBooksToCollection(id, [
+                      for (final b in books) b.id,
+                    ]);
+                  }
+                  if (!mounted) return;
+                  _selection.clear();
+                  _snack('Added ${books.length} books to "$name"');
+                  if (sheetContext.mounted) Navigator.pop(sheetContext);
+                },
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(sheetContext),
+                      child: const Text('Cancel'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () async {
+                        final name = controller.text.trim();
+                        if (name.isEmpty || !sheetContext.mounted) return;
+                        Navigator.pop(sheetContext);
+                        final id = await widget.library.createCollection(name);
+                        if (id.isNotEmpty) {
+                          await widget.library.addBooksToCollection(id, [
+                            for (final b in books) b.id,
+                          ]);
+                        }
+                        if (!mounted) return;
+                        _selection.clear();
+                        _snack('Added ${books.length} books to "$name"');
+                      },
+                      child: const Text('Create & add'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -1589,74 +1589,79 @@ class _LibraryScreenState extends State<LibraryScreen>
       builder: (sheetContext) => DisposeOnUnmount(
         onDispose: controller.dispose,
         child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          24,
-          24,
-          24,
-          MediaQuery.of(sheetContext).viewInsets.bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'New collection',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurface,
+          padding: EdgeInsets.fromLTRB(
+            24,
+            24,
+            24,
+            MediaQuery.of(sheetContext).viewInsets.bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'New collection',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurface,
+                ),
               ),
-            ),
-            const SizedBox(height: 20),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Name',
-                border: OutlineInputBorder(),
-              ),
-              textCapitalization: TextCapitalization.words,
-              onSubmitted: (_) async {
-                final name = controller.text.trim();
-                if (name.isNotEmpty) {
-                  final id = await widget.library.createCollection(name);
-                  if (id.isNotEmpty) {
-                    await widget.library.addBookToCollection(id, book.id);
+              const SizedBox(height: 20),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Name',
+                  border: OutlineInputBorder(),
+                ),
+                textCapitalization: TextCapitalization.words,
+                onSubmitted: (_) async {
+                  final name = controller.text.trim();
+                  if (name.isNotEmpty) {
+                    final id = await widget.library.createCollection(name);
+                    if (id.isNotEmpty) {
+                      await widget.library.addBookToCollection(id, book.id);
+                    }
+                    if (sheetContext.mounted) Navigator.pop(sheetContext);
                   }
-                  if (sheetContext.mounted) Navigator.pop(sheetContext);
-                }
-              },
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(sheetContext),
-                    child: const Text('Cancel'),
+                },
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(sheetContext),
+                      child: const Text('Cancel'),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () async {
-                      final name = controller.text.trim();
-                      if (name.isNotEmpty && sheetContext.mounted) {
-                        Navigator.pop(sheetContext);
-                        final id = await widget.library.createCollection(name);
-                        if (id.isNotEmpty) {
-                          await widget.library.addBookToCollection(id, book.id);
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () async {
+                        final name = controller.text.trim();
+                        if (name.isNotEmpty && sheetContext.mounted) {
+                          Navigator.pop(sheetContext);
+                          final id = await widget.library.createCollection(
+                            name,
+                          );
+                          if (id.isNotEmpty) {
+                            await widget.library.addBookToCollection(
+                              id,
+                              book.id,
+                            );
+                          }
                         }
-                      }
-                    },
-                    child: const Text('Create & add'),
+                      },
+                      child: const Text('Create & add'),
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -1676,8 +1681,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               if (widget.onReturnToOnboarding != null) ...[
                 const SizedBox(height: 20),
                 FilledButton.icon(
-                  onPressed: () =>
-                      widget.onReturnToOnboarding?.call(context),
+                  onPressed: () => widget.onReturnToOnboarding?.call(context),
                   icon: const Icon(Icons.restart_alt_rounded),
                   label: const Text('Back to onboarding'),
                 ),
@@ -2162,68 +2166,68 @@ class _LibraryScreenState extends State<LibraryScreen>
       builder: (sheetContext) => DisposeOnUnmount(
         onDispose: controller.dispose,
         child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          24,
-          24,
-          24,
-          MediaQuery.of(sheetContext).viewInsets.bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'New collection',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 20),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Name',
-                border: OutlineInputBorder(),
-              ),
-              textCapitalization: TextCapitalization.words,
-              onSubmitted: (_) async {
-                final name = controller.text.trim();
-                if (name.isNotEmpty) {
-                  await widget.library.createCollection(name);
-                  if (sheetContext.mounted) Navigator.pop(sheetContext);
-                }
-              },
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(sheetContext),
-                    child: const Text('Cancel'),
-                  ),
+          padding: EdgeInsets.fromLTRB(
+            24,
+            24,
+            24,
+            MediaQuery.of(sheetContext).viewInsets.bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'New collection',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurface,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () async {
-                      final name = controller.text.trim();
-                      if (name.isNotEmpty) {
-                        await widget.library.createCollection(name);
-                        if (sheetContext.mounted) Navigator.pop(sheetContext);
-                      }
-                    },
-                    child: const Text('Create'),
-                  ),
+              ),
+              const SizedBox(height: 20),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Name',
+                  border: OutlineInputBorder(),
                 ),
-              ],
-            ),
-          ],
+                textCapitalization: TextCapitalization.words,
+                onSubmitted: (_) async {
+                  final name = controller.text.trim();
+                  if (name.isNotEmpty) {
+                    await widget.library.createCollection(name);
+                    if (sheetContext.mounted) Navigator.pop(sheetContext);
+                  }
+                },
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(sheetContext),
+                      child: const Text('Cancel'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () async {
+                        final name = controller.text.trim();
+                        if (name.isNotEmpty) {
+                          await widget.library.createCollection(name);
+                          if (sheetContext.mounted) Navigator.pop(sheetContext);
+                        }
+                      },
+                      child: const Text('Create'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -2284,71 +2288,71 @@ class _LibraryScreenState extends State<LibraryScreen>
       builder: (sheetContext) => DisposeOnUnmount(
         onDispose: controller.dispose,
         child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          24,
-          24,
-          24,
-          MediaQuery.of(sheetContext).viewInsets.bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Rename collection',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 20),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Name',
-                border: OutlineInputBorder(),
-              ),
-              textCapitalization: TextCapitalization.words,
-              onSubmitted: (_) async {
-                final name = controller.text.trim();
-                if (name.isNotEmpty) {
-                  await widget.library.renameCollection(collection.id, name);
-                  if (sheetContext.mounted) Navigator.pop(sheetContext);
-                }
-              },
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(sheetContext),
-                    child: const Text('Cancel'),
-                  ),
+          padding: EdgeInsets.fromLTRB(
+            24,
+            24,
+            24,
+            MediaQuery.of(sheetContext).viewInsets.bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Rename collection',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurface,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () async {
-                      final name = controller.text.trim();
-                      if (name.isNotEmpty) {
-                        await widget.library.renameCollection(
-                          collection.id,
-                          name,
-                        );
-                        if (sheetContext.mounted) Navigator.pop(sheetContext);
-                      }
-                    },
-                    child: const Text('Save'),
-                  ),
+              ),
+              const SizedBox(height: 20),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Name',
+                  border: OutlineInputBorder(),
                 ),
-              ],
-            ),
-          ],
+                textCapitalization: TextCapitalization.words,
+                onSubmitted: (_) async {
+                  final name = controller.text.trim();
+                  if (name.isNotEmpty) {
+                    await widget.library.renameCollection(collection.id, name);
+                    if (sheetContext.mounted) Navigator.pop(sheetContext);
+                  }
+                },
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(sheetContext),
+                      child: const Text('Cancel'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () async {
+                        final name = controller.text.trim();
+                        if (name.isNotEmpty) {
+                          await widget.library.renameCollection(
+                            collection.id,
+                            name,
+                          );
+                          if (sheetContext.mounted) Navigator.pop(sheetContext);
+                        }
+                      },
+                      child: const Text('Save'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
