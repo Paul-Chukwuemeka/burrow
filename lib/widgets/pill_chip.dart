@@ -41,7 +41,7 @@ class PillChip extends StatelessWidget {
       ),
       visualDensity: VisualDensity.standard,
       materialTapTargetSize: MaterialTapTargetSize.padded,
-      padding: EdgeInsets.zero,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
       labelPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       avatar: leading,
       // Keep the leading icon in a tight slot. The chip's default avatar box

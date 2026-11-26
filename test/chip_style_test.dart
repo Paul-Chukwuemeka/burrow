@@ -31,6 +31,11 @@ void main() {
     final filterChip = tester.widget<FilterChip>(find.byType(FilterChip));
     expect(filterChip.showCheckmark, isFalse);
     expect(filterChip.labelPadding, const EdgeInsets.symmetric(horizontal: 4, vertical: 2));
+    expect(
+      filterChip.padding,
+      const EdgeInsets.symmetric(horizontal: 12),
+      reason: 'chip needs breathing room at its edges',
+    );
 
     final check = tester.widget<Icon>(
       find.descendant(
