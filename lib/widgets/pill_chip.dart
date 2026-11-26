@@ -42,7 +42,7 @@ class PillChip extends StatelessWidget {
       visualDensity: VisualDensity.standard,
       materialTapTargetSize: MaterialTapTargetSize.padded,
       padding: EdgeInsets.zero,
-      labelPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       avatar: leading,
       label: Text(label, overflow: TextOverflow.ellipsis),
       selectedColor: scheme.secondaryContainer,
