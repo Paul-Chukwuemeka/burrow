@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../theme/burrow_tokens.dart';
 import '../theme/component_tokens.dart';
 
 /// A compact Material filter chip used for filter and sort controls.
