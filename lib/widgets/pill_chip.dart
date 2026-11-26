@@ -49,7 +49,7 @@ class PillChip extends StatelessWidget {
       label: Text(label, overflow: TextOverflow.ellipsis),
       // Surface pills with no outline. The selected chip keeps its tonal
       // fill so the check is not the only state cue.
-      backgroundColor: scheme.surface,
+      backgroundColor: scheme.surfaceContainerHighest,
       selectedColor: scheme.secondaryContainer,
       checkmarkColor: scheme.onSecondaryContainer,
       iconTheme: IconThemeData(

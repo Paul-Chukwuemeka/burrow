@@ -36,7 +36,7 @@ void main() {
       ColorScheme.fromSeed(
         seedColor: const Color(0xFF2E6E4E),
         brightness: Brightness.dark,
-      ).surface,
+      ).surfaceContainerHighest,
     );
     expect(filterChip.labelPadding, const EdgeInsets.symmetric(horizontal: 4, vertical: 2));
     expect(
