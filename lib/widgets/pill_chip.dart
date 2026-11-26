@@ -5,9 +5,9 @@ import '../theme/motion.dart';
 
 /// A compact Material filter chip used for filter and sort controls.
 ///
-/// The leading check sits inside a permanently reserved inset instead of an
-/// avatar slot, so selecting a chip never changes its width or moves its
-/// label. Unselected chips keep the same inset and centre their label.
+/// The leading avatar slot is always present. An unselected chip holds an
+/// invisible placeholder there; a selected chip shows the check. This keeps
+/// chip widths fixed and the label centred in both states.
 class PillChip extends StatelessWidget {
   const PillChip({
     super.key,
@@ -25,7 +25,7 @@ class PillChip extends StatelessWidget {
   /// chips. It is replaced by the check when selected.
   final IconData? icon;
 
-  static const double _glyphLeft = 6;
+  static const double _slot = 18;
 
   @override
   Widget build(BuildContext context) {
@@ -37,16 +37,16 @@ class PillChip extends StatelessWidget {
       reverseCurve: MotionTokens.effectsCurve,
     );
 
-    final Widget? glyph;
+    final Widget leading;
     if (selected) {
-      glyph = Icon(Icons.check, size: 14, color: scheme.onSecondaryContainer);
+      leading = Icon(Icons.check, size: 14, color: scheme.onSecondaryContainer);
     } else if (icon != null) {
-      glyph = Icon(icon, size: 16, color: scheme.onSurfaceVariant);
+      leading = Icon(icon, size: 16, color: scheme.onSurfaceVariant);
     } else {
-      glyph = null;
+      leading = const SizedBox(width: _slot, height: _slot);
     }
 
-    final chip = FilterChip(
+    return FilterChip(
       selected: selected,
       onSelected: (_) => onTap(),
       showCheckmark: false,
@@ -55,9 +55,19 @@ class PillChip extends StatelessWidget {
       visualDensity: VisualDensity.standard,
       materialTapTargetSize: MaterialTapTargetSize.padded,
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      // Symmetric inset: 12dp outer + 12dp label padding on each side. The
-      // glyph is painted over the left inset, so it never affects geometry.
-      labelPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      // Left inset: 12 outer + 18 avatar + 4 label. Right inset: 12 + 22,
+      // so the label stays centred whether the slot shows a check or nothing.
+      labelPadding: const EdgeInsets.only(
+        left: 4,
+        right: 22,
+        top: 2,
+        bottom: 2,
+      ),
+      avatar: leading,
+      avatarBoxConstraints: const BoxConstraints.tightFor(
+        width: _slot,
+        height: _slot,
+      ),
       label: Text(
         label,
         textAlign: TextAlign.center,
@@ -78,23 +88,6 @@ class PillChip extends StatelessWidget {
         selectAnimation: effects,
         avatarDrawerAnimation: effects,
       ),
-    );
-
-    if (glyph == null) return chip;
-
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        chip,
-        Positioned(
-          left: _glyphLeft,
-          top: 0,
-          bottom: 0,
-          child: IgnorePointer(
-            child: ExcludeSemantics(child: Center(child: glyph)),
-          ),
-        ),
-      ],
     );
   }
 }

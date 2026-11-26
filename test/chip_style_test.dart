@@ -45,7 +45,12 @@ void main() {
     );
     expect(
       filterChip.labelPadding,
-      const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      const EdgeInsets.only(left: 4, right: 22, top: 2, bottom: 2),
+    );
+    expect(filterChip.avatar, isNotNull);
+    expect(
+      filterChip.avatarBoxConstraints,
+      const BoxConstraints.tightFor(width: 18, height: 18),
     );
     expect(
       filterChip.padding,
