@@ -65,45 +65,35 @@ class BookCard extends StatelessWidget {
                     Expanded(child: _CoverArea(book: book, selected: selected)),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
-                      child: MediaQuery(
-                        data: MediaQuery.of(
-                          context,
-                        ).copyWith(textScaler: TextScaler.noScaling),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            SizedBox(
-                              height: 16,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            book.displayTitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: titleStyle,
+                          ),
+                          if (book.author.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 1),
                               child: Text(
-                                book.displayTitle,
+                                book.author,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: titleStyle,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                      fontSize: 11,
+                                    ),
                               ),
                             ),
-                            if (book.author.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 1),
-                                child: Text(
-                                  book.author,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(
-                                        color: scheme.onSurfaceVariant,
-                                        fontSize: 11,
-                                      ),
-                                ),
-                              ),
-                            const SizedBox(height: 2),
-                            SizedBox(
-                              height: 13,
-                              child: subtitle != null
-                                  ? _SubtitleLine(text: subtitle!)
-                                  : _StatusLine(book: book),
-                            ),
-                          ],
-                        ),
+                          const SizedBox(height: 2),
+                          subtitle != null
+                              ? _SubtitleLine(text: subtitle!)
+                              : _StatusLine(book: book),
+                        ],
                       ),
                     ),
                   ],
@@ -192,50 +182,36 @@ class BookListCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: SizedBox(
-                          height: 132,
-                          child: MediaQuery(
-                            data: MediaQuery.of(
-                              context,
-                            ).copyWith(textScaler: TextScaler.noScaling),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      book.displayTitle,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: titleStyle,
-                                    ),
-                                    const SizedBox(height: 2),
-                                    if (book.author.isNotEmpty)
-                                      Text(
-                                        book.author,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: metaStyle,
-                                      ),
-                                    const SizedBox(height: 3),
-                                    Text(formatLabel, style: metaStyle),
-                                  ],
-                                ),
-                                if (book.showProgress) ...[
-                                  const SizedBox(height: 6),
-                                  SegmentedProgressBar(
-                                    value: book.progress,
-                                    track: scheme.surfaceContainerHighest,
-                                    fill: scheme.primary,
-                                    height: 4,
-                                  ),
-                                  const SizedBox(height: 6),
-                                ],
-                              ],
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              book.displayTitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: titleStyle,
                             ),
-                          ),
+                            const SizedBox(height: 2),
+                            if (book.author.isNotEmpty)
+                              Text(
+                                book.author,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: metaStyle,
+                              ),
+                            const SizedBox(height: 3),
+                            Text(formatLabel, style: metaStyle),
+                            if (book.showProgress) ...[
+                              const SizedBox(height: 6),
+                              SegmentedProgressBar(
+                                value: book.progress,
+                                track: scheme.surfaceContainerHighest,
+                                fill: scheme.primary,
+                                height: 4,
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ],
