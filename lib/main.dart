@@ -23,9 +23,13 @@ import 'services/library_service.dart';
 import 'services/system_ui.dart';
 import 'src/rust/frb_generated.dart';
 import 'theme/burrow_theme.dart';
+import 'widgets/progressive_blur.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Compile the FAB scrim shader while the splash is visible so the first
+  // open of the add-book menu already has the graduated blur.
+  unawaited(preloadProgressiveBlur());
   await applyDefaultSystemUi();
   // The default content engine is the native Rust parser. Its FFI binding must
   // be initialized on this isolate before any engine call — without this

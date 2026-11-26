@@ -85,6 +85,9 @@ flutter:
   assets:
     - assets/onboarding_books.png
 
+  shaders:
+    - shaders/fab_blur.frag
+
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
 

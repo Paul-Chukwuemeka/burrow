@@ -2,6 +2,7 @@ import 'package:burrow/models/book.dart';
 import 'package:burrow/screens/library_screen.dart';
 import 'package:burrow/services/library_service.dart';
 import 'package:burrow/widgets/library_header.dart';
+import 'package:burrow/widgets/progressive_blur.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -72,12 +73,12 @@ void main() {
     addTearDown(lib.dispose);
     await _pumpLibrary(t, lib);
 
-    expect(find.byType(BackdropFilter), findsNothing);
+    expect(find.byType(ProgressiveBlur), findsNothing);
 
     await t.tap(find.byTooltip('Add book'));
     await t.pumpAndSettle();
 
-    expect(find.byType(BackdropFilter), findsWidgets);
+    expect(find.byType(ProgressiveBlur), findsOneWidget);
   });
 
   testWidgets('menu item rises out of the FAB and settles in place', (t) async {
