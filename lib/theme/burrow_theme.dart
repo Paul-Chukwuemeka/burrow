@@ -8,7 +8,11 @@ import 'expressive_buttons.dart';
 /// generous corner radii, tonal surfaces, squircle-ish FABs and springy ink.
 /// Common and icon buttons follow the shared expressive button rules so every
 /// screen morphs the same way under the finger.
-ThemeData burrowTheme(ColorScheme scheme, {String? uiFontFamily}) {
+ThemeData burrowTheme(
+  ColorScheme scheme, {
+  String? uiFontFamily,
+  bool reduceMotion = false,
+}) {
   return ThemeData(
     colorScheme: scheme,
     useMaterial3: true,
@@ -21,11 +25,11 @@ ThemeData burrowTheme(ColorScheme scheme, {String? uiFontFamily}) {
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       shape: RoundedRectangleBorder(borderRadius: Burrow.r(Burrow.shapeLg)),
     ),
-    filledButtonTheme: ExpressiveButtons.filled(),
-    outlinedButtonTheme: ExpressiveButtons.outlined(),
-    textButtonTheme: ExpressiveButtons.text(),
-    elevatedButtonTheme: ExpressiveButtons.elevated(),
-    iconButtonTheme: ExpressiveButtons.icon(),
+    filledButtonTheme: ExpressiveButtons.filled(reduceMotion: reduceMotion),
+    outlinedButtonTheme: ExpressiveButtons.outlined(reduceMotion: reduceMotion),
+    textButtonTheme: ExpressiveButtons.text(reduceMotion: reduceMotion),
+    elevatedButtonTheme: ExpressiveButtons.elevated(reduceMotion: reduceMotion),
+    iconButtonTheme: ExpressiveButtons.icon(reduceMotion: reduceMotion),
     chipTheme: ChipThemeData(
       shape: RoundedRectangleBorder(borderRadius: Burrow.r(Burrow.shapeSm)),
       side: BorderSide(color: scheme.outlineVariant),
@@ -40,9 +44,7 @@ ThemeData burrowTheme(ColorScheme scheme, {String? uiFontFamily}) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(
-        borderRadius: Burrow.r(Burrow.shapeSm + 4),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: Burrow.r(Burrow.shapeSm + 4)),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       showDragHandle: true,

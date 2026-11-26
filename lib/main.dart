@@ -149,6 +149,7 @@ class _BurrowAppState extends State<BurrowApp> {
         theme: burrowTheme(
           ColorScheme.fromSeed(seedColor: const Color(0xFF2E6E4E)),
           uiFontFamily: settings?.uiFontFamily,
+          reduceMotion: MediaQuery.disableAnimationsOf(context),
         ),
         darkTheme: burrowTheme(
           isOled
@@ -167,6 +168,7 @@ class _BurrowAppState extends State<BurrowApp> {
                   brightness: Brightness.dark,
                 ),
           uiFontFamily: settings?.uiFontFamily,
+          reduceMotion: MediaQuery.disableAnimationsOf(context),
         ),
         themeMode: library != null
             ? AppTheme.byMode(appMode!).brightness == Brightness.light
