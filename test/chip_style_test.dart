@@ -45,7 +45,7 @@ void main() {
     );
     expect(
       filterChip.labelPadding,
-      const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
     );
     expect(
       filterChip.padding,
@@ -53,14 +53,7 @@ void main() {
       reason: 'chip needs breathing room at its edges',
     );
 
-    final check = tester.widget<Icon>(
-      find.descendant(
-        of: find.byType(FilterChip),
-        matching: find.byWidgetPredicate(
-          (w) => w is Icon && w.icon == Icons.check,
-        ),
-      ),
-    );
+    final check = tester.widget<Icon>(find.byIcon(Icons.check));
     expect(check.size, 14);
 
     // M3E motion: fast spatial press, bounded fast effects for the state
@@ -69,21 +62,9 @@ void main() {
     expect(animation.selectAnimation!.duration, MotionTokens.effectsFast);
     expect(animation.selectAnimation!.curve, MotionTokens.effectsCurve);
     expect(animation.avatarDrawerAnimation!.duration, MotionTokens.effectsFast);
-    expect(
-      filterChip.avatarBoxConstraints,
-      const BoxConstraints.tightFor(width: 18, height: 18),
-    );
 
-    // The visible gap from the check to the label stays tight; the chip's
-    // default avatar box would centre the 14dp check in a ~32dp slot.
-    final checkRect = tester.getRect(
-      find.descendant(
-        of: find.byType(FilterChip),
-        matching: find.byWidgetPredicate(
-          (w) => w is Icon && w.icon == Icons.check,
-        ),
-      ),
-    );
+    // The check is painted over the reserved inset, leaving a tight gap.
+    final checkRect = tester.getRect(find.byIcon(Icons.check));
     final labelRect = tester.getRect(find.text('All formats'));
     expect(labelRect.left - checkRect.right, lessThanOrEqualTo(8));
 
@@ -145,6 +126,97 @@ void main() {
     expect(
       filterChip.chipAnimationStyle!.selectAnimation!.duration,
       Duration.zero,
+    );
+  });
+
+  testWidgets('selecting a chip does not change its width', (tester) async {
+    for (final label in ['All', 'All formats']) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: burrowTheme(
+            ColorScheme.fromSeed(
+              seedColor: const Color(0xFF2E6E4E),
+              brightness: Brightness.dark,
+            ),
+          ),
+          home: Scaffold(
+            body: Center(
+              child: PillChip(label: label, onTap: () {}),
+            ),
+          ),
+        ),
+      );
+      final plain = tester.getSize(find.byType(FilterChip)).width;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: burrowTheme(
+            ColorScheme.fromSeed(
+              seedColor: const Color(0xFF2E6E4E),
+              brightness: Brightness.dark,
+            ),
+          ),
+          home: Scaffold(
+            body: Center(
+              child: PillChip(label: label, selected: true, onTap: () {}),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final selected = tester.getSize(find.byType(FilterChip)).width;
+
+      expect(
+        selected,
+        closeTo(plain, 0.01),
+        reason: '$label must not reflow when selected',
+      );
+    }
+  });
+
+  testWidgets('the check only shows when selected and text stays centred', (
+    tester,
+  ) async {
+    Future<void> pump({required bool selected}) => tester.pumpWidget(
+      MaterialApp(
+        theme: burrowTheme(
+          ColorScheme.fromSeed(
+            seedColor: const Color(0xFF2E6E4E),
+            brightness: Brightness.dark,
+          ),
+        ),
+        home: Scaffold(
+          body: Center(
+            child: PillChip(
+              label: 'All formats',
+              selected: selected,
+              onTap: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await pump(selected: false);
+    expect(find.byIcon(Icons.check), findsNothing);
+    final plainChip = tester.getRect(find.byType(FilterChip));
+    final plainLabel = tester.getRect(find.text('All formats'));
+    expect(
+      (plainLabel.left - plainChip.left) - (plainChip.right - plainLabel.right),
+      closeTo(0, 1),
+      reason: 'unselected text should be centred',
+    );
+
+    await pump(selected: true);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.check), findsOneWidget);
+    final selectedChip = tester.getRect(find.byType(FilterChip));
+    final selectedLabel = tester.getRect(find.text('All formats'));
+    expect(
+      (selectedLabel.left - selectedChip.left) -
+          (selectedChip.right - selectedLabel.right),
+      closeTo(0, 1),
+      reason: 'selected text should stay centred',
     );
   });
 }
