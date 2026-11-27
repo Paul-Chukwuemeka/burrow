@@ -18,15 +18,15 @@ Book _fakeBook(
   String? genre,
   String? seriesName,
 }) => Book(
-      id: id,
-      title: 'Book $id',
-      author: author,
-      path: '/tmp/group-sort-$id.epub',
-      format: BookFormat.epub,
-      addedAt: 1,
-      genre: genre,
-      seriesName: seriesName,
-    );
+  id: id,
+  title: 'Book $id',
+  author: author,
+  path: '/tmp/group-sort-$id.epub',
+  format: BookFormat.epub,
+  addedAt: 1,
+  genre: genre,
+  seriesName: seriesName,
+);
 
 Future<void> _pumpScreen(WidgetTester t, Widget screen) async {
   t.view.devicePixelRatio = 1.0;
@@ -45,15 +45,16 @@ void main() {
   });
 
   testWidgets('author screen sort persists and survives restart', (t) async {
-    final lib = LibraryService()
-      ..debugAddAll([_fakeBook('a'), _fakeBook('b')]);
+    final lib = LibraryService()..debugAddAll([_fakeBook('a'), _fakeBook('b')]);
     addTearDown(lib.dispose);
 
-    // Default is A–Z; cycle it → Recent.
+    // Default is A–Z; pick Recent from the sort popup.
     await _pumpScreen(t, AuthorScreen(author: 'Best Author', library: lib));
     expect(find.text('A–Z'), findsOneWidget);
     await t.tap(find.text('A–Z'));
-    await t.pump();
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('sort-option-recent')));
+    await t.pumpAndSettle();
     expect(find.text('Recent'), findsOneWidget);
 
     expect((await lib.loadGroupSorts())['author'], 'recent');
@@ -64,18 +65,37 @@ void main() {
     expect(find.text('A–Z'), findsNothing);
   });
 
-  testWidgets('series screen sort persists and survives restart', (t) async {
-    final lib = LibraryService()
-      ..debugAddAll([
-        _fakeBook('a', seriesName: 'The Long Saga', genre: null),
-      ]);
+  testWidgets('author sort direction persists and survives restart', (t) async {
+    final lib = LibraryService()..debugAddAll([_fakeBook('a'), _fakeBook('b')]);
     addTearDown(lib.dispose);
 
-    // Default is Order; cycle it → A–Z.
+    await _pumpScreen(t, AuthorScreen(author: 'Best Author', library: lib));
+    await t.tap(find.text('A–Z'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('sort-order-toggle')));
+    await t.pumpAndSettle();
+
+    expect(find.text('Descending'), findsOneWidget);
+    expect((await lib.loadGroupSorts())['author:descending'], 'true');
+
+    await t.tap(find.byKey(const Key('sort-option-title')));
+    await t.pumpAndSettle();
+    await _pumpScreen(t, AuthorScreen(author: 'Best Author', library: lib));
+    expect(find.byIcon(Icons.arrow_downward_rounded), findsOneWidget);
+  });
+
+  testWidgets('series screen sort persists and survives restart', (t) async {
+    final lib = LibraryService()
+      ..debugAddAll([_fakeBook('a', seriesName: 'The Long Saga', genre: null)]);
+    addTearDown(lib.dispose);
+
+    // Default is Order; pick A–Z from the sort popup.
     await _pumpScreen(t, SeriesScreen(series: 'The Long Saga', library: lib));
     expect(find.text('Order'), findsOneWidget);
     await t.tap(find.text('Order'));
-    await t.pump();
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('sort-option-title')));
+    await t.pumpAndSettle();
     expect(find.text('A–Z'), findsOneWidget);
 
     expect((await lib.loadGroupSorts())['series'], 'title');
@@ -93,7 +113,9 @@ void main() {
     await _pumpScreen(t, GenreScreen(genre: 'Fantasy', library: lib));
     expect(find.text('A–Z'), findsOneWidget);
     await t.tap(find.text('A–Z'));
-    await t.pump();
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('sort-option-recent')));
+    await t.pumpAndSettle();
     expect(find.text('Recent'), findsOneWidget);
 
     expect((await lib.loadGroupSorts())['genre'], 'recent');
@@ -106,8 +128,7 @@ void main() {
   testWidgets('smart group screen sort persists and survives restart', (
     t,
   ) async {
-    final lib = LibraryService()
-      ..debugAddAll([_fakeBook('a'), _fakeBook('b')]);
+    final lib = LibraryService()..debugAddAll([_fakeBook('a'), _fakeBook('b')]);
     addTearDown(lib.dispose);
 
     await _pumpScreen(
@@ -116,7 +137,9 @@ void main() {
     );
     expect(find.text('A–Z'), findsOneWidget);
     await t.tap(find.text('A–Z'));
-    await t.pump();
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('sort-option-recent')));
+    await t.pumpAndSettle();
     expect(find.text('Recent'), findsOneWidget);
 
     expect((await lib.loadGroupSorts())['smartGroup'], 'recent');

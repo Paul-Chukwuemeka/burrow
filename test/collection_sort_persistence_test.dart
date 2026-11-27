@@ -12,13 +12,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Book _fakeBook(String id) => Book(
-      id: id,
-      title: 'Book $id',
-      author: 'Author',
-      path: '/tmp/coll-sort-$id.epub',
-      format: BookFormat.epub,
-      addedAt: 1,
-    );
+  id: id,
+  title: 'Book $id',
+  author: 'Author',
+  path: '/tmp/coll-sort-$id.epub',
+  format: BookFormat.epub,
+  addedAt: 1,
+);
 
 Future<void> _pump(WidgetTester t, Widget screen) async {
   t.view.devicePixelRatio = 1.0;
@@ -57,9 +57,11 @@ void main() {
     );
     expect(find.text('Manual'), findsOneWidget);
 
-    // Cycle Manual → A–Z.
+    // Pick A–Z from the sort popup.
     await t.tap(find.text('Manual'));
-    await t.pump();
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('sort-option-title')));
+    await t.pumpAndSettle();
     expect(find.text('A–Z'), findsOneWidget);
 
     // The choice must be written through to the service immediately.

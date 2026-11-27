@@ -11,6 +11,7 @@ import '../widgets/book_card.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/book_grid.dart';
 import '../widgets/pill_chip.dart';
+import '../widgets/sort_popup.dart';
 import '../widgets/toast.dart';
 import 'book_info_screen.dart';
 
@@ -40,6 +41,8 @@ class CollectionScreen extends StatefulWidget {
 
 class _CollectionScreenState extends State<CollectionScreen> {
   late _SortMode _sort;
+  bool _descending = false;
+  final GlobalKey _sortChipKey = GlobalKey();
   late _LayoutMode _layout;
   List<Book> _books = [];
   bool _reorderMode = false;
@@ -59,6 +62,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
         ? _LayoutMode.list
         : _LayoutMode.grid;
     _loadBooks();
+    _loadSortDirection();
   }
 
   @override
@@ -76,6 +80,56 @@ class _CollectionScreenState extends State<CollectionScreen> {
     setState(() => _books = books);
   }
 
+  Future<void> _loadSortDirection() async {
+    final sorts = await widget.library.loadGroupSorts();
+    final value = sorts['collection:${widget.collection.id}:descending'];
+    if (!mounted || value is! String) return;
+    setState(() => _descending = value != 'false');
+  }
+
+  void _saveSortDirection() {
+    widget.library.saveGroupSort(
+      'collection:${widget.collection.id}',
+      _sort.name,
+      descending: _descending,
+    );
+  }
+
+  IconData _sortIcon(_SortMode m) => switch (m) {
+    _SortMode.manual => Icons.reorder_rounded,
+    _SortMode.title => Icons.sort_by_alpha_rounded,
+    _SortMode.recent => Icons.history_rounded,
+  };
+
+  Future<void> _showSortMenu() async {
+    await showSortPopup<_SortMode>(
+      context: context,
+      anchorKey: _sortChipKey,
+      selected: _sort,
+      descending: _descending,
+      options: [
+        for (final mode in _SortMode.values)
+          SortOption(
+            value: mode,
+            label: _sortLabel(mode),
+            icon: _sortIcon(mode),
+          ),
+      ],
+      onSelected: (mode) {
+        setState(() {
+          _sort = mode;
+          if (mode != _SortMode.manual) _reorderMode = false;
+        });
+        widget.library.setCollectionSortType(widget.collection.id, mode.index);
+        _saveSortDirection();
+      },
+      onDescendingChanged: (descending) {
+        setState(() => _descending = descending);
+        _saveSortDirection();
+      },
+    );
+  }
+
   String _sortLabel(_SortMode m) => switch (m) {
     _SortMode.manual => 'Manual',
     _SortMode.title => 'A–Z',
@@ -85,15 +139,24 @@ class _CollectionScreenState extends State<CollectionScreen> {
   void _applySort() {
     switch (_sort) {
       case _SortMode.manual:
-        break; // Keep DB order
+        // Manual order comes from the DB and is owned by the reorder flow.
+        break;
       case _SortMode.title:
         _books.sort(
-          (a, b) => a.displayTitle.toLowerCase().compareTo(
-            b.displayTitle.toLowerCase(),
-          ),
+          (a, b) => _descending
+              ? b.displayTitle.toLowerCase().compareTo(
+                  a.displayTitle.toLowerCase(),
+                )
+              : a.displayTitle.toLowerCase().compareTo(
+                  b.displayTitle.toLowerCase(),
+                ),
         );
       case _SortMode.recent:
-        _books.sort((a, b) => b.lastReadAt.compareTo(a.lastReadAt));
+        _books.sort(
+          (a, b) => _descending
+              ? b.lastReadAt.compareTo(a.lastReadAt)
+              : a.lastReadAt.compareTo(b.lastReadAt),
+        );
     }
   }
 
@@ -384,20 +447,12 @@ class _CollectionScreenState extends State<CollectionScreen> {
                 onPressed: () => setState(() => _reorderMode = !_reorderMode),
               ),
             PillChip(
+              key: _sortChipKey,
               label: _sortLabel(_sort),
-              icon: Icons.sort_rounded,
-              onTap: () => setState(() {
-                _sort = _SortMode
-                    .values[(_sort.index + 1) % _SortMode.values.length];
-                // Persist on the collection (enum order matches the db's
-                // 0=manual, 1=title, 2=recent) like the other sort chips,
-                // otherwise the sort resets after a restart.
-                widget.library.setCollectionSortType(
-                  widget.collection.id,
-                  _sort.index,
-                );
-                if (_sort != _SortMode.manual) _reorderMode = false;
-              }),
+              icon: _descending
+                  ? Icons.arrow_downward_rounded
+                  : Icons.arrow_upward_rounded,
+              onTap: _showSortMenu,
             ),
             const SizedBox(width: 8),
             if (!_reorderMode) ...[

@@ -50,7 +50,7 @@ Reader fonts are a separate, product-specific choice.
 | Component | Class | Intent | Semantics | Motion |
 | --- | --- | --- | --- | --- |
 | `FilterChip` via `PillChip` | Custom `Material` + `InkWell` with `Semantics` | Filter and sort | Full pill, no border, surfaceContainerHighest face with tonal selected fill, fixed leading slot, 14dp check only when selected, bounded centred label, 48dp tap target | Spring press and release, bounded fast effects for selection, instant under reduced motion |
-| Sort popup | `showSortPopup` + custom cards | Choose library sort without cycling the chip | Anchored below the sort chip, no scrim or blur, order toggle with button and toggled state, option cards with button and selected state, 48dp targets | Scale and fade from the anchor's top-right over 200ms, arrow rotation, instant under reduced motion |
+| Sort popup | `showSortPopup` + custom cards | Choose the sort field and direction on the library and group screens | Anchored below the sort chip, no scrim or blur, order toggle with button and toggled state, option cards with button and selected state, 48dp targets | Scale and fade from the anchor's top-right over 200ms, arrow rotation, instant under reduced motion |
 | Common and icon buttons | Native M3 + shared `ButtonStyle` | Primary and secondary actions | Native button role and label | Round-to-square press morph, `MotionTokens`/`motionDuration`, instant under reduced motion |
 | `BookCard` / `BookListCard` | Custom layout around M3 `Material` + `InkWell` | Library browsing | Merged button label with title, author, progress; cover art excluded | `PressableScale`, instant under reduced motion |
 | `BookSupportingPane` | Custom | Expanded-window book inspection | Header semantics, native buttons | None |

@@ -508,9 +508,16 @@ class LibraryService extends ChangeNotifier {
     };
   }
 
-  Future<void> saveGroupSort(String scope, String sort) async {
+  Future<void> saveGroupSort(
+    String scope,
+    String sort, {
+    bool? descending,
+  }) async {
     final sorts = Map.of(await loadGroupSorts());
     sorts[scope] = sort;
+    if (descending != null) {
+      sorts['$scope:descending'] = descending.toString();
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_groupSortsKey, jsonEncode(sorts));
   }

@@ -12,6 +12,7 @@ import '../widgets/book_card.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/book_grid.dart';
 import '../widgets/pill_chip.dart';
+import '../widgets/sort_popup.dart';
 import '../widgets/toast.dart';
 import 'book_info_screen.dart';
 import 'reader_screen.dart';
@@ -32,6 +33,8 @@ class SeriesScreen extends StatefulWidget {
 
 class _SeriesScreenState extends State<SeriesScreen> {
   _SortMode _sort = _SortMode.order;
+  bool _descending = false;
+  final GlobalKey _sortChipKey = GlobalKey();
   late _LayoutMode _layout;
 
   late final _selection = BookSelection();
@@ -62,16 +65,18 @@ class _SeriesScreenState extends State<SeriesScreen> {
     final sorts = await widget.library.loadGroupSorts();
     final name = sorts['series'];
     if (name == null || !mounted) return;
+    final direction = sorts['series:descending'];
     setState(() {
       _sort = _SortMode.values.firstWhere(
         (e) => e.name == name,
         orElse: () => _SortMode.order,
       );
+      if (direction is String) _descending = direction != 'false';
     });
   }
 
   void _saveSort() {
-    widget.library.saveGroupSort('series', _sort.name);
+    widget.library.saveGroupSort('series', _sort.name, descending: _descending);
   }
 
   String _sortLabel(_SortMode m) => switch (m) {
@@ -80,6 +85,38 @@ class _SeriesScreenState extends State<SeriesScreen> {
     _SortMode.recent => 'Recent',
     _SortMode.added => 'Added',
   };
+
+  IconData _sortIcon(_SortMode m) => switch (m) {
+    _SortMode.order => Icons.format_list_numbered_rounded,
+    _SortMode.title => Icons.sort_by_alpha_rounded,
+    _SortMode.recent => Icons.history_rounded,
+    _SortMode.added => Icons.calendar_today_rounded,
+  };
+
+  Future<void> _showSortMenu() async {
+    await showSortPopup<_SortMode>(
+      context: context,
+      anchorKey: _sortChipKey,
+      selected: _sort,
+      descending: _descending,
+      options: [
+        for (final mode in _SortMode.values)
+          SortOption(
+            value: mode,
+            label: _sortLabel(mode),
+            icon: _sortIcon(mode),
+          ),
+      ],
+      onSelected: (mode) {
+        setState(() => _sort = mode);
+        _saveSort();
+      },
+      onDescendingChanged: (descending) {
+        setState(() => _descending = descending);
+        _saveSort();
+      },
+    );
+  }
 
   List<Book> get _books {
     var list = widget.library.booksBySeries(widget.series);
@@ -91,18 +128,31 @@ class _SeriesScreenState extends State<SeriesScreen> {
           if (ai == null && bi == null) return 0;
           if (ai == null) return 1;
           if (bi == null) return -1;
-          return ai.compareTo(bi);
+          final comparison = ai.compareTo(bi);
+          return _descending ? -comparison : comparison;
         });
       case _SortMode.title:
         list.sort(
-          (a, b) => a.displayTitle.toLowerCase().compareTo(
-            b.displayTitle.toLowerCase(),
-          ),
+          (a, b) => _descending
+              ? b.displayTitle.toLowerCase().compareTo(
+                  a.displayTitle.toLowerCase(),
+                )
+              : a.displayTitle.toLowerCase().compareTo(
+                  b.displayTitle.toLowerCase(),
+                ),
         );
       case _SortMode.recent:
-        list.sort((a, b) => b.lastReadAt.compareTo(a.lastReadAt));
+        list.sort(
+          (a, b) => _descending
+              ? b.lastReadAt.compareTo(a.lastReadAt)
+              : a.lastReadAt.compareTo(b.lastReadAt),
+        );
       case _SortMode.added:
-        list.sort((a, b) => b.addedAt.compareTo(a.addedAt));
+        list.sort(
+          (a, b) => _descending
+              ? b.addedAt.compareTo(a.addedAt)
+              : a.addedAt.compareTo(b.addedAt),
+        );
     }
     return list;
   }
@@ -404,82 +454,82 @@ class _SeriesScreenState extends State<SeriesScreen> {
       builder: (sheetContext) => DisposeOnUnmount(
         onDispose: controller.dispose,
         child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          24,
-          24,
-          24,
-          MediaQuery.of(sheetContext).viewInsets.bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'New collection',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 20),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Name',
-                border: OutlineInputBorder(),
-              ),
-              textCapitalization: TextCapitalization.words,
-              onSubmitted: (_) async {
-                final name = controller.text.trim();
-                if (name.isEmpty) return;
-                final id = await widget.library.createCollection(name);
-                if (id.isNotEmpty) {
-                  await widget.library.addBooksToCollection(id, [
-                    for (final b in books) b.id,
-                  ]);
-                }
-                if (!mounted) return;
-                _selection.clear();
-                _snack('Added ${books.length} books to "$name"');
-                if (sheetContext.mounted) Navigator.pop(sheetContext);
-              },
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(sheetContext),
-                    child: const Text('Cancel'),
-                  ),
+          padding: EdgeInsets.fromLTRB(
+            24,
+            24,
+            24,
+            MediaQuery.of(sheetContext).viewInsets.bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'New collection',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurface,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () async {
-                      final name = controller.text.trim();
-                      if (name.isEmpty || !sheetContext.mounted) return;
-                      Navigator.pop(sheetContext);
-                      final id = await widget.library.createCollection(name);
-                      if (id.isNotEmpty) {
-                        await widget.library.addBooksToCollection(id, [
-                          for (final b in books) b.id,
-                        ]);
-                      }
-                      if (!mounted) return;
-                      _selection.clear();
-                      _snack('Added ${books.length} books to "$name"');
-                    },
-                    child: const Text('Create & add'),
-                  ),
+              ),
+              const SizedBox(height: 20),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Name',
+                  border: OutlineInputBorder(),
                 ),
-              ],
-            ),
-          ],
+                textCapitalization: TextCapitalization.words,
+                onSubmitted: (_) async {
+                  final name = controller.text.trim();
+                  if (name.isEmpty) return;
+                  final id = await widget.library.createCollection(name);
+                  if (id.isNotEmpty) {
+                    await widget.library.addBooksToCollection(id, [
+                      for (final b in books) b.id,
+                    ]);
+                  }
+                  if (!mounted) return;
+                  _selection.clear();
+                  _snack('Added ${books.length} books to "$name"');
+                  if (sheetContext.mounted) Navigator.pop(sheetContext);
+                },
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(sheetContext),
+                      child: const Text('Cancel'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () async {
+                        final name = controller.text.trim();
+                        if (name.isEmpty || !sheetContext.mounted) return;
+                        Navigator.pop(sheetContext);
+                        final id = await widget.library.createCollection(name);
+                        if (id.isNotEmpty) {
+                          await widget.library.addBooksToCollection(id, [
+                            for (final b in books) b.id,
+                          ]);
+                        }
+                        if (!mounted) return;
+                        _selection.clear();
+                        _snack('Added ${books.length} books to "$name"');
+                      },
+                      child: const Text('Create & add'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -500,15 +550,12 @@ class _SeriesScreenState extends State<SeriesScreen> {
           title: Text(widget.series),
           actions: [
             PillChip(
+              key: _sortChipKey,
               label: _sortLabel(_sort),
-              icon: Icons.sort_rounded,
-              onTap: () => setState(() {
-                _sort = _SortMode
-                    .values[(_sort.index + 1) % _SortMode.values.length];
-                // Persist immediately like _saveFilters in library_screen;
-                // otherwise the sort resets after a restart.
-                _saveSort();
-              }),
+              icon: _descending
+                  ? Icons.arrow_downward_rounded
+                  : Icons.arrow_upward_rounded,
+              onTap: _showSortMenu,
             ),
             const SizedBox(width: 8),
             PillChip(
