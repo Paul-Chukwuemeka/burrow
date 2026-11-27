@@ -261,11 +261,6 @@ class ReaderSettings {
     this.uiFontFamily,
     this.uiTextScale = 1.0,
     this.respectCssStyles = true,
-    this.overrideCssFontSize = false,
-    this.overrideCssFontFamily = false,
-    this.overrideCssColor = false,
-    this.overrideCssTextAlign = false,
-    this.overrideCssMargin = false,
     this.scanMode = ScanMode.device,
     this.scanFolder = '',
     this.defaultDictionary,
@@ -319,14 +314,6 @@ class ReaderSettings {
 
   /// Whether to apply CSS-derived styles from EPUB stylesheets.
   bool respectCssStyles;
-
-  /// When [respectCssStyles] is true, these override specific CSS properties,
-  /// forcing the user's preference instead of the EPUB stylesheet value.
-  bool overrideCssFontSize;
-  bool overrideCssFontFamily;
-  bool overrideCssColor;
-  bool overrideCssTextAlign;
-  bool overrideCssMargin;
 
   /// Preferred scan type for the library's scan actions.
   ScanMode scanMode;
@@ -389,11 +376,6 @@ class ReaderSettings {
     'uiFontFamily': uiFontFamily,
     'uiTextScale': uiTextScale,
     'respectCssStyles': respectCssStyles,
-    'overrideCssFontSize': overrideCssFontSize,
-    'overrideCssFontFamily': overrideCssFontFamily,
-    'overrideCssColor': overrideCssColor,
-    'overrideCssTextAlign': overrideCssTextAlign,
-    'overrideCssMargin': overrideCssMargin,
     'scanMode': scanMode.name,
     'scanFolder': scanFolder,
     'defaultDictionary': defaultDictionary,
@@ -481,11 +463,6 @@ class ReaderSettings {
       1.0,
     ),
     respectCssStyles: json['respectCssStyles'] as bool? ?? true,
-    overrideCssFontSize: json['overrideCssFontSize'] as bool? ?? false,
-    overrideCssFontFamily: json['overrideCssFontFamily'] as bool? ?? false,
-    overrideCssColor: json['overrideCssColor'] as bool? ?? false,
-    overrideCssTextAlign: json['overrideCssTextAlign'] as bool? ?? false,
-    overrideCssMargin: json['overrideCssMargin'] as bool? ?? false,
     scanMode: ScanMode.values.firstWhere(
       (m) => m.name == json['scanMode'],
       orElse: () => ScanMode.device,

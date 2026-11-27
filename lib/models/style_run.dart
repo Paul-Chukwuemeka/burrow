@@ -317,27 +317,20 @@ class ImageRun {
   }) => renderedSize(renderWidth, maxHeight: maxHeight).height;
 }
 
-/// Applies the layout-affecting typography from [css] to [style], honoring the
-/// user's override preferences.
+/// Applies the layout-affecting typography from [css] to [style].
 ///
 /// Shared by pagination measurement and page rendering so the two can never
 /// disagree about line breaking: if the renderer honors an EPUB's `font-size`
 /// or `line-height`, the paginator must measure with it too.
-TextStyle applyCssStyle(
-  TextStyle style,
-  CssStyle css,
-  ReaderSettings settings,
-) {
+TextStyle applyCssStyle(TextStyle style, CssStyle css) {
   var result = style;
-  if (css.fontSize != null && !settings.overrideCssFontSize) {
+  if (css.fontSize != null) {
     result = result.copyWith(fontSize: css.fontSize);
   }
-  if (css.fontFamily != null &&
-      css.fontFamily!.isNotEmpty &&
-      !settings.overrideCssFontFamily) {
+  if (css.fontFamily != null && css.fontFamily!.isNotEmpty) {
     result = result.copyWith(fontFamily: css.fontFamily);
   }
-  if (css.color != null && !settings.overrideCssColor) {
+  if (css.color != null) {
     result = result.copyWith(color: css.color);
   }
   if (css.fontWeight != null) {
@@ -377,7 +370,7 @@ TextStyle styleForRun(
     color: run.quote ? (quoteColor ?? base.color) : null,
   );
   if (settings.respectCssStyles && run.css != null) {
-    style = applyCssStyle(style, run.css!, settings);
+    style = applyCssStyle(style, run.css!);
   }
   return style;
 }

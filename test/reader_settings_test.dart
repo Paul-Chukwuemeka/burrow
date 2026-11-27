@@ -1,4 +1,6 @@
+import 'package:burrow/models/css_style.dart';
 import 'package:burrow/models/reader_settings.dart';
+import 'package:burrow/models/style_run.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -12,6 +14,19 @@ void main() {
         'en-us-x-sfg#female_1',
       );
     });
+    test('legacy CSS override keys no longer suppress EPUB font size', () {
+      final settings = ReaderSettings.fromJson({
+        'respectCssStyles': true,
+        'overrideCssFontSize': true,
+      });
+      final styled = styleForRun(
+        const TextStyle(fontSize: 18),
+        StyleRun(0, 1, css: const CssStyle(fontSize: 24)),
+        settings: settings,
+      );
+      expect(styled.fontSize, 24);
+    });
+
     test('default brightness is null (follow system)', () {
       final s = ReaderSettings();
       expect(s.brightness, isNull);

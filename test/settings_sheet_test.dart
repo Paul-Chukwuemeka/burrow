@@ -172,6 +172,35 @@ void main() {
       expect(settings.readerTheme, ReaderThemeMode.dark);
     });
 
+    testWidgets('only the EPUB styles switch remains in its block', (
+      tester,
+    ) async {
+      final settings = ReaderSettings();
+      var notifications = 0;
+
+      await _pumpSheet(
+        tester,
+        settings: settings,
+        onChanged: () => notifications++,
+      );
+
+      expect(find.text('Respect EPUB styles'), findsOneWidget);
+      for (final label in [
+        'Override font size',
+        'Override font family',
+        'Override colors',
+        'Override text align',
+        'Override margins',
+      ]) {
+        expect(find.text(label), findsNothing);
+      }
+
+      expect(settings.respectCssStyles, isTrue);
+      await _tap(tester, _switchFor('Respect EPUB styles'));
+      expect(settings.respectCssStyles, isFalse);
+      expect(notifications, 1);
+    });
+
     testWidgets('keep-screen-on and volume-key switches notify once each', (
       tester,
     ) async {
