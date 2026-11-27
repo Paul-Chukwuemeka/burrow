@@ -211,7 +211,7 @@ class _BookInfoScreenState extends State<BookInfoScreen> {
                             ),
                           ),
                         ],
-                        // Series chip.
+                        // Series link.
                         if (book.seriesName != null &&
                             book.seriesName!.isNotEmpty) ...[
                           const SizedBox(height: 10),
@@ -703,21 +703,16 @@ class _SeriesChip extends StatelessWidget {
         ? '${book.seriesName} #${book.seriesIndex}'
         : book.seriesName!;
     return withMinTouchTarget(
-      InkWell(
-        onTap: onTap,
-        borderRadius: Burrow.r(Burrow.shapeXs),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-          decoration: BoxDecoration(
-            color: scheme.primaryContainer,
-            borderRadius: Burrow.r(Burrow.shapeXs),
-          ),
+      Center(
+        child: InkWell(
+          onTap: onTap,
           child: Text(
             label,
             style: TextStyle(
-              color: scheme.onPrimaryContainer,
+              color: scheme.primary,
               fontSize: 12,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
+              decoration: TextDecoration.underline,
             ),
           ),
         ),

@@ -3,6 +3,7 @@ import 'package:burrow/models/book.dart';
 import 'package:burrow/screens/author_screen.dart';
 import 'package:burrow/screens/book_info_screen.dart';
 import 'package:burrow/screens/collection_screen.dart';
+import 'package:burrow/screens/series_screen.dart';
 import 'package:burrow/services/library_service.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -78,6 +79,52 @@ void main() {
 
     final screen = t.widget<CollectionScreen>(find.byType(CollectionScreen));
     expect(screen.collection.id, collection.id);
+  });
+
+  testWidgets('series label is underlined text, not a pill', (t) async {
+    final (lib, _) = await _seed();
+    final seriesBook = Book(
+      id: 'series-book',
+      title: 'Finale',
+      author: 'Ada Lovelace',
+      path: '/tmp/series-book.epub',
+      format: BookFormat.epub,
+      addedAt: 1,
+      seriesName: 'Ultimate Universe - Finale',
+      seriesIndex: 1.0,
+    );
+    t.view.devicePixelRatio = 1.0;
+    t.view.physicalSize = const Size(412, 915);
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MaterialApp(
+        home: BookInfoScreen(book: seriesBook, library: lib),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+
+    final label = find.text('Ultimate Universe - Finale #1.0');
+    final text = t.widget<Text>(label);
+    expect(text.style?.decoration, TextDecoration.underline);
+
+    final ink = t.widget<InkWell>(
+      find.ancestor(of: label, matching: find.byType(InkWell)).first,
+    );
+    expect(ink.onTap, isNotNull);
+    expect(
+      find.descendant(
+        of: find.byWidget(ink),
+        matching: find.byWidgetPredicate(
+          (w) => w is Container && w.decoration is BoxDecoration,
+        ),
+      ),
+      findsNothing,
+    );
+
+    await t.tap(label);
+    await t.pumpAndSettle();
+    expect(find.byType(SeriesScreen), findsOneWidget);
   });
 
   testWidgets('metadata chips keep a 48dp touch target', (t) async {
