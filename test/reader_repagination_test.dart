@@ -644,8 +644,8 @@ void main() {
       final icon = tester.getRect(find.byIcon(Icons.brightness_low));
       expect(
         rect.left - icon.right,
-        greaterThanOrEqualTo(8),
-        reason: 'the scrubber should not sit flush against the brightness icon',
+        inInclusiveRange(2, 6),
+        reason: 'the brightness icon should sit close to the scrubber',
       );
       await tester.tapAt(Offset(rect.left + rect.width * 0.75, rect.center.dy));
       await tester.pump();
