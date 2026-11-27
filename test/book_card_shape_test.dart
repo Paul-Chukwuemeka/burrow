@@ -41,12 +41,41 @@ void main() {
     );
     final shape = material.shape! as RoundedSuperellipseBorder;
     expect(shape.borderRadius, BorderRadius.circular(Burrow.shapeMd));
+    expect(shape.side, BorderSide.none);
+    final scheme = Theme.of(
+      tester.element(find.byType(MaterialApp)),
+    ).colorScheme;
+    expect(material.color, scheme.surfaceContainerHighest);
 
     final decorated = tester.widget<DecoratedBox>(
       find.byType(DecoratedBox).first,
     );
     final decoration = decorated.decoration as BoxDecoration;
     expect(decoration.borderRadius, BorderRadius.circular(Burrow.shapeMd));
+  });
+
+  testWidgets('list card uses the chip colour and no border', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BookListCard(book: _book(), onTap: () {}),
+        ),
+      ),
+    );
+
+    final material = tester.widget<Material>(
+      find
+          .byWidgetPredicate(
+            (w) => w is Material && w.shape is RoundedSuperellipseBorder,
+          )
+          .first,
+    );
+    final shape = material.shape! as RoundedSuperellipseBorder;
+    expect(shape.side, BorderSide.none);
+    final scheme = Theme.of(
+      tester.element(find.byType(MaterialApp)),
+    ).colorScheme;
+    expect(material.color, scheme.surfaceContainerHighest);
   });
 
   testWidgets('fixed metadata block gives every card the same cover size', (

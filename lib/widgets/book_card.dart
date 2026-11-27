@@ -49,12 +49,9 @@ class BookCard extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(borderRadius: Burrow.r(Burrow.shapeMd)),
             child: Material(
-              color: scheme.surfaceContainerLow,
+              color: scheme.surfaceContainerHighest,
               shape: RoundedSuperellipseBorder(
                 borderRadius: Burrow.r(Burrow.shapeMd),
-                side: BorderSide(
-                  color: scheme.outlineVariant.withValues(alpha: 0.5),
-                ),
               ),
               clipBehavior: Clip.hardEdge,
               child: InkWell(
@@ -165,12 +162,9 @@ class BookListCard extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(borderRadius: Burrow.r(Burrow.shapeMd)),
             child: Material(
-              color: scheme.surfaceContainerLow,
+              color: scheme.surfaceContainerHighest,
               shape: RoundedSuperellipseBorder(
                 borderRadius: Burrow.r(Burrow.shapeMd),
-                side: BorderSide(
-                  color: scheme.outlineVariant.withValues(alpha: 0.5),
-                ),
               ),
               clipBehavior: Clip.hardEdge,
               child: InkWell(
