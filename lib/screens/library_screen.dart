@@ -186,7 +186,9 @@ class _LibraryScreenState extends State<LibraryScreen>
   late final _selection = BookSelection();
 
   void _onSelectionChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    if (_fabOpen && _selection.isSelecting) _fabOpen = false;
+    setState(() {});
   }
 
   @override
@@ -1997,7 +1999,8 @@ class _LibraryScreenState extends State<LibraryScreen>
                   if (_searchOpen) _buildSearchOverlay(context),
                 ],
               ),
-              floatingActionButton: _tab == LibraryTab.books
+              floatingActionButton:
+                  !_selection.isSelecting && _tab == LibraryTab.books
                   ? _buildFab(context)
                   : null,
             );

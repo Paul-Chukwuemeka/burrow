@@ -33,11 +33,13 @@ void main() {
     addTearDown(lib.dispose);
     await _pumpLibrary(t, lib);
     expect(find.byType(BookCard), findsNWidgets(3));
+    expect(find.byTooltip('Add book'), findsOneWidget);
 
     // Long-press first tile → selection mode with count "1 selected".
     await t.longPress(find.byType(BookCard).first);
     await t.pumpAndSettle();
     expect(find.text('1 selected'), findsOneWidget);
+    expect(find.byTooltip('Add book'), findsNothing);
     final bar = t.widget<Material>(
       find
           .ancestor(
