@@ -819,49 +819,11 @@ class _SeriesFolderCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  BookCover(
-                    book: books.first,
-                    borderRadius: 0,
-                    spine: false,
-                    enforceAspect: false,
-                  ),
-                  Positioned(
-                    right: 6,
-                    bottom: 6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.scrim.withValues(alpha: 0.7),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.folder_rounded,
-                            size: 14,
-                            color: scheme.surface,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${books.length}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: scheme.surface,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+              child: BookCover(
+                book: books.first,
+                borderRadius: 0,
+                spine: false,
+                enforceAspect: false,
               ),
             ),
             Padding(
