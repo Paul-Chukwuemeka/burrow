@@ -1011,8 +1011,7 @@ class ReaderScreenState extends State<ReaderScreen>
       '${viewport.width}x${viewport.height}|${style.fontSize}|'
       '${style.height}|${style.fontFamily}|${scaler.scale(10)}|'
       '${_settings.textJustification.name}|${_settings.horizontalMargin}|'
-      '${_settings.respectCssStyles}|${_settings.overrideCssFontSize}|'
-      '${_settings.overrideCssFontFamily}|${_settings.overrideCssColor}';
+      '${_settings.respectCssStyles}';
 
   Paginator _emptyPaginator() => Paginator.paginate(
     text: '',

@@ -474,8 +474,8 @@ class _ThemedSheetState extends State<_ThemedSheet> {
           ),
         ],
       ),
-      // ── CSS style overrides ───────────────────────────────────────
-      _buildCssOverrides(theme),
+      // ── EPUB styles ───────────────────────────────────────────────
+      _buildEpubStyles(theme),
       ?_buildReadAloud(),
       _buildMisc(theme),
     ],
@@ -505,65 +505,30 @@ class _ThemedSheetState extends State<_ThemedSheet> {
     );
   }
 
-  Widget _buildCssOverrides(ReaderTheme theme) {
+  Widget _buildEpubStyles(ReaderTheme theme) {
     final settings = widget.settings;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Icon(Icons.code, color: theme.muted, size: 20),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Respect EPUB styles',
-                style: TextStyle(
-                  color: theme.text,
-                  fontSize: BurrowType.bodyMedium,
-                ),
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          Icon(Icons.code, color: theme.muted, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Respect EPUB styles',
+              style: TextStyle(
+                color: theme.text,
+                fontSize: BurrowType.bodyMedium,
               ),
             ),
-            Switch(
-              value: settings.respectCssStyles,
-              activeThumbColor: readerColorScheme(theme).primary,
-              onChanged: (v) => _update(() => settings.respectCssStyles = v),
-            ),
-          ],
-        ),
-        if (settings.respectCssStyles) ...[
-          _CssOverrideToggle(
-            label: 'Override font size',
-            value: settings.overrideCssFontSize,
-            onChanged: (v) => _update(() => settings.overrideCssFontSize = v),
-            theme: theme,
           ),
-          _CssOverrideToggle(
-            label: 'Override font family',
-            value: settings.overrideCssFontFamily,
-            onChanged: (v) => _update(() => settings.overrideCssFontFamily = v),
-            theme: theme,
-          ),
-          _CssOverrideToggle(
-            label: 'Override colors',
-            value: settings.overrideCssColor,
-            onChanged: (v) => _update(() => settings.overrideCssColor = v),
-            theme: theme,
-          ),
-          _CssOverrideToggle(
-            label: 'Override text align',
-            value: settings.overrideCssTextAlign,
-            onChanged: (v) => _update(() => settings.overrideCssTextAlign = v),
-            theme: theme,
-          ),
-          _CssOverrideToggle(
-            label: 'Override margins',
-            value: settings.overrideCssMargin,
-            onChanged: (v) => _update(() => settings.overrideCssMargin = v),
-            theme: theme,
+          Switch(
+            value: settings.respectCssStyles,
+            activeThumbColor: readerColorScheme(theme).primary,
+            onChanged: (v) => _update(() => settings.respectCssStyles = v),
           ),
         ],
-      ],
+      ),
     );
   }
 
@@ -916,42 +881,6 @@ class _HoverableDropdownItemState extends State<_HoverableDropdownItem> {
             color: widget.theme.text,
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _CssOverrideToggle extends StatelessWidget {
-  const _CssOverrideToggle({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-    required this.theme,
-  });
-
-  final String label;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-  final ReaderTheme theme;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 30),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(color: theme.muted, fontSize: 13),
-            ),
-          ),
-          Switch(
-            value: value,
-            activeThumbColor: readerColorScheme(theme).primary,
-            onChanged: onChanged,
-          ),
-        ],
       ),
     );
   }
