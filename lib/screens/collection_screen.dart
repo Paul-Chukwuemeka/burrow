@@ -15,7 +15,7 @@ import '../widgets/sort_popup.dart';
 import '../widgets/toast.dart';
 import 'book_info_screen.dart';
 
-enum _SortMode { manual, title, recent }
+enum _SortMode { title, recent }
 
 enum _LayoutMode { grid, list }
 
@@ -45,7 +45,6 @@ class _CollectionScreenState extends State<CollectionScreen> {
   final GlobalKey _sortChipKey = GlobalKey();
   late _LayoutMode _layout;
   List<Book> _books = [];
-  bool _reorderMode = false;
 
   late final _selection = BookSelection();
 
@@ -57,7 +56,9 @@ class _CollectionScreenState extends State<CollectionScreen> {
   void initState() {
     super.initState();
     _selection.addListener(_onSelectionChanged);
-    _sort = _SortMode.values[widget.collection.sortType.clamp(0, 2)];
+    _sort = widget.collection.sortType == 2
+        ? _SortMode.recent
+        : _SortMode.title;
     _layout = widget.library.libraryLayout == 'list'
         ? _LayoutMode.list
         : _LayoutMode.grid;
@@ -96,7 +97,6 @@ class _CollectionScreenState extends State<CollectionScreen> {
   }
 
   IconData _sortIcon(_SortMode m) => switch (m) {
-    _SortMode.manual => Icons.reorder_rounded,
     _SortMode.title => Icons.sort_by_alpha_rounded,
     _SortMode.recent => Icons.history_rounded,
   };
@@ -116,11 +116,13 @@ class _CollectionScreenState extends State<CollectionScreen> {
           ),
       ],
       onSelected: (mode) {
-        setState(() {
-          _sort = mode;
-          if (mode != _SortMode.manual) _reorderMode = false;
-        });
-        widget.library.setCollectionSortType(widget.collection.id, mode.index);
+        setState(() => _sort = mode);
+        // Keep the stored values compatible with existing collections:
+        // 1 = A–Z, 2 = Recent. Legacy 0 (manual) now reads as A–Z.
+        widget.library.setCollectionSortType(
+          widget.collection.id,
+          mode.index + 1,
+        );
         _saveSortDirection();
       },
       onDescendingChanged: (descending) {
@@ -131,16 +133,12 @@ class _CollectionScreenState extends State<CollectionScreen> {
   }
 
   String _sortLabel(_SortMode m) => switch (m) {
-    _SortMode.manual => 'Manual',
     _SortMode.title => 'A–Z',
     _SortMode.recent => 'Recent',
   };
 
   void _applySort() {
     switch (_sort) {
-      case _SortMode.manual:
-        // Manual order comes from the DB and is owned by the reorder flow.
-        break;
       case _SortMode.title:
         _books.sort(
           (a, b) => _descending
@@ -342,16 +340,6 @@ class _CollectionScreenState extends State<CollectionScreen> {
     );
   }
 
-  Future<void> _onReorder(int oldIndex, int newIndex) async {
-    if (oldIndex < newIndex) newIndex--;
-    final item = _books.removeAt(oldIndex);
-    _books.insert(newIndex, item);
-    setState(() {});
-    // Persist new order
-    final bookIds = _books.map((b) => b.id).toList();
-    await widget.library.reorderCollectionBook(widget.collection.id, bookIds);
-  }
-
   void _showRemoveBook(Book book) {
     final scheme = Theme.of(context).colorScheme;
     showModalBottomSheet<void>(
@@ -438,14 +426,6 @@ class _CollectionScreenState extends State<CollectionScreen> {
             ],
           ),
           actions: [
-            if (_sort == _SortMode.manual)
-              IconButton(
-                icon: Icon(
-                  _reorderMode ? Icons.done_rounded : Icons.reorder_rounded,
-                ),
-                tooltip: _reorderMode ? 'Done' : 'Reorder',
-                onPressed: () => setState(() => _reorderMode = !_reorderMode),
-              ),
             PillChip(
               key: _sortChipKey,
               label: _sortLabel(_sort),
@@ -455,21 +435,19 @@ class _CollectionScreenState extends State<CollectionScreen> {
               onTap: _showSortMenu,
             ),
             const SizedBox(width: 8),
-            if (!_reorderMode) ...[
-              PillChip(
-                label: _layout == _LayoutMode.grid ? 'Grid' : 'List',
-                icon: _layout == _LayoutMode.grid
-                    ? Icons.grid_view_rounded
-                    : Icons.view_list_rounded,
-                onTap: () {
-                  final next = _LayoutMode
-                      .values[(_layout.index + 1) % _LayoutMode.values.length];
-                  setState(() => _layout = next);
-                  widget.library.saveLibraryLayout(next.name);
-                },
-              ),
-              const SizedBox(width: 8),
-            ],
+            PillChip(
+              label: _layout == _LayoutMode.grid ? 'Grid' : 'List',
+              icon: _layout == _LayoutMode.grid
+                  ? Icons.grid_view_rounded
+                  : Icons.view_list_rounded,
+              onTap: () {
+                final next = _LayoutMode
+                    .values[(_layout.index + 1) % _LayoutMode.values.length];
+                setState(() => _layout = next);
+                widget.library.saveLibraryLayout(next.name);
+              },
+            ),
+            const SizedBox(width: 8),
           ],
         ),
         body: _books.isEmpty
@@ -483,9 +461,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
                 children: [
                   if (_selection.isSelecting) _selectionBar(),
                   Expanded(
-                    child: _reorderMode
-                        ? _reorderableList(context)
-                        : _layout == _LayoutMode.grid
+                    child: _layout == _LayoutMode.grid
                         ? _bookGrid(context)
                         : _bookList(),
                   ),
@@ -815,50 +791,6 @@ class _CollectionScreenState extends State<CollectionScreen> {
         trailing: const Icon(Icons.chevron_right_rounded),
         onTap: onTap,
       ),
-    );
-  }
-
-  Widget _reorderableList(BuildContext context) {
-    return ReorderableListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      itemCount: _books.length,
-      onReorder: _onReorder,
-      itemBuilder: (context, i) {
-        final book = _books[i];
-        return PressableScale(
-          key: ValueKey(book.id),
-          child: Card(
-            margin: const EdgeInsets.symmetric(vertical: 4),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 4,
-              ),
-              leading: SizedBox(
-                width: 36,
-                height: 54,
-                child: BookCover(book: book, borderRadius: 6, spine: false),
-              ),
-              title: Text(
-                book.displayTitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                book.progressLabel,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: book.isStarted
-                      ? Theme.of(context).colorScheme.primary
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-              trailing: const Icon(Icons.drag_handle_rounded),
-            ),
-          ),
-        );
-      },
     );
   }
 }
