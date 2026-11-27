@@ -6,13 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Book _fakeBook(String id) => Book(
-      id: id,
-      title: 'Book $id',
-      author: 'Author $id',
-      path: '/tmp/sel-$id.epub',
-      format: BookFormat.epub,
-      addedAt: 1,
-    );
+  id: id,
+  title: 'Book $id',
+  author: 'Author $id',
+  path: '/tmp/sel-$id.epub',
+  format: BookFormat.epub,
+  addedAt: 1,
+);
 
 Future<void> _pumpLibrary(WidgetTester t, LibraryService lib) async {
   t.view.devicePixelRatio = 1.0;
@@ -25,8 +25,9 @@ Future<void> _pumpLibrary(WidgetTester t, LibraryService lib) async {
 }
 
 void main() {
-  testWidgets('long-press enters selection, tap adds, delete removes',
-      (t) async {
+  testWidgets('long-press enters selection, tap adds, delete removes', (
+    t,
+  ) async {
     final lib = LibraryService()
       ..debugAddAll([_fakeBook('a'), _fakeBook('b'), _fakeBook('c')]);
     addTearDown(lib.dispose);
@@ -37,6 +38,15 @@ void main() {
     await t.longPress(find.byType(BookCard).first);
     await t.pumpAndSettle();
     expect(find.text('1 selected'), findsOneWidget);
+    final bar = t.widget<Material>(
+      find
+          .ancestor(
+            of: find.text('1 selected'),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(bar.shape, isA<StadiumBorder>());
     // HARD GATE (Task 3 deferral): checkbox overlay must be present —
     // asserted via the overlay icon painted by the selected flag.
     expect(find.byIcon(Icons.check_box_rounded), findsWidgets);

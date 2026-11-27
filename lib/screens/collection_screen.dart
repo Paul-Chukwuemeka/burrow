@@ -4,7 +4,6 @@ import '../controllers/book_selection.dart';
 import '../db/database.dart' as db;
 import '../models/book.dart';
 import '../services/library_service.dart';
-import '../theme/burrow_tokens.dart';
 import '../utils/book_title.dart';
 import '../utils/comic_series.dart';
 import '../widgets/book_card.dart';
@@ -195,7 +194,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
       child: Material(
         color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(Burrow.shapeSm + 4),
+        shape: const StadiumBorder(),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
           child: Row(

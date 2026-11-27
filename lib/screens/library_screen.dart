@@ -1238,7 +1238,7 @@ class _LibraryScreenState extends State<LibraryScreen>
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
           child: Material(
             color: scheme.primaryContainer,
-            borderRadius: BorderRadius.circular(Burrow.shapeSm + 4),
+            shape: const StadiumBorder(),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
               child: Row(
