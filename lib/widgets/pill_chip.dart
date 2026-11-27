@@ -5,10 +5,13 @@ import '../theme/motion.dart';
 
 /// A compact filter chip built as an M3-style custom surface.
 ///
-/// The native chip sizes its label intrinsically and cannot spread a check and
-/// title across the face. This keeps the same semantics and native ink
-/// feedback, but uses an explicit row so the check and label can sit around
-/// each other. The leading slot is always present, so selection never reflows.
+/// The native chip sizes its label intrinsically and cannot distribute a check
+/// and title across a fixed face. This keeps the same semantics and native ink
+/// feedback, while reserving the selected layout's width in both states.
+///
+/// A filter chip without an [icon] is deliberately text-only while
+/// unselected. When selected, its check and label use space-around alignment
+/// without changing the chip's width.
 class PillChip extends StatelessWidget {
   const PillChip({
     super.key,
@@ -41,15 +44,6 @@ class PillChip extends StatelessWidget {
         ? scheme.onSecondaryContainer
         : scheme.onSurfaceVariant;
 
-    final Widget? glyph;
-    if (selected) {
-      glyph = Icon(Icons.check, size: 14, color: foreground);
-    } else if (icon != null) {
-      glyph = Icon(icon, size: 16, color: foreground);
-    } else {
-      glyph = null;
-    }
-
     return Semantics(
       button: true,
       selected: selected,
@@ -70,37 +64,72 @@ class PillChip extends StatelessWidget {
               color: background,
               borderRadius: BorderRadius.circular(999),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: _slot,
-                  height: _slot,
-                  child: Center(child: glyph ?? const SizedBox.shrink()),
-                ),
-                const SizedBox(width: _gap),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minWidth: _minLabelWidth,
-                    maxWidth: _maxLabelWidth,
-                  ),
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                      letterSpacing: 0.15,
-                      color: foreground,
-                    ),
-                  ),
-                ),
-              ],
+            // This explicit measurement locks the selected and unselected
+            // faces to the same width without adding a second label widget to
+            // the tree just to establish intrinsic size.
+            child: SizedBox(
+              width: _slot + _gap + _labelWidth(context),
+              child: selected
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        Icon(Icons.check, size: 14, color: foreground),
+                        _label(foreground),
+                      ],
+                    )
+                  : icon != null
+                  ? Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        Icon(icon, size: 16, color: foreground),
+                        _label(foreground),
+                      ],
+                    )
+                  : Center(child: _label(foreground)),
             ),
           ),
         ),
       ),
     );
   }
+
+  double _labelWidth(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(
+        // Measure with the same inherited style the rendered Text uses.
+        // A bare TextStyle measures in the default font, which differs from
+        // the app font on device and under-reports the label width.
+        style: DefaultTextStyle.of(
+          context,
+        ).style.merge(_labelStyle(Colors.black)),
+        text: label,
+      ),
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: Directionality.of(context),
+      maxLines: 1,
+      ellipsis: '\u2026',
+    )..layout(maxWidth: _maxLabelWidth);
+    return painter.width.clamp(_minLabelWidth, _maxLabelWidth).toDouble();
+  }
+
+  Widget _label(Color foreground) => ConstrainedBox(
+    constraints: const BoxConstraints(
+      minWidth: _minLabelWidth,
+      maxWidth: _maxLabelWidth,
+    ),
+    child: Text(
+      label,
+      textAlign: TextAlign.center,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: _labelStyle(foreground),
+    ),
+  );
+
+  TextStyle _labelStyle(Color foreground) => TextStyle(
+    fontWeight: FontWeight.w700,
+    fontSize: 13,
+    letterSpacing: 0.15,
+    color: foreground,
+  );
 }

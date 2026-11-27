@@ -99,7 +99,7 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('selecting a chip does not change its width or label position', (
+  testWidgets('selection keeps chip width while changing its internal layout', (
     tester,
   ) async {
     Future<void> pump({required bool selected}) => tester.pumpWidget(
@@ -136,7 +136,10 @@ void main() {
     final selectedLabel = tester.getRect(find.text('All formats'));
 
     expect(selectedChip.width, closeTo(plainChip.width, 0.01));
-    expect(selectedLabel.left, closeTo(plainLabel.left, 0.01));
+    // No leading placeholder remains in the unselected state: the label is
+    // centred in the chip. Selection then distributes the check and label.
+    expect(plainLabel.center.dx, closeTo(plainChip.center.dx, 0.01));
+    expect(selectedLabel.center.dx, greaterThan(selectedChip.center.dx));
     expect(find.byIcon(Icons.check), findsOneWidget);
   });
 
