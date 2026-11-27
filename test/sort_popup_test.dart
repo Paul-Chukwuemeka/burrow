@@ -88,22 +88,19 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('modal barrier uses the FAB progressive blur', (t) async {
+  testWidgets('popup has no blur and no dark scrim', (t) async {
     await _pump(t);
 
-    final blur = t.widget<ProgressiveBlur>(find.byType(ProgressiveBlur));
-    expect(blur.maxSigma, 22);
-    expect(blur.direction, ProgressiveBlurDirection.topToBottom);
-
+    expect(find.byType(ProgressiveBlur), findsNothing);
     final barriers = t.widgetList<ModalBarrier>(find.byType(ModalBarrier));
     expect(
       barriers.every((b) => b.color == null || b.color!.a == 0),
       isTrue,
-      reason: 'the flat scrim should be replaced by the blur',
+      reason: 'the popup should float over the page without a scrim',
     );
   });
 
-  testWidgets('tapping outside still dismisses the blurred popup', (t) async {
+  testWidgets('tapping outside still dismisses the popup', (t) async {
     await _pump(t);
 
     await t.tapAt(const Offset(400, 800));

@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/motion.dart';
-import 'progressive_blur.dart';
 
 /// One row in the sort popup.
 ///
@@ -44,8 +43,6 @@ Future<void> showSortPopup<T>({
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Dismiss sort menu',
-    // The FAB backdrop is a shader-driven progressive blur, not a flat scrim.
-    // Keep the barrier transparent and paint the same blur behind the popup.
     barrierColor: Colors.transparent,
     transitionDuration: reduceMotion
         ? Duration.zero
@@ -101,17 +98,6 @@ class _SortPopupPage<T> extends StatelessWidget {
         final t = Curves.easeOutCubic.transform(animation.value);
         return Stack(
           children: [
-            // Mirror the FAB frost: strongest behind the menu at the top and
-            // easing to sharp lower down. It ignores pointers so the
-            // transparent modal barrier still dismisses on an outside tap.
-            Positioned.fill(
-              child: IgnorePointer(
-                child: ProgressiveBlur(
-                  maxSigma: 22 * t,
-                  direction: ProgressiveBlurDirection.topToBottom,
-                ),
-              ),
-            ),
             Positioned(
               left: left,
               top: top,
