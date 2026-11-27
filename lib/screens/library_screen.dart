@@ -1501,86 +1501,86 @@ class _LibraryScreenState extends State<LibraryScreen>
   void _showCreateCollectionAndAddBooksSheet(List<Book> books) {
     final controller = TextEditingController();
     final scheme = Theme.of(context).colorScheme;
-    showModalBottomSheet<void>(
+    showDialog<void>(
       context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => DisposeOnUnmount(
+      builder: (dialogContext) => DisposeOnUnmount(
         onDispose: controller.dispose,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            24,
-            24,
-            24,
-            MediaQuery.of(sheetContext).viewInsets.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'New collection',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Name',
-                  border: OutlineInputBorder(),
-                ),
-                textCapitalization: TextCapitalization.words,
-                onSubmitted: (_) async {
-                  final name = controller.text.trim();
-                  if (name.isEmpty) return;
-                  final id = await widget.library.createCollection(name);
-                  if (id.isNotEmpty) {
-                    await widget.library.addBooksToCollection(id, [
-                      for (final b in books) b.id,
-                    ]);
-                  }
-                  if (!mounted) return;
-                  _selection.clear();
-                  _snack('Added ${books.length} books to "$name"');
-                  if (sheetContext.mounted) Navigator.pop(sheetContext);
-                },
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(sheetContext),
-                      child: const Text('Cancel'),
-                    ),
+        child: Dialog(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'New collection',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () async {
-                        final name = controller.text.trim();
-                        if (name.isEmpty || !sheetContext.mounted) return;
-                        Navigator.pop(sheetContext);
-                        final id = await widget.library.createCollection(name);
-                        if (id.isNotEmpty) {
-                          await widget.library.addBooksToCollection(id, [
-                            for (final b in books) b.id,
-                          ]);
-                        }
-                        if (!mounted) return;
-                        _selection.clear();
-                        _snack('Added ${books.length} books to "$name"');
-                      },
-                      child: const Text('Create & add'),
-                    ),
+                ),
+                const SizedBox(height: 20),
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Name',
+                    border: OutlineInputBorder(),
                   ),
-                ],
-              ),
-            ],
+                  textCapitalization: TextCapitalization.words,
+                  onSubmitted: (_) async {
+                    final name = controller.text.trim();
+                    if (name.isEmpty) return;
+                    final id = await widget.library.createCollection(name);
+                    if (id.isNotEmpty) {
+                      await widget.library.addBooksToCollection(id, [
+                        for (final b in books) b.id,
+                      ]);
+                    }
+                    if (!mounted) return;
+                    _selection.clear();
+                    _snack('Added ${books.length} books to "$name"');
+                    if (dialogContext.mounted) {
+                      Navigator.pop(dialogContext);
+                    }
+                  },
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () async {
+                          final name = controller.text.trim();
+                          if (name.isEmpty || !dialogContext.mounted) return;
+                          Navigator.pop(dialogContext);
+                          final id = await widget.library.createCollection(
+                            name,
+                          );
+                          if (id.isNotEmpty) {
+                            await widget.library.addBooksToCollection(id, [
+                              for (final b in books) b.id,
+                            ]);
+                          }
+                          if (!mounted) return;
+                          _selection.clear();
+                          _snack('Added ${books.length} books to "$name"');
+                        },
+                        child: const Text('Create & add'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1693,83 +1693,81 @@ class _LibraryScreenState extends State<LibraryScreen>
   void _showCreateCollectionAndAddSheet(Book book) {
     final controller = TextEditingController();
     final scheme = Theme.of(context).colorScheme;
-    showModalBottomSheet<void>(
+    showDialog<void>(
       context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => DisposeOnUnmount(
+      builder: (dialogContext) => DisposeOnUnmount(
         onDispose: controller.dispose,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            24,
-            24,
-            24,
-            MediaQuery.of(sheetContext).viewInsets.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'New collection',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurface,
+        child: Dialog(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'New collection',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Name',
-                  border: OutlineInputBorder(),
-                ),
-                textCapitalization: TextCapitalization.words,
-                onSubmitted: (_) async {
-                  final name = controller.text.trim();
-                  if (name.isNotEmpty) {
-                    final id = await widget.library.createCollection(name);
-                    if (id.isNotEmpty) {
-                      await widget.library.addBookToCollection(id, book.id);
+                const SizedBox(height: 20),
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Name',
+                    border: OutlineInputBorder(),
+                  ),
+                  textCapitalization: TextCapitalization.words,
+                  onSubmitted: (_) async {
+                    final name = controller.text.trim();
+                    if (name.isNotEmpty) {
+                      final id = await widget.library.createCollection(name);
+                      if (id.isNotEmpty) {
+                        await widget.library.addBookToCollection(id, book.id);
+                      }
+                      if (dialogContext.mounted) {
+                        Navigator.pop(dialogContext);
+                      }
                     }
-                    if (sheetContext.mounted) Navigator.pop(sheetContext);
-                  }
-                },
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(sheetContext),
-                      child: const Text('Cancel'),
+                  },
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        child: const Text('Cancel'),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () async {
-                        final name = controller.text.trim();
-                        if (name.isNotEmpty && sheetContext.mounted) {
-                          Navigator.pop(sheetContext);
-                          final id = await widget.library.createCollection(
-                            name,
-                          );
-                          if (id.isNotEmpty) {
-                            await widget.library.addBookToCollection(
-                              id,
-                              book.id,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () async {
+                          final name = controller.text.trim();
+                          if (name.isNotEmpty && dialogContext.mounted) {
+                            Navigator.pop(dialogContext);
+                            final id = await widget.library.createCollection(
+                              name,
                             );
+                            if (id.isNotEmpty) {
+                              await widget.library.addBookToCollection(
+                                id,
+                                book.id,
+                              );
+                            }
                           }
-                        }
-                      },
-                      child: const Text('Create & add'),
+                        },
+                        child: const Text('Create & add'),
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -2396,72 +2394,72 @@ class _LibraryScreenState extends State<LibraryScreen>
   void _showCreateCollectionSheet() {
     final controller = TextEditingController();
     final scheme = Theme.of(context).colorScheme;
-    showModalBottomSheet<void>(
+    showDialog<void>(
       context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => DisposeOnUnmount(
+      builder: (dialogContext) => DisposeOnUnmount(
         onDispose: controller.dispose,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            24,
-            24,
-            24,
-            MediaQuery.of(sheetContext).viewInsets.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'New collection',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Name',
-                  border: OutlineInputBorder(),
-                ),
-                textCapitalization: TextCapitalization.words,
-                onSubmitted: (_) async {
-                  final name = controller.text.trim();
-                  if (name.isNotEmpty) {
-                    await widget.library.createCollection(name);
-                    if (sheetContext.mounted) Navigator.pop(sheetContext);
-                  }
-                },
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(sheetContext),
-                      child: const Text('Cancel'),
-                    ),
+        child: Dialog(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'New collection',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () async {
-                        final name = controller.text.trim();
-                        if (name.isNotEmpty) {
-                          await widget.library.createCollection(name);
-                          if (sheetContext.mounted) Navigator.pop(sheetContext);
-                        }
-                      },
-                      child: const Text('Create'),
-                    ),
+                ),
+                const SizedBox(height: 20),
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Name',
+                    border: OutlineInputBorder(),
                   ),
-                ],
-              ),
-            ],
+                  textCapitalization: TextCapitalization.words,
+                  onSubmitted: (_) async {
+                    final name = controller.text.trim();
+                    if (name.isNotEmpty) {
+                      await widget.library.createCollection(name);
+                      if (dialogContext.mounted) {
+                        Navigator.pop(dialogContext);
+                      }
+                    }
+                  },
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () async {
+                          final name = controller.text.trim();
+                          if (name.isNotEmpty) {
+                            await widget.library.createCollection(name);
+                            if (dialogContext.mounted) {
+                              Navigator.pop(dialogContext);
+                            }
+                          }
+                        },
+                        child: const Text('Create'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
