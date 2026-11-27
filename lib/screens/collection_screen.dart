@@ -189,7 +189,6 @@ class _CollectionScreenState extends State<CollectionScreen> {
   /// this collection instead of deleting.
   Widget _selectionBar() {
     final scheme = Theme.of(context).colorScheme;
-    final selected = _selectedBooks;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
       child: Material(
@@ -226,15 +225,6 @@ class _CollectionScreenState extends State<CollectionScreen> {
                 onPressed: _selectAllVisible,
                 child: const Text('Select all'),
               ),
-              // Exactly one book: the single-book remove sheet stays
-              // reachable.
-              if (selected.length == 1)
-                IconButton(
-                  icon: const Icon(Icons.more_vert_rounded),
-                  color: scheme.onPrimaryContainer,
-                  tooltip: 'More actions',
-                  onPressed: () => _showRemoveBook(selected.first),
-                ),
               IconButton(
                 icon: const Icon(Icons.delete_outline_rounded),
                 color: scheme.onPrimaryContainer,
@@ -325,65 +315,6 @@ class _CollectionScreenState extends State<CollectionScreen> {
                             '(${errors.length} failed)',
                           );
                         }
-                      },
-                      child: const Text('Remove'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showRemoveBook(Book book) {
-    final scheme = Theme.of(context).colorScheme;
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        minimum: const EdgeInsets.only(bottom: 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
-              child: Text(
-                'Remove "${book.displayTitle}" from this collection?',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurface,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(sheetContext),
-                      child: const Text('Cancel'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: scheme.errorContainer,
-                        foregroundColor: scheme.onErrorContainer,
-                      ),
-                      onPressed: () {
-                        Navigator.pop(sheetContext);
-                        widget.library.removeBookFromCollection(
-                          widget.collection.id,
-                          book.id,
-                        );
-                        _loadBooks();
                       },
                       child: const Text('Remove'),
                     ),

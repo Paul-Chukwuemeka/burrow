@@ -40,6 +40,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('1 selected'), findsOneWidget);
     expect(find.byTooltip('Add book'), findsNothing);
+    expect(find.byTooltip('More actions'), findsNothing);
     final bar = t.widget<Material>(
       find
           .ancestor(

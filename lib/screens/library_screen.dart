@@ -1232,7 +1232,6 @@ class _LibraryScreenState extends State<LibraryScreen>
   /// grid/list scrolls beneath it.
   Widget _selectionBar() {
     final scheme = Theme.of(context).colorScheme;
-    final selected = _selectedBooks;
     return SliverPersistentHeader(
       pinned: true,
       delegate: _PinnedSelectionBarDelegate(
@@ -1269,15 +1268,6 @@ class _LibraryScreenState extends State<LibraryScreen>
                     tooltip: 'Select all',
                     onPressed: _selectAllVisible,
                   ),
-                  // Exactly one book: the full single-book sheet stays
-                  // reachable (Read now / Edit metadata / Book details / …).
-                  if (selected.length == 1)
-                    IconButton(
-                      icon: const Icon(Icons.more_vert_rounded),
-                      color: scheme.onPrimaryContainer,
-                      tooltip: 'More actions',
-                      onPressed: () => _showBookActions(selected.first),
-                    ),
                   IconButton(
                     icon: const Icon(Icons.collections_bookmark_outlined),
                     color: scheme.onPrimaryContainer,

@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import '../widgets/dispose_on_unmount.dart';
 
@@ -8,13 +6,11 @@ import '../models/book.dart';
 import '../services/library_service.dart';
 import '../utils/book_title.dart';
 import '../widgets/book_card.dart';
-import '../widgets/book_cover.dart';
 import '../widgets/book_grid.dart';
 import '../widgets/pill_chip.dart';
 import '../widgets/sort_popup.dart';
 import '../widgets/toast.dart';
 import 'book_info_screen.dart';
-import 'reader_screen.dart';
 
 enum _SortMode { title, recent, added }
 
@@ -144,27 +140,6 @@ class _AuthorScreenState extends State<AuthorScreen> {
     return list;
   }
 
-  Future<void> _openBook(Book book) async {
-    if (!await File(book.path).exists()) {
-      if (!mounted) return;
-      final missing = widget.library.isMissing(book.id);
-      BurrowToast.show(
-        context,
-        missing
-            ? '"${book.displayTitle}" is marked Missing — locate or remove it'
-            : '"${book.displayTitle}" is no longer on this device',
-      );
-      return;
-    }
-    if (!mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ReaderScreen(book: book, library: widget.library),
-      ),
-    );
-    if (mounted) setState(() {});
-  }
-
   Future<void> _openBookInfo(Book book) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -193,7 +168,6 @@ class _AuthorScreenState extends State<AuthorScreen> {
   /// library screen pattern (Task 4).
   Widget _selectionBar() {
     final scheme = Theme.of(context).colorScheme;
-    final selected = _selectedBooks;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
       child: Material(
@@ -230,14 +204,6 @@ class _AuthorScreenState extends State<AuthorScreen> {
                 onPressed: _selectAllVisible,
                 child: const Text('Select all'),
               ),
-              // Exactly one book: the full single-book sheet stays reachable.
-              if (selected.length == 1)
-                IconButton(
-                  icon: const Icon(Icons.more_vert_rounded),
-                  color: scheme.onPrimaryContainer,
-                  tooltip: 'More actions',
-                  onPressed: () => _showBookActions(selected.first),
-                ),
               IconButton(
                 icon: const Icon(Icons.collections_bookmark_outlined),
                 color: scheme.onPrimaryContainer,
@@ -624,47 +590,6 @@ class _AuthorScreenState extends State<AuthorScreen> {
               : _selection.enter(book.id),
         );
       },
-    );
-  }
-
-  void _showBookActions(Book book) {
-    final scheme = Theme.of(context).colorScheme;
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        minimum: const EdgeInsets.only(bottom: 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              leading: SizedBox(
-                width: 46,
-                height: 69,
-                child: BookCover(book: book, borderRadius: 10, spine: false),
-              ),
-              title: Text(
-                book.displayTitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-            ),
-            const SizedBox(height: 4),
-            ListTile(
-              leading: Icon(
-                Icons.menu_book_outlined,
-                color: scheme.onSecondaryContainer,
-              ),
-              title: const Text('Read now'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _openBook(book);
-              },
-            ),
-          ],
-        ),
-      ),
     );
   }
 }
