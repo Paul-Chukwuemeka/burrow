@@ -10,13 +10,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Book _fakeBook(String id) => Book(
-      id: id,
-      title: 'Book $id',
-      author: 'Author $id',
-      path: '/tmp/sort-persist-$id.epub',
-      format: BookFormat.epub,
-      addedAt: 1,
-    );
+  id: id,
+  title: 'Book $id',
+  author: 'Author $id',
+  path: '/tmp/sort-persist-$id.epub',
+  format: BookFormat.epub,
+  addedAt: 1,
+);
 
 Future<void> _pumpLibrary(WidgetTester t, LibraryService lib) async {
   t.view.devicePixelRatio = 1.0;
@@ -45,9 +45,11 @@ void main() {
     // Default sort is Recent.
     expect(find.text('Recent'), findsOneWidget);
 
-    // Cycle the sort chip: Recent → Added.
+    // Open the sort sheet and choose Added.
     await t.tap(find.text('Recent'));
-    await t.pump();
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('sort-option-added')));
+    await t.pumpAndSettle();
     expect(find.text('Added'), findsOneWidget);
 
     // The chip must write the sort through to prefs immediately.

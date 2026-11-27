@@ -12,14 +12,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Book _fakeBook(String id, {String? author, String? seriesName}) => Book(
-      id: id,
-      title: 'Book $id',
-      author: author ?? 'Author',
-      path: '/tmp/sort-cycle-$id.epub',
-      format: BookFormat.epub,
-      addedAt: 1,
-      seriesIndex: seriesName != null ? 1.0 : null,
-    );
+  id: id,
+  title: 'Book $id',
+  author: author ?? 'Author',
+  path: '/tmp/sort-cycle-$id.epub',
+  format: BookFormat.epub,
+  addedAt: 1,
+  seriesIndex: seriesName != null ? 1.0 : null,
+);
 
 Future<void> _pump(WidgetTester t, Widget screen) async {
   t.view.devicePixelRatio = 1.0;
@@ -50,13 +50,24 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('library cycles Recent → Added → A–Z → (wrap) Recent', (
+  testWidgets('library sort sheet selects Recent → Added → A–Z → Recent', (
     t,
   ) async {
     final lib = LibraryService()..debugAddAll([_fakeBook('a'), _fakeBook('b')]);
     addTearDown(lib.dispose);
     await _pump(t, LibraryScreen(library: lib));
-    await _cycle(t, ['Recent', 'Added', 'A–Z']);
+
+    for (final (from, to) in [
+      ('Recent', 'added'),
+      ('Added', 'title'),
+      ('A–Z', 'recent'),
+    ]) {
+      await t.tap(find.text(from));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(Key('sort-option-$to')));
+      await t.pumpAndSettle();
+    }
+    expect(find.text('Recent'), findsOneWidget);
   });
 
   testWidgets('author cycles A–Z → Recent → Added → (wrap) A–Z', (t) async {

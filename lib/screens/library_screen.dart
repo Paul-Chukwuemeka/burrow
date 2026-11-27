@@ -346,11 +346,63 @@ class _LibraryScreenState extends State<LibraryScreen>
     );
   }
 
-  String get _sortLabel => switch (_sort) {
+  String _sortLabelFor(SortMode mode) => switch (mode) {
     SortMode.recent => 'Recent',
     SortMode.added => 'Added',
     SortMode.title => 'A–Z',
   };
+
+  IconData _sortIconFor(SortMode mode) => switch (mode) {
+    SortMode.recent => Icons.history_rounded,
+    SortMode.added => Icons.calendar_today_rounded,
+    SortMode.title => Icons.sort_by_alpha_rounded,
+  };
+
+  String get _sortLabel => _sortLabelFor(_sort);
+
+  /// Radio sheet for the library sort order. The chip no longer cycles modes
+  /// on tap; it opens this sheet and writing the choice still goes through
+  /// [_saveFilters] so it survives a restart.
+  Future<void> _showSortSheet() async {
+    final picked = await showModalBottomSheet<SortMode>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: RadioGroup<SortMode>(
+          groupValue: _sort,
+          onChanged: (value) {
+            if (value != null) Navigator.of(sheetContext).pop(value);
+          },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+                child: Text(
+                  'Sort books',
+                  style: Theme.of(
+                    sheetContext,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              for (final mode in SortMode.values)
+                RadioListTile<SortMode>(
+                  key: Key('sort-option-${mode.name}'),
+                  value: mode,
+                  selected: _sort == mode,
+                  title: Text(_sortLabelFor(mode)),
+                  secondary: Icon(_sortIconFor(mode)),
+                ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _sort = picked);
+    _saveFilters();
+  }
 
   int get _activeFilterCount {
     var count = _formatFilters.length;
@@ -2082,13 +2134,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                     PillChip(
                       label: _sortLabel,
                       icon: Icons.sort_rounded,
-                      onTap: () => setState(() {
-                        _sort = SortMode
-                            .values[(_sort.index + 1) % SortMode.values.length];
-                        // Cycle must persist immediately, like the layout chip;
-                        // otherwise the sort resets to Recent after a restart.
-                        _saveFilters();
-                      }),
+                      onTap: _showSortSheet,
                     ),
                     PillChip(
                       label: _layout == LayoutMode.grid ? 'Grid' : 'List',

@@ -50,6 +50,7 @@ Reader fonts are a separate, product-specific choice.
 | Component | Class | Intent | Semantics | Motion |
 | --- | --- | --- | --- | --- |
 | `FilterChip` via `PillChip` | Native M3, configured | Filter and sort | surfaceContainerHighest pill with no border, tonal selected fill, fixed 18dp avatar slot with an invisible placeholder when unselected, 14dp check when selected, centred label, 48dp tap target | Fast spatial press, bounded fast effects for selection, instant under reduced motion |
+| Sort radio sheet | Native M3 `RadioListTile` in a modal bottom sheet | Choose library sort without cycling the chip | Radio role and selected state, keyed options for tests | Native theme motion |
 | Common and icon buttons | Native M3 + shared `ButtonStyle` | Primary and secondary actions | Native button role and label | Round-to-square press morph, `MotionTokens`/`motionDuration`, instant under reduced motion |
 | `BookCard` / `BookListCard` | Custom layout around M3 `Material` + `InkWell` | Library browsing | Merged button label with title, author, progress; cover art excluded | `PressableScale`, instant under reduced motion |
 | `BookSupportingPane` | Custom | Expanded-window book inspection | Header semantics, native buttons | None |
