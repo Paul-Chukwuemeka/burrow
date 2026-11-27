@@ -468,6 +468,7 @@ class LibraryService extends ChangeNotifier {
 
   Future<void> saveFilters({
     required String sort,
+    bool? descending,
     required String status,
     required String? genre,
     required String? series,
@@ -478,6 +479,7 @@ class LibraryService extends ChangeNotifier {
       _filtersKey,
       jsonEncode({
         'sort': sort,
+        'descending': ?descending,
         'status': status,
         'genre': genre,
         'series': series,

@@ -32,6 +32,7 @@ import '../widgets/library_state_widgets.dart';
 import '../widgets/library_tile_widgets.dart';
 import '../widgets/pill_chip.dart';
 import '../widgets/progressive_blur.dart';
+import '../widgets/sort_popup.dart';
 import '../widgets/toast.dart';
 import '../widgets/dispose_on_unmount.dart';
 import 'archive_screen.dart';
@@ -136,6 +137,14 @@ class _LibraryScreenState extends State<LibraryScreen>
   String _query = '';
   Set<BookFormat> _formatFilters = {};
   SortMode _sort = SortMode.recent;
+
+  /// Sort direction. Descending is the default for Recent and Added, and it
+  /// keeps the popup's order card meaningful for A–Z too.
+  bool _descending = true;
+
+  /// Anchor for the sort popup. The chip owns the key so the popup can line up
+  /// with its top-right corner.
+  final GlobalKey _sortChipKey = GlobalKey();
   late LayoutMode _layout;
   LibraryTab _tab = LibraryTab.books;
 
@@ -314,6 +323,8 @@ class _LibraryScreenState extends State<LibraryScreen>
           orElse: () => SortMode.recent,
         );
       }
+      final descending = data['descending'];
+      if (descending is bool) _descending = descending;
       final statusName = data['status'] as String?;
       if (statusName != null) {
         _statusFilter = _ReadingStatus.values.firstWhere(
@@ -339,6 +350,7 @@ class _LibraryScreenState extends State<LibraryScreen>
   void _saveFilters() {
     widget.library.saveFilters(
       sort: _sort.name,
+      descending: _descending,
       status: _statusFilter.name,
       genre: _genreFilter,
       series: _seriesFilter,
@@ -360,48 +372,33 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   String get _sortLabel => _sortLabelFor(_sort);
 
-  /// Radio sheet for the library sort order. The chip no longer cycles modes
-  /// on tap; it opens this sheet and writing the choice still goes through
-  /// [_saveFilters] so it survives a restart.
-  Future<void> _showSortSheet() async {
-    final picked = await showModalBottomSheet<SortMode>(
+  /// Opens the anchored sort popup below the sort chip.
+  ///
+  /// Picking a field closes the popup. Toggling the order applies at once and
+  /// keeps the popup open, so the user can try both directions.
+  Future<void> _showSortMenu() async {
+    await showSortPopup<SortMode>(
       context: context,
-      builder: (sheetContext) => SafeArea(
-        child: RadioGroup<SortMode>(
-          groupValue: _sort,
-          onChanged: (value) {
-            if (value != null) Navigator.of(sheetContext).pop(value);
-          },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
-                child: Text(
-                  'Sort books',
-                  style: Theme.of(
-                    sheetContext,
-                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-                ),
-              ),
-              for (final mode in SortMode.values)
-                RadioListTile<SortMode>(
-                  key: Key('sort-option-${mode.name}'),
-                  value: mode,
-                  selected: _sort == mode,
-                  title: Text(_sortLabelFor(mode)),
-                  secondary: Icon(_sortIconFor(mode)),
-                ),
-              const SizedBox(height: 12),
-            ],
+      anchorKey: _sortChipKey,
+      selected: _sort,
+      descending: _descending,
+      options: [
+        for (final mode in SortMode.values)
+          SortOption(
+            value: mode,
+            label: _sortLabelFor(mode),
+            icon: _sortIconFor(mode),
           ),
-        ),
-      ),
+      ],
+      onSelected: (mode) {
+        setState(() => _sort = mode);
+        _saveFilters();
+      },
+      onDescendingChanged: (descending) {
+        setState(() => _descending = descending);
+        _saveFilters();
+      },
     );
-    if (picked == null || !mounted) return;
-    setState(() => _sort = picked);
-    _saveFilters();
   }
 
   int get _activeFilterCount {
@@ -478,7 +475,7 @@ class _LibraryScreenState extends State<LibraryScreen>
         : null;
     final missingCount = widget.library.missingActiveIds.length;
     final key =
-        '$_formatFilters:$_statusFilter:$_genreFilter:$_seriesFilter:$_query:$_sort:${widget.library.activeBooks.length}:${settings.scanMode.index}:$folderScope:$missingCount';
+        '$_formatFilters:$_statusFilter:$_genreFilter:$_seriesFilter:$_query:$_sort:$_descending:${widget.library.activeBooks.length}:${settings.scanMode.index}:$folderScope:$missingCount';
     if (_cacheKey == key && _cachedVisibleBooks != null) {
       return _cachedVisibleBooks!;
     }
@@ -528,14 +525,24 @@ class _LibraryScreenState extends State<LibraryScreen>
 
     switch (_sort) {
       case SortMode.recent:
-        break;
+        // [LibraryService.sorted] is recent-first, so only the ascending
+        // direction needs work.
+        if (!_descending) books = books.reversed.toList();
       case SortMode.added:
-        books.sort((a, b) => b.addedAt.compareTo(a.addedAt));
+        books.sort(
+          (a, b) => _descending
+              ? b.addedAt.compareTo(a.addedAt)
+              : a.addedAt.compareTo(b.addedAt),
+        );
       case SortMode.title:
         books.sort(
-          (a, b) => a.displayTitle.toLowerCase().compareTo(
-            b.displayTitle.toLowerCase(),
-          ),
+          (a, b) => _descending
+              ? b.displayTitle.toLowerCase().compareTo(
+                  a.displayTitle.toLowerCase(),
+                )
+              : a.displayTitle.toLowerCase().compareTo(
+                  b.displayTitle.toLowerCase(),
+                ),
         );
     }
 
@@ -2132,9 +2139,12 @@ class _LibraryScreenState extends State<LibraryScreen>
                   spacing: 8,
                   children: [
                     PillChip(
+                      key: _sortChipKey,
                       label: _sortLabel,
-                      icon: Icons.sort_rounded,
-                      onTap: _showSortSheet,
+                      icon: _descending
+                          ? Icons.arrow_downward_rounded
+                          : Icons.arrow_upward_rounded,
+                      onTap: _showSortMenu,
                     ),
                     PillChip(
                       label: _layout == LayoutMode.grid ? 'Grid' : 'List',

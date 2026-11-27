@@ -50,7 +50,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('library sort sheet selects Recent → Added → A–Z → Recent', (
+  testWidgets('library sort popup selects Recent → Added → A–Z → Recent', (
     t,
   ) async {
     final lib = LibraryService()..debugAddAll([_fakeBook('a'), _fakeBook('b')]);

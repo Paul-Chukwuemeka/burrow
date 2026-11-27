@@ -45,7 +45,7 @@ void main() {
     // Default sort is Recent.
     expect(find.text('Recent'), findsOneWidget);
 
-    // Open the sort sheet and choose Added.
+    // Open the sort popup and choose Added.
     await t.tap(find.text('Recent'));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('sort-option-added')));
