@@ -5,6 +5,7 @@ import '../models/book.dart';
 import '../theme/burrow_tokens.dart';
 import '../utils/book_title.dart';
 import 'book_cover.dart';
+import 'book_grid.dart';
 import 'progress_bar.dart';
 
 /// Grid card for a single book. Mirrors the library screen's `_BookTile`.
@@ -65,37 +66,47 @@ class BookCard extends StatelessWidget {
                     Expanded(
                       child: _CoverArea(book: book, selected: selected),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            book.displayTitle,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: titleStyle,
-                          ),
-                          if (book.author.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 1),
-                              child: Text(
-                                book.author,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                      fontSize: 11,
-                                    ),
-                              ),
+                    // The grid delegate reserves one fixed text block per
+                    // tile. Hold that height here so the cover keeps its 2:3
+                    // frame regardless of author, title lines or status.
+                    // Grow the block with the system text scale so large text
+                    // still fits without overflowing the tile.
+                    SizedBox(
+                      height:
+                          kBookGridTextBlock *
+                          MediaQuery.textScalerOf(context).scale(1.0),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              book.displayTitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: titleStyle,
                             ),
-                          const SizedBox(height: 2),
-                          subtitle != null
-                              ? _SubtitleLine(text: subtitle!)
-                              : _StatusLine(book: book),
-                        ],
+                            if (book.author.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 1),
+                                child: Text(
+                                  book.author,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                        fontSize: 11,
+                                      ),
+                                ),
+                              ),
+                            const SizedBox(height: 2),
+                            subtitle != null
+                                ? _SubtitleLine(text: subtitle!)
+                                : _StatusLine(book: book),
+                          ],
+                        ),
                       ),
                     ),
                   ],
