@@ -155,7 +155,7 @@ Burrow feels intentionally designed—not merely stretched—at compact phone, s
   app bar tabs; medium and expanded windows use a `NavigationRail`, extended
   on expanded. Tab changes, filters, and search behaviour are unchanged.
 - **2026-11-26:** The library scroll surface is capped at 1040dp and centred;
-  the grid keeps its 170dp maximum tile width, so wide windows add columns.
+  the grid keeps its 200dp maximum tile width, so wide windows add columns.
 - **2026-11-26:** Expanded windows at 1100dp or wider show a supporting book
   pane instead of pushing `BookInfoScreen`. The pane offers Read and Details,
   and Back closes it before leaving the library. Narrower windows keep the

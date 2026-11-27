@@ -40,7 +40,7 @@ in `lib/theme/breakpoints.dart`.
 ## Content widths
 
 - The library workspace is capped at `kWorkspaceMaxWidth` (1040dp) and
-  centred. Grid columns keep their 170dp maximum tile width, so wider windows
+  centred. Grid columns keep their 200dp maximum tile width, so wider windows
   add columns instead of stretching covers.
 - Modal sheets are capped at `kSheetMaxWidth` (640dp) and centred over the
   dimmed background.
