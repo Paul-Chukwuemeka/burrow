@@ -1234,7 +1234,6 @@ class _LibraryScreenState extends State<LibraryScreen>
     return SliverPersistentHeader(
       pinned: true,
       delegate: _PinnedSelectionBarDelegate(
-        backgroundColor: scheme.surface,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
           child: Material(
@@ -3087,13 +3086,9 @@ class _ScanningBanner extends StatelessWidget {
 /// The [backgroundColor] (the page surface) hides scrolling content behind
 /// the pill's transparent corner/padding gaps.
 class _PinnedSelectionBarDelegate extends SliverPersistentHeaderDelegate {
-  _PinnedSelectionBarDelegate({
-    required this.backgroundColor,
-    required this.child,
-  });
+  _PinnedSelectionBarDelegate({required this.child});
 
   final Widget child;
-  final Color backgroundColor;
 
   /// Top padding (8) + row height (48, default IconButton) + inner padding
   /// (4 + 4).
@@ -3111,15 +3106,11 @@ class _PinnedSelectionBarDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    return Material(
-      color: backgroundColor,
-      child: Align(alignment: Alignment.topCenter, child: child),
-    );
+    return Align(alignment: Alignment.topCenter, child: child);
   }
 
   @override
   bool shouldRebuild(covariant _PinnedSelectionBarDelegate oldDelegate) {
-    return child != oldDelegate.child ||
-        backgroundColor != oldDelegate.backgroundColor;
+    return child != oldDelegate.child;
   }
 }
