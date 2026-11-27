@@ -173,7 +173,7 @@ class _SortPopupState<T> extends State<_SortPopup<T>> {
       borderRadius: BorderRadius.circular(28),
       clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.all(8),
         child: RadioGroup<T>(
           groupValue: widget.selected,
           onChanged: (value) {
@@ -182,14 +182,14 @@ class _SortPopupState<T> extends State<_SortPopup<T>> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 5,
             children: [
               _OrderCard(
                 key: const Key('sort-order-toggle'),
                 descending: _descending,
                 onTap: _toggleOrder,
               ),
-              const SizedBox(height: 8),
-              for (final option in widget.options) ...[
+              for (final option in widget.options)
                 _SortOptionCard<T>(
                   key: Key(
                     'sort-option-${option.value is Enum ? (option.value as Enum).name : option.value}',
@@ -198,8 +198,6 @@ class _SortPopupState<T> extends State<_SortPopup<T>> {
                   selected: option.value == widget.selected,
                   onTap: () => _select(option.value),
                 ),
-                const SizedBox(height: 8),
-              ],
             ],
           ),
         ),
@@ -223,39 +221,31 @@ class _OrderCard extends StatelessWidget {
     return Semantics(
       button: true,
       toggled: descending,
-      label: 'Order',
-      value: label,
+      label: 'Order, $label',
       excludeSemantics: true,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(22),
           child: Ink(
             decoration: BoxDecoration(
               color: scheme.secondaryContainer,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(22),
             ),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 64),
+            child: SizedBox(
+              height: 64,
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Row(
                   children: [
-                    Container(
+                    SizedBox(
                       width: 40,
                       height: 40,
-                      decoration: BoxDecoration(
-                        color: foreground.withValues(alpha: 0.12),
-                        shape: BoxShape.circle,
-                      ),
                       child: ClipPath(
                         clipper: const _ScallopClipper(lobes: 10),
                         child: ColoredBox(
-                          color: foreground.withValues(alpha: 0.12),
+                          color: scheme.secondary.withValues(alpha: 0.30),
                           child: Center(
                             child: AnimatedRotation(
                               turns: descending ? 0 : 0.5,
@@ -284,16 +274,16 @@ class _OrderCard extends StatelessWidget {
                             'Order',
                             style: Theme.of(context).textTheme.labelSmall
                                 ?.copyWith(
-                                  color: foreground.withValues(alpha: 0.75),
-                                  fontWeight: FontWeight.w600,
+                                  color: foreground.withValues(alpha: 0.70),
+                                  fontWeight: FontWeight.w400,
                                 ),
                           ),
                           Text(
                             label,
-                            style: Theme.of(context).textTheme.titleSmall
+                            style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(
                                   color: foreground,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                 ),
                           ),
                         ],
@@ -338,50 +328,65 @@ class _SortOptionCard<T> extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           child: AnimatedContainer(
-            duration: motionDuration(context, MotionTokens.effectsFast),
+            duration: motionDuration(
+              context,
+              const Duration(milliseconds: 150),
+            ),
             curve: MotionTokens.effectsCurve,
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
               color: selected
                   ? scheme.secondaryContainer
                   : scheme.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
               children: [
                 Icon(
                   option.icon,
-                  size: 20,
+                  size: 18,
                   color: selected
                       ? scheme.onSecondaryContainer
                       : scheme.onSurfaceVariant,
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Text(
                     option.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: foreground,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ),
                 IgnorePointer(
-                  child: RadioTheme(
-                    data: RadioThemeData(
-                      fillColor: WidgetStateProperty.resolveWith((states) {
-                        if (states.contains(WidgetState.selected)) {
-                          return scheme.onSecondaryContainer;
-                        }
-                        return scheme.onSurfaceVariant;
-                      }),
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: FittedBox(
+                      fit: BoxFit.contain,
+                      child: RadioTheme(
+                        data: RadioThemeData(
+                          fillColor: WidgetStateProperty.resolveWith((states) {
+                            if (states.contains(WidgetState.selected)) {
+                              return scheme.onSecondaryContainer;
+                            }
+                            return scheme.onSurfaceVariant;
+                          }),
+                        ),
+                        child: Radio<T>(
+                          value: option.value,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
                     ),
-                    child: Radio<T>(value: option.value),
                   ),
                 ),
               ],
