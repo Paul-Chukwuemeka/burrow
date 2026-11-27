@@ -45,11 +45,17 @@ class SearchField extends StatelessWidget {
           fillColor: scheme.surfaceContainerHighest,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(vertical: 14),
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
+          border: OutlineInputBorder(
+            borderRadius: Burrow.r(Burrow.shapeLg),
+            borderSide: BorderSide.none,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: Burrow.r(Burrow.shapeLg),
+            borderSide: BorderSide.none,
+          ),
           focusedBorder: OutlineInputBorder(
             borderRadius: Burrow.r(Burrow.shapeLg),
-            borderSide: BorderSide(color: scheme.primary, width: 2),
+            borderSide: BorderSide.none,
           ),
         ),
       ),

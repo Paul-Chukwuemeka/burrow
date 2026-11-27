@@ -2746,14 +2746,17 @@ class _LibraryScreenState extends State<LibraryScreen>
                                   vertical: 14,
                                   horizontal: 16,
                                 ),
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
+                                border: OutlineInputBorder(
+                                  borderRadius: Burrow.r(Burrow.shapeLg),
+                                  borderSide: BorderSide.none,
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: Burrow.r(Burrow.shapeLg),
+                                  borderSide: BorderSide.none,
+                                ),
                                 focusedBorder: OutlineInputBorder(
                                   borderRadius: Burrow.r(Burrow.shapeLg),
-                                  borderSide: BorderSide(
-                                    color: scheme.primary,
-                                    width: 2,
-                                  ),
+                                  borderSide: BorderSide.none,
                                 ),
                               ),
                             ),
