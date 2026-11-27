@@ -1,6 +1,7 @@
 import 'package:burrow/models/book.dart';
 import 'package:burrow/screens/library_screen.dart';
 import 'package:burrow/services/library_service.dart';
+import 'package:burrow/widgets/progressive_blur.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -85,6 +86,29 @@ void main() {
     expect(find.byKey(const Key('sort-popup')), findsNothing);
     expect(find.text('Added'), findsOneWidget);
     handle.dispose();
+  });
+
+  testWidgets('modal barrier uses the FAB progressive blur', (t) async {
+    await _pump(t);
+
+    final blur = t.widget<ProgressiveBlur>(find.byType(ProgressiveBlur));
+    expect(blur.maxSigma, 22);
+    expect(blur.direction, ProgressiveBlurDirection.topToBottom);
+
+    final barriers = t.widgetList<ModalBarrier>(find.byType(ModalBarrier));
+    expect(
+      barriers.every((b) => b.color == null || b.color!.a == 0),
+      isTrue,
+      reason: 'the flat scrim should be replaced by the blur',
+    );
+  });
+
+  testWidgets('tapping outside still dismisses the blurred popup', (t) async {
+    await _pump(t);
+
+    await t.tapAt(const Offset(400, 800));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('sort-popup')), findsNothing);
   });
 
   testWidgets('styling matches the reference measurements', (t) async {
