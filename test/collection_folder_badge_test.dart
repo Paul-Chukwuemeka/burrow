@@ -68,7 +68,7 @@ void main() {
     expect(find.byIcon(Icons.folder_rounded), findsNothing);
   });
 
-  testWidgets('comics series has sort and layout chips', (t) async {
+  testWidgets('comics series has an order toggle and layout chip', (t) async {
     final (lib, _, collection) = await _seed();
     await _pumpCollection(t, lib, collection);
 
@@ -82,10 +82,9 @@ void main() {
 
     await t.tap(find.text('Order'));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('sort-option-title')));
-    await t.pumpAndSettle();
 
-    expect(find.text('A–Z'), findsOneWidget);
-    expect(find.text('Order'), findsNothing);
+    expect(find.text('Order'), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_downward_rounded), findsOneWidget);
+    expect(find.byKey(const Key('sort-popup')), findsNothing);
   });
 }
