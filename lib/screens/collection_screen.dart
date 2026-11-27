@@ -17,6 +17,8 @@ import 'book_info_screen.dart';
 
 enum _SortMode { title, recent }
 
+enum _ComicSortMode { order, title, recent, added }
+
 enum _LayoutMode { grid, list }
 
 class _BookGroup {
@@ -696,6 +698,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => _SeriesBooksScreen(
+          key: const Key('comics-series-screen'),
           title: name,
           books: books,
           library: widget.library,
@@ -854,9 +857,13 @@ class _SeriesFolderCard extends StatelessWidget {
   }
 }
 
-/// Drill-in view for one virtual series folder: flat books, no sub-groups.
-class _SeriesBooksScreen extends StatelessWidget {
+/// Drill-in view for one virtual series folder.
+///
+/// The folder keeps its own sort and layout chips, so readers can change the
+/// order of its issues without leaving the collection.
+class _SeriesBooksScreen extends StatefulWidget {
   const _SeriesBooksScreen({
+    super.key,
     required this.title,
     required this.books,
     required this.library,
@@ -868,10 +875,93 @@ class _SeriesBooksScreen extends StatelessWidget {
   final LibraryService library;
   final _LayoutMode layout;
 
+  @override
+  State<_SeriesBooksScreen> createState() => _SeriesBooksScreenState();
+}
+
+class _SeriesBooksScreenState extends State<_SeriesBooksScreen> {
+  late _LayoutMode _layout = widget.layout;
+  _ComicSortMode _sort = _ComicSortMode.order;
+  bool _descending = false;
+  final GlobalKey _sortChipKey = GlobalKey();
+
+  String _sortLabel(_ComicSortMode mode) => switch (mode) {
+    _ComicSortMode.order => 'Order',
+    _ComicSortMode.title => 'A–Z',
+    _ComicSortMode.recent => 'Recent',
+    _ComicSortMode.added => 'Added',
+  };
+
+  IconData _sortIcon(_ComicSortMode mode) => switch (mode) {
+    _ComicSortMode.order => Icons.format_list_numbered_rounded,
+    _ComicSortMode.title => Icons.sort_by_alpha_rounded,
+    _ComicSortMode.recent => Icons.history_rounded,
+    _ComicSortMode.added => Icons.calendar_today_rounded,
+  };
+
+  Future<void> _showSortMenu() async {
+    await showSortPopup<_ComicSortMode>(
+      context: context,
+      anchorKey: _sortChipKey,
+      selected: _sort,
+      descending: _descending,
+      options: [
+        for (final mode in _ComicSortMode.values)
+          SortOption(
+            value: mode,
+            label: _sortLabel(mode),
+            icon: _sortIcon(mode),
+          ),
+      ],
+      onSelected: (mode) => setState(() => _sort = mode),
+      onDescendingChanged: (descending) =>
+          setState(() => _descending = descending),
+    );
+  }
+
+  List<Book> get _sortedBooks {
+    final list = [...widget.books];
+    switch (_sort) {
+      case _ComicSortMode.order:
+        list.sort((a, b) {
+          final ai = a.effectiveSeriesIndex;
+          final bi = b.effectiveSeriesIndex;
+          if (ai == null && bi == null) return 0;
+          if (ai == null) return 1;
+          if (bi == null) return -1;
+          final comparison = ai.compareTo(bi);
+          return _descending ? -comparison : comparison;
+        });
+      case _ComicSortMode.title:
+        list.sort(
+          (a, b) => _descending
+              ? b.displayTitle.toLowerCase().compareTo(
+                  a.displayTitle.toLowerCase(),
+                )
+              : a.displayTitle.toLowerCase().compareTo(
+                  b.displayTitle.toLowerCase(),
+                ),
+        );
+      case _ComicSortMode.recent:
+        list.sort(
+          (a, b) => _descending
+              ? b.lastReadAt.compareTo(a.lastReadAt)
+              : a.lastReadAt.compareTo(b.lastReadAt),
+        );
+      case _ComicSortMode.added:
+        list.sort(
+          (a, b) => _descending
+              ? b.addedAt.compareTo(a.addedAt)
+              : a.addedAt.compareTo(b.addedAt),
+        );
+    }
+    return list;
+  }
+
   Future<void> _openBookInfo(BuildContext context, Book book) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => BookInfoScreen(book: book, library: library),
+        builder: (_) => BookInfoScreen(book: book, library: widget.library),
       ),
     );
   }
@@ -879,12 +969,13 @@ class _SeriesBooksScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final books = _sortedBooks;
     return Scaffold(
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title),
+            Text(widget.title),
             Text(
               '${books.length} book${books.length == 1 ? '' : 's'}',
               style: Theme.of(
@@ -893,8 +984,32 @@ class _SeriesBooksScreen extends StatelessWidget {
             ),
           ],
         ),
+        actions: [
+          PillChip(
+            key: _sortChipKey,
+            label: _sortLabel(_sort),
+            icon: _descending
+                ? Icons.arrow_downward_rounded
+                : Icons.arrow_upward_rounded,
+            onTap: _showSortMenu,
+          ),
+          const SizedBox(width: 8),
+          PillChip(
+            label: _layout == _LayoutMode.grid ? 'Grid' : 'List',
+            icon: _layout == _LayoutMode.grid
+                ? Icons.grid_view_rounded
+                : Icons.view_list_rounded,
+            onTap: () {
+              final next = _LayoutMode
+                  .values[(_layout.index + 1) % _LayoutMode.values.length];
+              setState(() => _layout = next);
+              widget.library.saveLibraryLayout(next.name);
+            },
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
-      body: layout == _LayoutMode.grid
+      body: _layout == _LayoutMode.grid
           ? LayoutBuilder(
               builder: (context, constraints) {
                 final width = constraints.maxWidth - kBookGridPadding * 2;
