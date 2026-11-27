@@ -3877,7 +3877,7 @@ class ReaderScreenState extends State<ReaderScreen>
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -3894,7 +3894,7 @@ class ReaderScreenState extends State<ReaderScreen>
                           ),
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 4),
                       Expanded(
                         child: PageScrubber(
                           value: _stepForBrightness(
@@ -3920,7 +3920,7 @@ class ReaderScreenState extends State<ReaderScreen>
                               '${(_brightnessForStep(step) * 100).round()}% brightness',
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 4),
                       withMinTouchTarget(
                         SizedBox(
                           width: 48,
