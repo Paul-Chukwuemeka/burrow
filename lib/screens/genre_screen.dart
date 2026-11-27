@@ -485,7 +485,7 @@ class _GenreScreenState extends State<GenreScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton(
+                      child: FilledButton.tonal(
                         onPressed: () => Navigator.pop(dialogContext),
                         child: const Text('Cancel'),
                       ),

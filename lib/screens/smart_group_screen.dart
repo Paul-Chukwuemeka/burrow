@@ -495,7 +495,7 @@ class _SmartGroupScreenState extends State<SmartGroupScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton(
+                      child: FilledButton.tonal(
                         onPressed: () => Navigator.pop(dialogContext),
                         child: const Text('Cancel'),
                       ),

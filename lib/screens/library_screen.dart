@@ -1550,7 +1550,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton(
+                      child: FilledButton.tonal(
                         onPressed: () => Navigator.pop(dialogContext),
                         child: const Text('Cancel'),
                       ),
@@ -1738,7 +1738,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton(
+                      child: FilledButton.tonal(
                         onPressed: () => Navigator.pop(dialogContext),
                         child: const Text('Cancel'),
                       ),
@@ -2436,7 +2436,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton(
+                      child: FilledButton.tonal(
                         onPressed: () => Navigator.pop(dialogContext),
                         child: const Text('Cancel'),
                       ),

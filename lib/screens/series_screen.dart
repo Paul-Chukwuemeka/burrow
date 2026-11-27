@@ -497,7 +497,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton(
+                      child: FilledButton.tonal(
                         onPressed: () => Navigator.pop(dialogContext),
                         child: const Text('Cancel'),
                       ),

@@ -42,6 +42,10 @@ void main() {
     expect(find.byType(BottomSheet), findsNothing);
     final dialog = find.byType(Dialog);
     expect(dialog, findsOneWidget);
+    expect(
+      find.descendant(of: dialog, matching: find.byType(OutlinedButton)),
+      findsNothing,
+    );
     final center = t.getRect(dialog).center;
     final screenCenter = t.getRect(find.byType(MaterialApp)).center;
     expect((center - screenCenter).distance, lessThan(1));
