@@ -2231,6 +2231,14 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   List<Widget> _collectionsContent(BuildContext context) {
     final collections = widget.library.collections;
+    final activeBooks = widget.library.activeBooks;
+    final readingCount = activeBooks
+        .where((b) => b.isStarted && !b.isFinished)
+        .length;
+    final finishedCount = activeBooks.where((b) => b.isFinished).length;
+    final newCount = activeBooks.where((b) => !b.isStarted).length;
+    final hasSmartGroups =
+        readingCount > 0 || finishedCount > 0 || newCount > 0;
     return [
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
@@ -2255,37 +2263,35 @@ class _LibraryScreenState extends State<LibraryScreen>
           ),
         ),
       ),
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        sliver: SliverList(
-          delegate: SliverChildListDelegate([
-            SmartGroupTile(
-              icon: Icons.auto_stories_outlined,
-              label: 'Reading',
-              count: widget.library.activeBooks
-                  .where((b) => b.isStarted && !b.isFinished)
-                  .length,
-              onTap: () => _openSmartGroup('Reading'),
-            ),
-            SmartGroupTile(
-              icon: Icons.check_circle_outline_rounded,
-              label: 'Finished',
-              count: widget.library.activeBooks
-                  .where((b) => b.isFinished)
-                  .length,
-              onTap: () => _openSmartGroup('Finished'),
-            ),
-            SmartGroupTile(
-              icon: Icons.fiber_new_outlined,
-              label: 'New',
-              count: widget.library.activeBooks
-                  .where((b) => !b.isStarted)
-                  .length,
-              onTap: () => _openSmartGroup('New'),
-            ),
-          ]),
+      if (hasSmartGroups)
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          sliver: SliverList(
+            delegate: SliverChildListDelegate([
+              if (readingCount > 0)
+                SmartGroupTile(
+                  icon: Icons.auto_stories_outlined,
+                  label: 'Reading',
+                  count: readingCount,
+                  onTap: () => _openSmartGroup('Reading'),
+                ),
+              if (finishedCount > 0)
+                SmartGroupTile(
+                  icon: Icons.check_circle_outline_rounded,
+                  label: 'Finished',
+                  count: finishedCount,
+                  onTap: () => _openSmartGroup('Finished'),
+                ),
+              if (newCount > 0)
+                SmartGroupTile(
+                  icon: Icons.fiber_new_outlined,
+                  label: 'New',
+                  count: newCount,
+                  onTap: () => _openSmartGroup('New'),
+                ),
+            ]),
+          ),
         ),
-      ),
       if (collections.isEmpty)
         const SliverPadding(
           padding: EdgeInsets.symmetric(horizontal: 20),
