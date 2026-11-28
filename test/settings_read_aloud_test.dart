@@ -232,6 +232,38 @@ void main() {
     expect(centre.dy, closeTo(457.5, 2));
   });
 
+  testWidgets('popup fills the phone width minus margins', (tester) async {
+    final library = LibraryService();
+    await pumpSettings(
+      tester,
+      library: library,
+      speech: _FakeSpeechEngine(const [
+        ReadAloudVoice(name: 'en-us-1', label: 'Device voice'),
+      ]),
+    );
+    await openVoicePopup(tester);
+
+    final rect = tester.getRect(find.byKey(const Key('read-aloud-popup')));
+    expect(rect.width, closeTo(388, 1));
+  });
+
+  testWidgets('popup stops growing at the max width', (tester) async {
+    final library = LibraryService();
+    await pumpSettings(
+      tester,
+      library: library,
+      speech: _FakeSpeechEngine(const [
+        ReadAloudVoice(name: 'en-us-1', label: 'Device voice'),
+      ]),
+    );
+    tester.view.physicalSize = const Size(900, 900);
+    await tester.pumpAndSettle();
+    await openVoicePopup(tester);
+
+    final rect = tester.getRect(find.byKey(const Key('read-aloud-popup')));
+    expect(rect.width, 480);
+  });
+
   testWidgets('choosing a voice in the popup applies it and closes', (
     tester,
   ) async {
