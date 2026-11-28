@@ -499,13 +499,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               color: scheme.onSurfaceVariant,
             ),
             title: const Text('Scan type', softWrap: false),
-            subtitle: Text(switch (_s.scanMode) {
-              ScanMode.device => 'Walk the whole device for new books',
-              ScanMode.folder =>
+            subtitle: switch (_s.scanMode) {
+              ScanMode.device => null,
+              ScanMode.folder => Text(
                 _s.scanFolder.isEmpty
                     ? 'Scan a single folder you pick'
                     : 'Scanning: ${_s.scanFolder.split('/').last}',
-            }, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+              ),
+            },
             trailing: DropdownMenu<ScanMode>(
               initialSelection: _s.scanMode,
               width: 150,

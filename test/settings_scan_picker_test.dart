@@ -7,6 +7,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('full device scan type has no helper subtitle', (tester) async {
+    final service = LibraryService()..settings.scanMode = ScanMode.device;
+    await _pumpSettings(tester, library: service, pickFolder: () async => null);
+
+    expect(find.text('Scan type'), findsOneWidget);
+    expect(find.text('Walk the whole device for new books'), findsNothing);
+  });
+
   testWidgets('choosing Single folder prompts the picker and saves it', (
     tester,
   ) async {
@@ -43,7 +51,7 @@ void main() {
     // Dropdown snaps back: its closed value is still 'Full device' and the
     // subtitle still describes the previous mode.
     expect(find.text('Full device'), findsOneWidget);
-    expect(find.text('Walk the whole device for new books'), findsOneWidget);
+    expect(find.text('Walk the whole device for new books'), findsNothing);
   });
 
   testWidgets('quick refresh is no longer offered as a scan type', (
@@ -83,7 +91,10 @@ Future<void> _pumpSettings(
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
-      home: SettingsScreen(library: library ?? LibraryService(), pickFolder: pickFolder),
+      home: SettingsScreen(
+        library: library ?? LibraryService(),
+        pickFolder: pickFolder,
+      ),
     ),
   );
   await tester.pumpAndSettle();
