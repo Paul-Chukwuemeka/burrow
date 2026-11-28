@@ -23,7 +23,7 @@ import '../services/read_aloud_platform.dart';
 import '../theme/burrow_tokens.dart';
 import '../widgets/backup_preview_sheet.dart';
 import '../widgets/linear_progress_indicator.dart';
-import '../widgets/read_aloud_settings_section.dart';
+import '../widgets/read_aloud_popup.dart';
 import '../widgets/toast.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -76,6 +76,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late final ReadAloudEngine _speech;
   late final NeuralTtsClient _neuralTts;
   List<ReadAloudVoice> _readAloudVoices = const [];
+  final GlobalKey _readAloudKey = GlobalKey();
 
   bool _backingUp = false;
   bool _restoring = false;
@@ -224,7 +225,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     widget.library.saveSettings();
   }
 
-  Future<void> _loadReadAloudVoices() async {
+  Future<List<ReadAloudVoice>> _loadReadAloudVoices() async {
     List<ReadAloudVoice> system;
     try {
       system = await _speech.listVoices();
@@ -246,8 +247,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (_) {
       neural = const [];
     }
-    if (!mounted) return;
-    setState(() => _readAloudVoices = [...neural, ...system]);
+    final voices = [...neural, ...system];
+    if (!mounted) return voices;
+    setState(() => _readAloudVoices = voices);
+    return voices;
   }
 
   Future<void> _setReadAloudVoice(String? name) async {
@@ -272,13 +275,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  Future<bool> _downloadReadAloudVoice(String id) async {
+  Future<List<ReadAloudVoice>> _downloadReadAloudVoice(String id) async {
     final ok = await _neuralTts.downloadVoice(id);
-    await _loadReadAloudVoices();
+    final voices = await _loadReadAloudVoices();
     if (!ok && mounted) {
       BurrowToast.show(context, 'Could not download this voice');
     }
-    return ok;
+    return voices;
+  }
+
+  Future<void> _showReadAloudPopup() => showReadAloudPopup(
+    context: context,
+    anchorKey: _readAloudKey,
+    settings: _s,
+    voices: _readAloudVoices,
+    onEngineChanged: _onReadAloudEngineChanged,
+    onVoiceChanged: _setReadAloudVoice,
+    onPitchChanged: (pitch) => setState(() => _s.readAloudPitch = pitch),
+    onPitchChangeEnd: () => widget.library.saveSettings(),
+    onDownloadVoice: _downloadReadAloudVoice,
+  );
+
+  String get _readAloudEngineLabel => switch (_s.readAloudEngine) {
+    ReadAloudEngineKind.system => 'System',
+    ReadAloudEngineKind.neural => 'Neural',
+  };
+
+  String get _readAloudVoiceLabel {
+    final name = _s.readAloudVoice;
+    if (name == null) return 'Device default';
+    for (final voice in _readAloudVoices) {
+      if (voice.name == name) return voice.label;
+    }
+    return name;
   }
 
   /// Prompts for the folder scope when the user selects Single folder.
@@ -605,16 +634,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           const SizedBox(height: 24),
           _sectionHeader('Read aloud'),
-          const SizedBox(height: 8),
-          ReadAloudSettingsSection(
-            settings: _s,
-            voices: _readAloudVoices,
-            onEngineChanged: _onReadAloudEngineChanged,
-            onVoiceChanged: _setReadAloudVoice,
-            onPitchChanged: (pitch) =>
-                setState(() => _s.readAloudPitch = pitch),
-            onPitchChangeEnd: () => widget.library.saveSettings(),
-            onDownloadVoice: _downloadReadAloudVoice,
+          ListTile(
+            key: _readAloudKey,
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.volume_up, color: scheme.onSurfaceVariant),
+            title: const Text('Voice', softWrap: false),
+            subtitle: Text(
+              '$_readAloudEngineLabel · $_readAloudVoiceLabel',
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _showReadAloudPopup,
           ),
           const SizedBox(height: 24),
           _sectionHeader('Data'),
