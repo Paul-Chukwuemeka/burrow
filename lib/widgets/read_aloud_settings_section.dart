@@ -3,7 +3,7 @@ import 'package:burrow/models/reader_settings.dart';
 import 'package:burrow/services/read_aloud_platform.dart';
 import 'package:flutter/material.dart';
 
-/// Read-aloud engine, voice and pitch controls for the settings sheet.
+/// Read-aloud engine, voice and pitch controls.
 ///
 /// Neural voices cannot change pitch, so the pitch row is hidden when the
 /// neural engine is selected.
@@ -16,6 +16,7 @@ class ReadAloudSettingsSection extends StatelessWidget {
     required this.onVoiceChanged,
     required this.onPitchChanged,
     required this.onDownloadVoice,
+    this.onPitchChangeEnd,
   });
 
   final ReaderSettings settings;
@@ -24,10 +25,12 @@ class ReadAloudSettingsSection extends StatelessWidget {
   final ValueChanged<String> onVoiceChanged;
   final ValueChanged<double> onPitchChanged;
   final Future<bool> Function(String id) onDownloadVoice;
+  final VoidCallback? onPitchChangeEnd;
 
   @override
   Widget build(BuildContext context) {
     final neural = settings.readAloudEngine == ReadAloudEngineKind.neural;
+    final onPitchEnd = onPitchChangeEnd;
     final neuralVoices = voices
         .where((voice) => voice.engine == ReadAloudEngineKind.neural)
         .toList();
@@ -40,11 +43,6 @@ class ReadAloudSettingsSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Read aloud',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
           DropdownMenu<ReadAloudEngineKind>(
             initialSelection: settings.readAloudEngine,
             expandedInsets: EdgeInsets.zero,
@@ -81,6 +79,7 @@ class ReadAloudSettingsSection extends StatelessWidget {
               max: 2.0,
               divisions: 6,
               onChanged: onPitchChanged,
+              onChangeEnd: onPitchEnd == null ? null : (_) => onPitchEnd(),
             ),
           ],
         ],

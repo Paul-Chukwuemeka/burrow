@@ -5,12 +5,9 @@ import '../theme/burrow_tokens.dart';
 import '../theme/component_tokens.dart';
 
 import '../models/book.dart';
-import '../models/neural_voice.dart';
 import '../models/reader_settings.dart';
-import '../services/read_aloud_platform.dart';
 import '../theme/touch_target.dart';
 import '../theme/motion.dart';
-import 'read_aloud_settings_section.dart';
 
 /// Bottom sheet for reading preferences. Mutates the passed [settings] object
 /// and calls [onChanged] when a tweak is *settled* so the reader can
@@ -35,11 +32,6 @@ abstract final class SettingsSheet {
     BookFormat format = BookFormat.epub,
     VoidCallback? onPdfFitWidth,
     VoidCallback? onPdfFitPage,
-    List<ReadAloudVoice> readAloudVoices = const [],
-    ValueChanged<ReadAloudEngineKind>? onReadAloudEngineChanged,
-    ValueChanged<String>? onReadAloudVoiceChanged,
-    ValueChanged<double>? onReadAloudPitchChanged,
-    Future<bool> Function(String id)? onDownloadReadAloudVoice,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -51,11 +43,6 @@ abstract final class SettingsSheet {
         format: format,
         onPdfFitWidth: onPdfFitWidth,
         onPdfFitPage: onPdfFitPage,
-        readAloudVoices: readAloudVoices,
-        onReadAloudEngineChanged: onReadAloudEngineChanged,
-        onReadAloudVoiceChanged: onReadAloudVoiceChanged,
-        onReadAloudPitchChanged: onReadAloudPitchChanged,
-        onDownloadReadAloudVoice: onDownloadReadAloudVoice,
       ),
     );
   }
@@ -68,22 +55,12 @@ class _ThemedSheet extends StatefulWidget {
     this.format = BookFormat.epub,
     this.onPdfFitWidth,
     this.onPdfFitPage,
-    this.readAloudVoices = const [],
-    this.onReadAloudEngineChanged,
-    this.onReadAloudVoiceChanged,
-    this.onReadAloudPitchChanged,
-    this.onDownloadReadAloudVoice,
   });
   final ReaderSettings settings;
   final VoidCallback onChanged;
   final BookFormat format;
   final VoidCallback? onPdfFitWidth;
   final VoidCallback? onPdfFitPage;
-  final List<ReadAloudVoice> readAloudVoices;
-  final ValueChanged<ReadAloudEngineKind>? onReadAloudEngineChanged;
-  final ValueChanged<String>? onReadAloudVoiceChanged;
-  final ValueChanged<double>? onReadAloudPitchChanged;
-  final Future<bool> Function(String id)? onDownloadReadAloudVoice;
 
   @override
   State<_ThemedSheet> createState() => _ThemedSheetState();
@@ -476,34 +453,9 @@ class _ThemedSheetState extends State<_ThemedSheet> {
       ),
       // ── EPUB styles ───────────────────────────────────────────────
       _buildEpubStyles(theme),
-      ?_buildReadAloud(),
       _buildMisc(theme),
     ],
   );
-
-  Widget? _buildReadAloud() {
-    final onEngine = widget.onReadAloudEngineChanged;
-    final onVoice = widget.onReadAloudVoiceChanged;
-    final onPitch = widget.onReadAloudPitchChanged;
-    final onDownload = widget.onDownloadReadAloudVoice;
-    if (onEngine == null ||
-        onVoice == null ||
-        onPitch == null ||
-        onDownload == null) {
-      return null;
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: ReadAloudSettingsSection(
-        settings: settings,
-        voices: widget.readAloudVoices,
-        onEngineChanged: onEngine,
-        onVoiceChanged: onVoice,
-        onPitchChanged: (value) => _preview(() => onPitch(value)),
-        onDownloadVoice: onDownload,
-      ),
-    );
-  }
 
   Widget _buildEpubStyles(ReaderTheme theme) {
     final settings = widget.settings;
