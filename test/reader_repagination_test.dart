@@ -641,11 +641,23 @@ void main() {
       // The brightness scrubber is in the top chrome, before the page one.
       final brightness = find.byType(PageScrubber).first;
       final rect = tester.getRect(brightness);
-      final icon = tester.getRect(find.byIcon(Icons.brightness_low));
+      final iconFinder = find.byIcon(Icons.brightness_low);
+      final icon = tester.getRect(iconFinder);
       expect(
         rect.left - icon.right,
-        inInclusiveRange(2, 6),
+        inInclusiveRange(0, 3),
         reason: 'the brightness icon should sit close to the scrubber',
+      );
+      final rowPadding = tester.getRect(
+        find.ancestor(
+          of: iconFinder,
+          matching: find.byType(Padding),
+        ).first,
+      );
+      expect(
+        icon.left - rowPadding.left,
+        inInclusiveRange(0, 4),
+        reason: 'the brightness icon should sit close to the screen edge',
       );
       await tester.tapAt(Offset(rect.left + rect.width * 0.75, rect.center.dy));
       await tester.pump();
