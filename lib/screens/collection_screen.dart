@@ -4,17 +4,17 @@ import '../controllers/book_selection.dart';
 import '../db/database.dart' as db;
 import '../models/book.dart';
 import '../services/library_service.dart';
-import '../theme/burrow_tokens.dart';
 import '../utils/book_title.dart';
 import '../utils/comic_series.dart';
 import '../widgets/book_card.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/book_grid.dart';
 import '../widgets/pill_chip.dart';
+import '../widgets/sort_popup.dart';
 import '../widgets/toast.dart';
 import 'book_info_screen.dart';
 
-enum _SortMode { manual, title, recent }
+enum _SortMode { title, recent }
 
 enum _LayoutMode { grid, list }
 
@@ -40,9 +40,10 @@ class CollectionScreen extends StatefulWidget {
 
 class _CollectionScreenState extends State<CollectionScreen> {
   late _SortMode _sort;
+  bool _descending = false;
+  final GlobalKey _sortChipKey = GlobalKey();
   late _LayoutMode _layout;
   List<Book> _books = [];
-  bool _reorderMode = false;
 
   late final _selection = BookSelection();
 
@@ -54,11 +55,14 @@ class _CollectionScreenState extends State<CollectionScreen> {
   void initState() {
     super.initState();
     _selection.addListener(_onSelectionChanged);
-    _sort = _SortMode.values[widget.collection.sortType.clamp(0, 2)];
+    _sort = widget.collection.sortType == 2
+        ? _SortMode.recent
+        : _SortMode.title;
     _layout = widget.library.libraryLayout == 'list'
         ? _LayoutMode.list
         : _LayoutMode.grid;
     _loadBooks();
+    _loadSortDirection();
   }
 
   @override
@@ -76,24 +80,80 @@ class _CollectionScreenState extends State<CollectionScreen> {
     setState(() => _books = books);
   }
 
+  Future<void> _loadSortDirection() async {
+    final sorts = await widget.library.loadGroupSorts();
+    final value = sorts['collection:${widget.collection.id}:descending'];
+    if (!mounted || value is! String) return;
+    setState(() => _descending = value != 'false');
+  }
+
+  void _saveSortDirection() {
+    widget.library.saveGroupSort(
+      'collection:${widget.collection.id}',
+      _sort.name,
+      descending: _descending,
+    );
+  }
+
+  IconData _sortIcon(_SortMode m) => switch (m) {
+    _SortMode.title => Icons.sort_by_alpha_rounded,
+    _SortMode.recent => Icons.history_rounded,
+  };
+
+  Future<void> _showSortMenu() async {
+    await showSortPopup<_SortMode>(
+      context: context,
+      anchorKey: _sortChipKey,
+      selected: _sort,
+      descending: _descending,
+      options: [
+        for (final mode in _SortMode.values)
+          SortOption(
+            value: mode,
+            label: _sortLabel(mode),
+            icon: _sortIcon(mode),
+          ),
+      ],
+      onSelected: (mode) {
+        setState(() => _sort = mode);
+        // Keep the stored values compatible with existing collections:
+        // 1 = A–Z, 2 = Recent. Legacy 0 (manual) now reads as A–Z.
+        widget.library.setCollectionSortType(
+          widget.collection.id,
+          mode.index + 1,
+        );
+        _saveSortDirection();
+      },
+      onDescendingChanged: (descending) {
+        setState(() => _descending = descending);
+        _saveSortDirection();
+      },
+    );
+  }
+
   String _sortLabel(_SortMode m) => switch (m) {
-    _SortMode.manual => 'Manual',
     _SortMode.title => 'A–Z',
     _SortMode.recent => 'Recent',
   };
 
   void _applySort() {
     switch (_sort) {
-      case _SortMode.manual:
-        break; // Keep DB order
       case _SortMode.title:
         _books.sort(
-          (a, b) => a.displayTitle.toLowerCase().compareTo(
-            b.displayTitle.toLowerCase(),
-          ),
+          (a, b) => _descending
+              ? b.displayTitle.toLowerCase().compareTo(
+                  a.displayTitle.toLowerCase(),
+                )
+              : a.displayTitle.toLowerCase().compareTo(
+                  b.displayTitle.toLowerCase(),
+                ),
         );
       case _SortMode.recent:
-        _books.sort((a, b) => b.lastReadAt.compareTo(a.lastReadAt));
+        _books.sort(
+          (a, b) => _descending
+              ? b.lastReadAt.compareTo(a.lastReadAt)
+              : a.lastReadAt.compareTo(b.lastReadAt),
+        );
     }
   }
 
@@ -129,12 +189,11 @@ class _CollectionScreenState extends State<CollectionScreen> {
   /// this collection instead of deleting.
   Widget _selectionBar() {
     final scheme = Theme.of(context).colorScheme;
-    final selected = _selectedBooks;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
       child: Material(
         color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(Burrow.shapeSm + 4),
+        shape: const StadiumBorder(),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
           child: Row(
@@ -166,15 +225,6 @@ class _CollectionScreenState extends State<CollectionScreen> {
                 onPressed: _selectAllVisible,
                 child: const Text('Select all'),
               ),
-              // Exactly one book: the single-book remove sheet stays
-              // reachable.
-              if (selected.length == 1)
-                IconButton(
-                  icon: const Icon(Icons.more_vert_rounded),
-                  color: scheme.onPrimaryContainer,
-                  tooltip: 'More actions',
-                  onPressed: () => _showRemoveBook(selected.first),
-                ),
               IconButton(
                 icon: const Icon(Icons.delete_outline_rounded),
                 color: scheme.onPrimaryContainer,
@@ -279,75 +329,6 @@ class _CollectionScreenState extends State<CollectionScreen> {
     );
   }
 
-  Future<void> _onReorder(int oldIndex, int newIndex) async {
-    if (oldIndex < newIndex) newIndex--;
-    final item = _books.removeAt(oldIndex);
-    _books.insert(newIndex, item);
-    setState(() {});
-    // Persist new order
-    final bookIds = _books.map((b) => b.id).toList();
-    await widget.library.reorderCollectionBook(widget.collection.id, bookIds);
-  }
-
-  void _showRemoveBook(Book book) {
-    final scheme = Theme.of(context).colorScheme;
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        minimum: const EdgeInsets.only(bottom: 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
-              child: Text(
-                'Remove "${book.displayTitle}" from this collection?',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurface,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(sheetContext),
-                      child: const Text('Cancel'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: scheme.errorContainer,
-                        foregroundColor: scheme.onErrorContainer,
-                      ),
-                      onPressed: () {
-                        Navigator.pop(sheetContext);
-                        widget.library.removeBookFromCollection(
-                          widget.collection.id,
-                          book.id,
-                        );
-                        _loadBooks();
-                      },
-                      child: const Text('Remove'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -375,46 +356,28 @@ class _CollectionScreenState extends State<CollectionScreen> {
             ],
           ),
           actions: [
-            if (_sort == _SortMode.manual)
-              IconButton(
-                icon: Icon(
-                  _reorderMode ? Icons.done_rounded : Icons.reorder_rounded,
-                ),
-                tooltip: _reorderMode ? 'Done' : 'Reorder',
-                onPressed: () => setState(() => _reorderMode = !_reorderMode),
-              ),
             PillChip(
+              key: _sortChipKey,
               label: _sortLabel(_sort),
-              icon: Icons.sort_rounded,
-              onTap: () => setState(() {
-                _sort = _SortMode
-                    .values[(_sort.index + 1) % _SortMode.values.length];
-                // Persist on the collection (enum order matches the db's
-                // 0=manual, 1=title, 2=recent) like the other sort chips,
-                // otherwise the sort resets after a restart.
-                widget.library.setCollectionSortType(
-                  widget.collection.id,
-                  _sort.index,
-                );
-                if (_sort != _SortMode.manual) _reorderMode = false;
-              }),
+              icon: _descending
+                  ? Icons.arrow_downward_rounded
+                  : Icons.arrow_upward_rounded,
+              onTap: _showSortMenu,
             ),
             const SizedBox(width: 8),
-            if (!_reorderMode) ...[
-              PillChip(
-                label: _layout == _LayoutMode.grid ? 'Grid' : 'List',
-                icon: _layout == _LayoutMode.grid
-                    ? Icons.grid_view_rounded
-                    : Icons.view_list_rounded,
-                onTap: () {
-                  final next = _LayoutMode
-                      .values[(_layout.index + 1) % _LayoutMode.values.length];
-                  setState(() => _layout = next);
-                  widget.library.saveLibraryLayout(next.name);
-                },
-              ),
-              const SizedBox(width: 8),
-            ],
+            PillChip(
+              label: _layout == _LayoutMode.grid ? 'Grid' : 'List',
+              icon: _layout == _LayoutMode.grid
+                  ? Icons.grid_view_rounded
+                  : Icons.view_list_rounded,
+              onTap: () {
+                final next = _LayoutMode
+                    .values[(_layout.index + 1) % _LayoutMode.values.length];
+                setState(() => _layout = next);
+                widget.library.saveLibraryLayout(next.name);
+              },
+            ),
+            const SizedBox(width: 8),
           ],
         ),
         body: _books.isEmpty
@@ -428,9 +391,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
                 children: [
                   if (_selection.isSelecting) _selectionBar(),
                   Expanded(
-                    child: _reorderMode
-                        ? _reorderableList(context)
-                        : _layout == _LayoutMode.grid
+                    child: _layout == _LayoutMode.grid
                         ? _bookGrid(context)
                         : _bookList(),
                   ),
@@ -665,6 +626,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => _SeriesBooksScreen(
+          key: const Key('comics-series-screen'),
           title: name,
           books: books,
           library: widget.library,
@@ -762,50 +724,6 @@ class _CollectionScreenState extends State<CollectionScreen> {
       ),
     );
   }
-
-  Widget _reorderableList(BuildContext context) {
-    return ReorderableListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      itemCount: _books.length,
-      onReorder: _onReorder,
-      itemBuilder: (context, i) {
-        final book = _books[i];
-        return PressableScale(
-          key: ValueKey(book.id),
-          child: Card(
-            margin: const EdgeInsets.symmetric(vertical: 4),
-            child: ListTile(
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 4,
-              ),
-              leading: SizedBox(
-                width: 36,
-                height: 54,
-                child: BookCover(book: book, borderRadius: 6, spine: false),
-              ),
-              title: Text(
-                book.displayTitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                book.progressLabel,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: book.isStarted
-                      ? Theme.of(context).colorScheme.primary
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-              trailing: const Icon(Icons.drag_handle_rounded),
-            ),
-          ),
-        );
-      },
-    );
-  }
 }
 
 /// Folder tile for a virtual comic series: lead cover + name + count.
@@ -832,49 +750,11 @@ class _SeriesFolderCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  BookCover(
-                    book: books.first,
-                    borderRadius: 0,
-                    spine: false,
-                    enforceAspect: false,
-                  ),
-                  Positioned(
-                    right: 6,
-                    bottom: 6,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.scrim.withValues(alpha: 0.7),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.folder_rounded,
-                            size: 14,
-                            color: scheme.surface,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${books.length}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: scheme.surface,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+              child: BookCover(
+                book: books.first,
+                borderRadius: 0,
+                spine: false,
+                enforceAspect: false,
               ),
             ),
             Padding(
@@ -905,9 +785,13 @@ class _SeriesFolderCard extends StatelessWidget {
   }
 }
 
-/// Drill-in view for one virtual series folder: flat books, no sub-groups.
-class _SeriesBooksScreen extends StatelessWidget {
+/// Drill-in view for one virtual series folder.
+///
+/// The folder keeps its own sort and layout chips, so readers can change the
+/// order of its issues without leaving the collection.
+class _SeriesBooksScreen extends StatefulWidget {
   const _SeriesBooksScreen({
+    super.key,
     required this.title,
     required this.books,
     required this.library,
@@ -919,10 +803,32 @@ class _SeriesBooksScreen extends StatelessWidget {
   final LibraryService library;
   final _LayoutMode layout;
 
+  @override
+  State<_SeriesBooksScreen> createState() => _SeriesBooksScreenState();
+}
+
+class _SeriesBooksScreenState extends State<_SeriesBooksScreen> {
+  late _LayoutMode _layout = widget.layout;
+  bool _descending = false;
+
+  List<Book> get _sortedBooks {
+    final list = [...widget.books];
+    list.sort((a, b) {
+      final ai = a.effectiveSeriesIndex;
+      final bi = b.effectiveSeriesIndex;
+      if (ai == null && bi == null) return 0;
+      if (ai == null) return 1;
+      if (bi == null) return -1;
+      final comparison = ai.compareTo(bi);
+      return _descending ? -comparison : comparison;
+    });
+    return list;
+  }
+
   Future<void> _openBookInfo(BuildContext context, Book book) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => BookInfoScreen(book: book, library: library),
+        builder: (_) => BookInfoScreen(book: book, library: widget.library),
       ),
     );
   }
@@ -930,12 +836,13 @@ class _SeriesBooksScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final books = _sortedBooks;
     return Scaffold(
       appBar: AppBar(
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title),
+            Text(widget.title),
             Text(
               '${books.length} book${books.length == 1 ? '' : 's'}',
               style: Theme.of(
@@ -944,8 +851,31 @@ class _SeriesBooksScreen extends StatelessWidget {
             ),
           ],
         ),
+        actions: [
+          PillChip(
+            label: 'Order',
+            icon: _descending
+                ? Icons.arrow_downward_rounded
+                : Icons.arrow_upward_rounded,
+            onTap: () => setState(() => _descending = !_descending),
+          ),
+          const SizedBox(width: 8),
+          PillChip(
+            label: _layout == _LayoutMode.grid ? 'Grid' : 'List',
+            icon: _layout == _LayoutMode.grid
+                ? Icons.grid_view_rounded
+                : Icons.view_list_rounded,
+            onTap: () {
+              final next = _LayoutMode
+                  .values[(_layout.index + 1) % _LayoutMode.values.length];
+              setState(() => _layout = next);
+              widget.library.saveLibraryLayout(next.name);
+            },
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
-      body: layout == _LayoutMode.grid
+      body: _layout == _LayoutMode.grid
           ? LayoutBuilder(
               builder: (context, constraints) {
                 final width = constraints.maxWidth - kBookGridPadding * 2;

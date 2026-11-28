@@ -43,6 +43,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('1 selected'), findsOneWidget);
     expect(find.byIcon(Icons.check_box_rounded), findsWidgets);
+    expect(find.byTooltip('More actions'), findsNothing);
 
     // Tap second tile → count "2 selected".
     await t.tap(find.byType(BookCard).at(1));

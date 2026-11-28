@@ -102,7 +102,9 @@ class ReaderTheme {
     chrome: Color(0xFFEDDFC8),
     text: Color(0xFF3B2F20),
     muted: Color(0xFF716045),
-    accent: Color(0xFF9C5B2B),
+    // Darkened from 0xFF9C5B2B so accent text clears 4.5:1 on the chrome
+    // (4.79:1) as well as the page (5.18:1), not just 3:1 large text.
+    accent: Color(0xFF8F5024),
     selection: Color(0xFFC49C76),
     brightness: Brightness.light,
   );
@@ -154,14 +156,13 @@ final Map<ReaderTheme, ColorScheme> _readerSchemes = {};
 /// reader (sheets, bars, buttons, indicators) is coloured from this scheme
 /// instead of a hardcoded hex. One scheme per [ReaderTheme], cached because
 /// the themes are const singletons.
-ColorScheme readerColorScheme(ReaderTheme theme) =>
-    _readerSchemes.putIfAbsent(
-      theme,
-      () => ColorScheme.fromSeed(
-        seedColor: theme.accent,
-        brightness: theme.brightness,
-      ),
-    );
+ColorScheme readerColorScheme(ReaderTheme theme) => _readerSchemes.putIfAbsent(
+  theme,
+  () => ColorScheme.fromSeed(
+    seedColor: theme.accent,
+    brightness: theme.brightness,
+  ),
+);
 
 /// Describes a font available in the reader font picker.
 class ReaderFont {
@@ -260,11 +261,6 @@ class ReaderSettings {
     this.uiFontFamily,
     this.uiTextScale = 1.0,
     this.respectCssStyles = true,
-    this.overrideCssFontSize = false,
-    this.overrideCssFontFamily = false,
-    this.overrideCssColor = false,
-    this.overrideCssTextAlign = false,
-    this.overrideCssMargin = false,
     this.scanMode = ScanMode.device,
     this.scanFolder = '',
     this.defaultDictionary,
@@ -318,14 +314,6 @@ class ReaderSettings {
 
   /// Whether to apply CSS-derived styles from EPUB stylesheets.
   bool respectCssStyles;
-
-  /// When [respectCssStyles] is true, these override specific CSS properties,
-  /// forcing the user's preference instead of the EPUB stylesheet value.
-  bool overrideCssFontSize;
-  bool overrideCssFontFamily;
-  bool overrideCssColor;
-  bool overrideCssTextAlign;
-  bool overrideCssMargin;
 
   /// Preferred scan type for the library's scan actions.
   ScanMode scanMode;
@@ -388,11 +376,6 @@ class ReaderSettings {
     'uiFontFamily': uiFontFamily,
     'uiTextScale': uiTextScale,
     'respectCssStyles': respectCssStyles,
-    'overrideCssFontSize': overrideCssFontSize,
-    'overrideCssFontFamily': overrideCssFontFamily,
-    'overrideCssColor': overrideCssColor,
-    'overrideCssTextAlign': overrideCssTextAlign,
-    'overrideCssMargin': overrideCssMargin,
     'scanMode': scanMode.name,
     'scanFolder': scanFolder,
     'defaultDictionary': defaultDictionary,
@@ -480,11 +463,6 @@ class ReaderSettings {
       1.0,
     ),
     respectCssStyles: json['respectCssStyles'] as bool? ?? true,
-    overrideCssFontSize: json['overrideCssFontSize'] as bool? ?? false,
-    overrideCssFontFamily: json['overrideCssFontFamily'] as bool? ?? false,
-    overrideCssColor: json['overrideCssColor'] as bool? ?? false,
-    overrideCssTextAlign: json['overrideCssTextAlign'] as bool? ?? false,
-    overrideCssMargin: json['overrideCssMargin'] as bool? ?? false,
     scanMode: ScanMode.values.firstWhere(
       (m) => m.name == json['scanMode'],
       orElse: () => ScanMode.device,

@@ -39,6 +39,13 @@ void main() {
       );
     });
 
+    test('reduced motion collapses the press animation to zero', () {
+      final style = ExpressiveButtons.common(reduceMotion: true);
+
+      expect(style.animationDuration, Duration.zero);
+      expect(ExpressiveButtons.morphDuration, isNot(Duration.zero));
+    });
+
     test('medium buttons use the 56dp scale', () {
       final style = ExpressiveButtons.common(
         minHeight: ExpressiveButtons.mediumHeight,
@@ -69,6 +76,23 @@ void main() {
           isA<RoundedRectangleBorder>(),
         );
         expect(style.iconSize!.resolve(<WidgetState>{}), 20);
+      }
+    });
+
+    test('reduced motion removes every button animation duration', () {
+      final reduced = burrowTheme(
+        ColorScheme.fromSeed(seedColor: const Color(0xFF2E6E4E)),
+        reduceMotion: true,
+      );
+
+      for (final style in <ButtonStyle?>[
+        reduced.filledButtonTheme.style,
+        reduced.outlinedButtonTheme.style,
+        reduced.textButtonTheme.style,
+        reduced.elevatedButtonTheme.style,
+        reduced.iconButtonTheme.style,
+      ]) {
+        expect(style!.animationDuration, Duration.zero);
       }
     });
 

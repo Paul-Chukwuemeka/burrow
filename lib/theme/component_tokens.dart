@@ -1,0 +1,44 @@
+import 'package:flutter/material.dart';
+
+import 'burrow_tokens.dart';
+
+/// Component aliases: one named radius or shape per component class.
+///
+/// Screens and the theme read these instead of picking a step from the shape
+/// scale themselves. Changing a component's geometry then happens in one
+/// place, and a reviewer can see why two surfaces differ.
+abstract final class BurrowComponents {
+  /// Filter and choice chips. The M3 small chip step, kept compact so the
+  /// chip reads as a rounded rectangle rather than a pill.
+  static const double chip = 8;
+
+  /// Filter and choice chips use a full pill, not a rounded rectangle.
+  static const OutlinedBorder chipShape = StadiumBorder();
+
+  /// Grid and list book cards, menu rows, reader rows.
+  static const double card = Burrow.shapeMd;
+
+  /// Continue-reading hero card and search field.
+  static const double heroCard = Burrow.shapeLg;
+
+  /// Floating action button.
+  static const double fab = Burrow.shapeLg;
+
+  /// Modal bottom sheets and the supporting pane.
+  static const double sheet = Burrow.shapeXl;
+
+  /// Snackbar and toast pills.
+  static const double snackbar = Burrow.shapeSm + 4;
+
+  /// Popup menus and context menus.
+  static const double menu = Burrow.shapeMd + 4;
+
+  /// Dialogs.
+  static const double dialog = Burrow.shapeLg;
+
+  /// Format badges and progress-bar ends.
+  static const double badge = Burrow.shapeXs;
+
+  /// Tonal container behind empty and error illustrations.
+  static const double illustration = Burrow.shapeXl;
+}

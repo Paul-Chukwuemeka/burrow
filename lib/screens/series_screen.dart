@@ -1,20 +1,16 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import '../widgets/dispose_on_unmount.dart';
 
 import '../controllers/book_selection.dart';
 import '../models/book.dart';
 import '../services/library_service.dart';
-import '../theme/burrow_tokens.dart';
 import '../utils/book_title.dart';
 import '../widgets/book_card.dart';
-import '../widgets/book_cover.dart';
 import '../widgets/book_grid.dart';
 import '../widgets/pill_chip.dart';
+import '../widgets/sort_popup.dart';
 import '../widgets/toast.dart';
 import 'book_info_screen.dart';
-import 'reader_screen.dart';
 
 enum _SortMode { order, title, recent, added }
 
@@ -32,6 +28,8 @@ class SeriesScreen extends StatefulWidget {
 
 class _SeriesScreenState extends State<SeriesScreen> {
   _SortMode _sort = _SortMode.order;
+  bool _descending = false;
+  final GlobalKey _sortChipKey = GlobalKey();
   late _LayoutMode _layout;
 
   late final _selection = BookSelection();
@@ -62,16 +60,18 @@ class _SeriesScreenState extends State<SeriesScreen> {
     final sorts = await widget.library.loadGroupSorts();
     final name = sorts['series'];
     if (name == null || !mounted) return;
+    final direction = sorts['series:descending'];
     setState(() {
       _sort = _SortMode.values.firstWhere(
         (e) => e.name == name,
         orElse: () => _SortMode.order,
       );
+      if (direction is String) _descending = direction != 'false';
     });
   }
 
   void _saveSort() {
-    widget.library.saveGroupSort('series', _sort.name);
+    widget.library.saveGroupSort('series', _sort.name, descending: _descending);
   }
 
   String _sortLabel(_SortMode m) => switch (m) {
@@ -80,6 +80,38 @@ class _SeriesScreenState extends State<SeriesScreen> {
     _SortMode.recent => 'Recent',
     _SortMode.added => 'Added',
   };
+
+  IconData _sortIcon(_SortMode m) => switch (m) {
+    _SortMode.order => Icons.format_list_numbered_rounded,
+    _SortMode.title => Icons.sort_by_alpha_rounded,
+    _SortMode.recent => Icons.history_rounded,
+    _SortMode.added => Icons.calendar_today_rounded,
+  };
+
+  Future<void> _showSortMenu() async {
+    await showSortPopup<_SortMode>(
+      context: context,
+      anchorKey: _sortChipKey,
+      selected: _sort,
+      descending: _descending,
+      options: [
+        for (final mode in _SortMode.values)
+          SortOption(
+            value: mode,
+            label: _sortLabel(mode),
+            icon: _sortIcon(mode),
+          ),
+      ],
+      onSelected: (mode) {
+        setState(() => _sort = mode);
+        _saveSort();
+      },
+      onDescendingChanged: (descending) {
+        setState(() => _descending = descending);
+        _saveSort();
+      },
+    );
+  }
 
   List<Book> get _books {
     var list = widget.library.booksBySeries(widget.series);
@@ -91,41 +123,33 @@ class _SeriesScreenState extends State<SeriesScreen> {
           if (ai == null && bi == null) return 0;
           if (ai == null) return 1;
           if (bi == null) return -1;
-          return ai.compareTo(bi);
+          final comparison = ai.compareTo(bi);
+          return _descending ? -comparison : comparison;
         });
       case _SortMode.title:
         list.sort(
-          (a, b) => a.displayTitle.toLowerCase().compareTo(
-            b.displayTitle.toLowerCase(),
-          ),
+          (a, b) => _descending
+              ? b.displayTitle.toLowerCase().compareTo(
+                  a.displayTitle.toLowerCase(),
+                )
+              : a.displayTitle.toLowerCase().compareTo(
+                  b.displayTitle.toLowerCase(),
+                ),
         );
       case _SortMode.recent:
-        list.sort((a, b) => b.lastReadAt.compareTo(a.lastReadAt));
+        list.sort(
+          (a, b) => _descending
+              ? b.lastReadAt.compareTo(a.lastReadAt)
+              : a.lastReadAt.compareTo(b.lastReadAt),
+        );
       case _SortMode.added:
-        list.sort((a, b) => b.addedAt.compareTo(a.addedAt));
+        list.sort(
+          (a, b) => _descending
+              ? b.addedAt.compareTo(a.addedAt)
+              : a.addedAt.compareTo(b.addedAt),
+        );
     }
     return list;
-  }
-
-  Future<void> _openBook(Book book) async {
-    if (!await File(book.path).exists()) {
-      if (!mounted) return;
-      final missing = widget.library.isMissing(book.id);
-      BurrowToast.show(
-        context,
-        missing
-            ? '"${book.displayTitle}" is marked Missing — locate or remove it'
-            : '"${book.displayTitle}" is no longer on this device',
-      );
-      return;
-    }
-    if (!mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ReaderScreen(book: book, library: widget.library),
-      ),
-    );
-    if (mounted) setState(() {});
   }
 
   Future<void> _openBookInfo(Book book) async {
@@ -156,12 +180,11 @@ class _SeriesScreenState extends State<SeriesScreen> {
   /// library screen pattern (Task 4).
   Widget _selectionBar() {
     final scheme = Theme.of(context).colorScheme;
-    final selected = _selectedBooks;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
       child: Material(
         color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(Burrow.shapeSm + 4),
+        shape: const StadiumBorder(),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
           child: Row(
@@ -193,14 +216,6 @@ class _SeriesScreenState extends State<SeriesScreen> {
                 onPressed: _selectAllVisible,
                 child: const Text('Select all'),
               ),
-              // Exactly one book: the full single-book sheet stays reachable.
-              if (selected.length == 1)
-                IconButton(
-                  icon: const Icon(Icons.more_vert_rounded),
-                  color: scheme.onPrimaryContainer,
-                  tooltip: 'More actions',
-                  onPressed: () => _showBookActions(selected.first),
-                ),
               IconButton(
                 icon: const Icon(Icons.collections_bookmark_outlined),
                 color: scheme.onPrimaryContainer,
@@ -398,88 +413,88 @@ class _SeriesScreenState extends State<SeriesScreen> {
   void _showCreateCollectionAndAddBooksSheet(List<Book> books) {
     final controller = TextEditingController();
     final scheme = Theme.of(context).colorScheme;
-    showModalBottomSheet<void>(
+    showDialog<void>(
       context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => DisposeOnUnmount(
+      builder: (dialogContext) => DisposeOnUnmount(
         onDispose: controller.dispose,
-        child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          24,
-          24,
-          24,
-          MediaQuery.of(sheetContext).viewInsets.bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'New collection',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 20),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Name',
-                border: OutlineInputBorder(),
-              ),
-              textCapitalization: TextCapitalization.words,
-              onSubmitted: (_) async {
-                final name = controller.text.trim();
-                if (name.isEmpty) return;
-                final id = await widget.library.createCollection(name);
-                if (id.isNotEmpty) {
-                  await widget.library.addBooksToCollection(id, [
-                    for (final b in books) b.id,
-                  ]);
-                }
-                if (!mounted) return;
-                _selection.clear();
-                _snack('Added ${books.length} books to "$name"');
-                if (sheetContext.mounted) Navigator.pop(sheetContext);
-              },
-            ),
-            const SizedBox(height: 20),
-            Row(
+        child: Dialog(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(sheetContext),
-                    child: const Text('Cancel'),
+                Text(
+                  'New collection',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () async {
-                      final name = controller.text.trim();
-                      if (name.isEmpty || !sheetContext.mounted) return;
-                      Navigator.pop(sheetContext);
-                      final id = await widget.library.createCollection(name);
-                      if (id.isNotEmpty) {
-                        await widget.library.addBooksToCollection(id, [
-                          for (final b in books) b.id,
-                        ]);
-                      }
-                      if (!mounted) return;
-                      _selection.clear();
-                      _snack('Added ${books.length} books to "$name"');
-                    },
-                    child: const Text('Create & add'),
+                const SizedBox(height: 20),
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Name',
+                    border: OutlineInputBorder(),
                   ),
+                  textCapitalization: TextCapitalization.words,
+                  onSubmitted: (_) async {
+                    final name = controller.text.trim();
+                    if (name.isEmpty) return;
+                    final id = await widget.library.createCollection(name);
+                    if (id.isNotEmpty) {
+                      await widget.library.addBooksToCollection(id, [
+                        for (final b in books) b.id,
+                      ]);
+                    }
+                    if (!mounted) return;
+                    _selection.clear();
+                    _snack('Added ${books.length} books to "$name"');
+                    if (dialogContext.mounted) {
+                      Navigator.pop(dialogContext);
+                    }
+                  },
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.tonal(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () async {
+                          final name = controller.text.trim();
+                          if (name.isEmpty || !dialogContext.mounted) return;
+                          Navigator.pop(dialogContext);
+                          final id = await widget.library.createCollection(
+                            name,
+                          );
+                          if (id.isNotEmpty) {
+                            await widget.library.addBooksToCollection(id, [
+                              for (final b in books) b.id,
+                            ]);
+                          }
+                          if (!mounted) return;
+                          _selection.clear();
+                          _snack('Added ${books.length} books to "$name"');
+                        },
+                        child: const Text('Create & add'),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -500,15 +515,12 @@ class _SeriesScreenState extends State<SeriesScreen> {
           title: Text(widget.series),
           actions: [
             PillChip(
+              key: _sortChipKey,
               label: _sortLabel(_sort),
-              icon: Icons.sort_rounded,
-              onTap: () => setState(() {
-                _sort = _SortMode
-                    .values[(_sort.index + 1) % _SortMode.values.length];
-                // Persist immediately like _saveFilters in library_screen;
-                // otherwise the sort resets after a restart.
-                _saveSort();
-              }),
+              icon: _descending
+                  ? Icons.arrow_downward_rounded
+                  : Icons.arrow_upward_rounded,
+              onTap: _showSortMenu,
             ),
             const SizedBox(width: 8),
             PillChip(
@@ -593,47 +605,6 @@ class _SeriesScreenState extends State<SeriesScreen> {
               : _selection.enter(book.id),
         );
       },
-    );
-  }
-
-  void _showBookActions(Book book) {
-    final scheme = Theme.of(context).colorScheme;
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        minimum: const EdgeInsets.only(bottom: 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              leading: SizedBox(
-                width: 46,
-                height: 69,
-                child: BookCover(book: book, borderRadius: 10, spine: false),
-              ),
-              title: Text(
-                book.displayTitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
-            ),
-            const SizedBox(height: 4),
-            ListTile(
-              leading: Icon(
-                Icons.menu_book_outlined,
-                color: scheme.onSecondaryContainer,
-              ),
-              title: const Text('Read now'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _openBook(book);
-              },
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

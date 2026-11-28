@@ -108,14 +108,11 @@ class _ThemeCardState extends State<_ThemeCard> {
           },
           child: AnimatedScale(
             scale: _pressed ? 0.97 : (selected ? 1.04 : 1),
-            duration: motionDuration(context, const Duration(milliseconds: 180)),
+            duration: motionDuration(context, MotionTokens.fast),
             curve: Curves.easeOut,
             child: AnimatedContainer(
               key: Key('theme-card-$id'),
-              duration: motionDuration(
-                context,
-                const Duration(milliseconds: 220),
-              ),
+              duration: motionDuration(context, MotionTokens.standard),
               curve: Easing.emphasizedDecelerate,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(

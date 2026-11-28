@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'motion.dart';
+
 /// Material 3 Expressive rules for common and icon buttons.
 ///
 /// Expressive buttons are fully round at rest and morph to a square-ish shape
@@ -18,7 +20,7 @@ abstract final class ExpressiveButtons {
   );
 
   /// How long the round-to-square press morph takes.
-  static const Duration morphDuration = Duration(milliseconds: 200);
+  static const Duration morphDuration = MotionTokens.spatialFast;
 
   static const OutlinedBorder restShape = StadiumBorder();
 
@@ -28,18 +30,23 @@ abstract final class ExpressiveButtons {
 
   static final WidgetStateProperty<OutlinedBorder> shape =
       WidgetStateProperty.resolveWith<OutlinedBorder>(
-        (states) => states.contains(WidgetState.pressed)
-            ? pressedShape
-            : restShape,
+        (states) =>
+            states.contains(WidgetState.pressed) ? pressedShape : restShape,
       );
 
   /// Shared geometry and type for every common button style.
-  static ButtonStyle common({double minHeight = smallHeight}) => ButtonStyle(
+  ///
+  /// [reduceMotion] collapses the press animation to zero while keeping the
+  /// shape states, so the control still answers the finger instantly.
+  static ButtonStyle common({
+    double minHeight = smallHeight,
+    bool reduceMotion = false,
+  }) => ButtonStyle(
     minimumSize: WidgetStatePropertyAll<Size>(Size(64, minHeight)),
     padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(padding),
     iconSize: const WidgetStatePropertyAll<double>(iconSize),
     shape: shape,
-    animationDuration: morphDuration,
+    animationDuration: reduceMotion ? Duration.zero : morphDuration,
     textStyle: const WidgetStatePropertyAll<TextStyle>(
       TextStyle(
         fontSize: 14,
@@ -50,25 +57,46 @@ abstract final class ExpressiveButtons {
     ),
   );
 
-  static FilledButtonThemeData filled({double minHeight = smallHeight}) =>
-      FilledButtonThemeData(style: common(minHeight: minHeight));
+  static FilledButtonThemeData filled({
+    double minHeight = smallHeight,
+    bool reduceMotion = false,
+  }) => FilledButtonThemeData(
+    style: common(minHeight: minHeight, reduceMotion: reduceMotion),
+  );
 
-  static OutlinedButtonThemeData outlined({double minHeight = smallHeight}) =>
-      OutlinedButtonThemeData(style: common(minHeight: minHeight));
+  static OutlinedButtonThemeData outlined({
+    double minHeight = smallHeight,
+    bool reduceMotion = false,
+  }) => OutlinedButtonThemeData(
+    style: common(minHeight: minHeight, reduceMotion: reduceMotion),
+  );
 
-  static TextButtonThemeData text({double minHeight = smallHeight}) =>
-      TextButtonThemeData(style: common(minHeight: minHeight));
+  static TextButtonThemeData text({
+    double minHeight = smallHeight,
+    bool reduceMotion = false,
+  }) => TextButtonThemeData(
+    style: common(minHeight: minHeight, reduceMotion: reduceMotion),
+  );
 
-  static ElevatedButtonThemeData elevated({double minHeight = smallHeight}) =>
-      ElevatedButtonThemeData(style: common(minHeight: minHeight));
+  static ElevatedButtonThemeData elevated({
+    double minHeight = smallHeight,
+    bool reduceMotion = false,
+  }) => ElevatedButtonThemeData(
+    style: common(minHeight: minHeight, reduceMotion: reduceMotion),
+  );
 
   /// Small icon buttons keep a 24dp glyph and the same press morph.
-  static IconButtonThemeData icon() => IconButtonThemeData(
-    style: IconButton.styleFrom(
-      minimumSize: const Size(40, 40),
-      padding: const EdgeInsets.all(8),
-      iconSize: 24,
-      tapTargetSize: MaterialTapTargetSize.padded,
-    ).copyWith(shape: shape, animationDuration: morphDuration),
-  );
+  static IconButtonThemeData icon({bool reduceMotion = false}) =>
+      IconButtonThemeData(
+        style:
+            IconButton.styleFrom(
+              minimumSize: const Size(40, 40),
+              padding: const EdgeInsets.all(8),
+              iconSize: 24,
+              tapTargetSize: MaterialTapTargetSize.padded,
+            ).copyWith(
+              shape: shape,
+              animationDuration: reduceMotion ? Duration.zero : morphDuration,
+            ),
+      );
 }

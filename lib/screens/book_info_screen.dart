@@ -8,6 +8,7 @@ import '../models/book.dart';
 import '../services/library_service.dart';
 import '../services/metadata_api_service.dart';
 import '../theme/burrow_tokens.dart';
+import '../theme/component_tokens.dart';
 import '../theme/expressive_buttons.dart';
 import '../utils/book_title.dart';
 import '../utils/date_format.dart';
@@ -210,7 +211,7 @@ class _BookInfoScreenState extends State<BookInfoScreen> {
                             ),
                           ),
                         ],
-                        // Series chip.
+                        // Series link.
                         if (book.seriesName != null &&
                             book.seriesName!.isNotEmpty) ...[
                           const SizedBox(height: 10),
@@ -317,27 +318,31 @@ class _BookInfoScreenState extends State<BookInfoScreen> {
                                       .split(',')
                                       .map((s) => s.trim())
                                       .where((s) => s.isNotEmpty))
-                                InkWell(
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => GenreScreen(
-                                        genre: g,
-                                        library: widget.library,
+                                withMinTouchTarget(
+                                  InkWell(
+                                    onTap: () => Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => GenreScreen(
+                                          genre: g,
+                                          library: widget.library,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Chip(
-                                    label: Text(g),
-                                    backgroundColor: scheme.tertiaryContainer,
-                                    labelStyle: TextStyle(
-                                      color: scheme.onTertiaryContainer,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
+                                    borderRadius: Burrow.r(
+                                      BurrowComponents.chip,
                                     ),
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    visualDensity: VisualDensity.compact,
+                                    child: Chip(
+                                      label: Text(g),
+                                      backgroundColor: scheme.tertiaryContainer,
+                                      labelStyle: TextStyle(
+                                        color: scheme.onTertiaryContainer,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                      materialTapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      visualDensity: VisualDensity.compact,
+                                    ),
                                   ),
                                 ),
                             ],
@@ -458,27 +463,32 @@ class _BookInfoScreenState extends State<BookInfoScreen> {
                             runSpacing: 8,
                             children: [
                               for (final c in _collections)
-                                InkWell(
-                                  onTap: () => Navigator.of(context).push(
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => CollectionScreen(
-                                        collection: c,
-                                        library: widget.library,
+                                withMinTouchTarget(
+                                  InkWell(
+                                    onTap: () => Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => CollectionScreen(
+                                          collection: c,
+                                          library: widget.library,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Chip(
-                                    label: Text(c.name),
-                                    backgroundColor: scheme.secondaryContainer,
-                                    labelStyle: TextStyle(
-                                      color: scheme.onSecondaryContainer,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
+                                    borderRadius: Burrow.r(
+                                      BurrowComponents.chip,
                                     ),
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    visualDensity: VisualDensity.compact,
+                                    child: Chip(
+                                      label: Text(c.name),
+                                      backgroundColor:
+                                          scheme.secondaryContainer,
+                                      labelStyle: TextStyle(
+                                        color: scheme.onSecondaryContainer,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                      materialTapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      visualDensity: VisualDensity.compact,
+                                    ),
                                   ),
                                 ),
                             ],
@@ -693,21 +703,16 @@ class _SeriesChip extends StatelessWidget {
         ? '${book.seriesName} #${book.seriesIndex}'
         : book.seriesName!;
     return withMinTouchTarget(
-      InkWell(
-        onTap: onTap,
-        borderRadius: Burrow.r(Burrow.shapeXs),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-          decoration: BoxDecoration(
-            color: scheme.primaryContainer,
-            borderRadius: Burrow.r(Burrow.shapeXs),
-          ),
+      Center(
+        child: InkWell(
+          onTap: onTap,
           child: Text(
             label,
             style: TextStyle(
-              color: scheme.onPrimaryContainer,
+              color: scheme.primary,
               fontSize: 12,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
+              decoration: TextDecoration.underline,
             ),
           ),
         ),
@@ -744,16 +749,23 @@ class _ExpandableTextState extends State<_ExpandableText> {
           ),
         ),
         const SizedBox(height: 4),
-        GestureDetector(
-          onTap: () => setState(() => _expanded = !_expanded),
-          child: Text(
-            widget.text,
-            maxLines: _expanded ? null : 4,
-            overflow: _expanded ? null : TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 13,
-              color: scheme.onSurface,
-              height: 1.5,
+        Semantics(
+          button: true,
+          hint: _expanded
+              ? 'Collapses the description'
+              : 'Shows the full description',
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _expanded = !_expanded),
+            child: Text(
+              widget.text,
+              maxLines: _expanded ? null : 4,
+              overflow: _expanded ? null : TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                color: scheme.onSurface,
+                height: 1.5,
+              ),
             ),
           ),
         ),

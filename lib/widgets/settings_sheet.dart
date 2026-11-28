@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../theme/burrow_tokens.dart';
+import '../theme/component_tokens.dart';
 
 import '../models/book.dart';
 import '../models/neural_voice.dart';
@@ -195,7 +196,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
                 value: settings.fontFamily ?? '',
                 isExpanded: true,
                 isDense: true,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: Burrow.r(BurrowComponents.menu),
                 dropdownColor: readerColorScheme(theme).surfaceContainerLow,
                 selectedItemBuilder: (context) {
                   return [
@@ -204,7 +205,10 @@ class _ThemedSheetState extends State<_ThemedSheet> {
                         alignment: Alignment.centerLeft,
                         child: Text(
                           font.label,
-                          style: TextStyle(fontSize: BurrowType.bodyMedium, color: theme.text),
+                          style: TextStyle(
+                            fontSize: BurrowType.bodyMedium,
+                            color: theme.text,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -233,7 +237,13 @@ class _ThemedSheetState extends State<_ThemedSheet> {
         children: [
           Icon(Icons.text_fields, color: theme.muted, size: 20),
           const SizedBox(width: 12),
-          Text('Font size', style: TextStyle(fontSize: BurrowType.bodyMedium, color: theme.text)),
+          Text(
+            'Font size',
+            style: TextStyle(
+              fontSize: BurrowType.bodyMedium,
+              color: theme.text,
+            ),
+          ),
           const Spacer(),
           IconButton(
             icon: Icon(
@@ -242,7 +252,10 @@ class _ThemedSheetState extends State<_ThemedSheet> {
               size: 20,
             ),
             tooltip: 'Decrease font size',
-            constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
+            constraints: const BoxConstraints(
+              minWidth: kMinTouchTarget,
+              minHeight: kMinTouchTarget,
+            ),
             onPressed: settings.fontSize > ReaderSettings.fontSizeRange.$1
                 ? () {
                     _preview(
@@ -259,14 +272,20 @@ class _ThemedSheetState extends State<_ThemedSheet> {
             width: 28,
             child: Text(
               '${settings.fontSize.round()}',
-              style: TextStyle(color: theme.muted, fontSize: BurrowType.bodyMedium),
+              style: TextStyle(
+                color: theme.muted,
+                fontSize: BurrowType.bodyMedium,
+              ),
               textAlign: TextAlign.center,
             ),
           ),
           IconButton(
             icon: Icon(Icons.add_circle_outline, color: theme.accent, size: 20),
             tooltip: 'Increase font size',
-            constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
+            constraints: const BoxConstraints(
+              minWidth: kMinTouchTarget,
+              minHeight: kMinTouchTarget,
+            ),
             onPressed: settings.fontSize < ReaderSettings.fontSizeRange.$2
                 ? () {
                     _preview(
@@ -288,7 +307,10 @@ class _ThemedSheetState extends State<_ThemedSheet> {
           const SizedBox(width: 12),
           Text(
             'Line height',
-            style: TextStyle(fontSize: BurrowType.bodyMedium, color: theme.text),
+            style: TextStyle(
+              fontSize: BurrowType.bodyMedium,
+              color: theme.text,
+            ),
           ),
           const Spacer(),
           IconButton(
@@ -298,7 +320,10 @@ class _ThemedSheetState extends State<_ThemedSheet> {
               size: 20,
             ),
             tooltip: 'Decrease line height',
-            constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
+            constraints: const BoxConstraints(
+              minWidth: kMinTouchTarget,
+              minHeight: kMinTouchTarget,
+            ),
             onPressed: settings.lineHeight > ReaderSettings.lineHeightRange.$1
                 ? () {
                     _preview(
@@ -316,14 +341,20 @@ class _ThemedSheetState extends State<_ThemedSheet> {
             width: 28,
             child: Text(
               settings.lineHeight.toStringAsFixed(1),
-              style: TextStyle(color: theme.muted, fontSize: BurrowType.bodyMedium),
+              style: TextStyle(
+                color: theme.muted,
+                fontSize: BurrowType.bodyMedium,
+              ),
               textAlign: TextAlign.center,
             ),
           ),
           IconButton(
             icon: Icon(Icons.add_circle_outline, color: theme.accent, size: 20),
             tooltip: 'Increase line height',
-            constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
+            constraints: const BoxConstraints(
+              minWidth: kMinTouchTarget,
+              minHeight: kMinTouchTarget,
+            ),
             onPressed: settings.lineHeight < ReaderSettings.lineHeightRange.$2
                 ? () {
                     _preview(
@@ -348,7 +379,10 @@ class _ThemedSheetState extends State<_ThemedSheet> {
           Expanded(
             child: Text(
               'Justification',
-              style: TextStyle(fontSize: BurrowType.bodyMedium, color: theme.text),
+              style: TextStyle(
+                fontSize: BurrowType.bodyMedium,
+                color: theme.text,
+              ),
             ),
           ),
           SegmentedButton<TextJustification>(
@@ -381,7 +415,13 @@ class _ThemedSheetState extends State<_ThemedSheet> {
         children: [
           Icon(Icons.swap_horiz, color: theme.muted, size: 20),
           const SizedBox(width: 12),
-          Text('Margin', style: TextStyle(fontSize: BurrowType.bodyMedium, color: theme.text)),
+          Text(
+            'Margin',
+            style: TextStyle(
+              fontSize: BurrowType.bodyMedium,
+              color: theme.text,
+            ),
+          ),
           const Spacer(),
           IconButton(
             icon: Icon(
@@ -390,7 +430,10 @@ class _ThemedSheetState extends State<_ThemedSheet> {
               size: 20,
             ),
             tooltip: 'Decrease margin',
-            constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
+            constraints: const BoxConstraints(
+              minWidth: kMinTouchTarget,
+              minHeight: kMinTouchTarget,
+            ),
             onPressed: settings.horizontalMargin > 8
                 ? () {
                     _preview(
@@ -405,14 +448,20 @@ class _ThemedSheetState extends State<_ThemedSheet> {
             width: 28,
             child: Text(
               '${settings.horizontalMargin.round()}',
-              style: TextStyle(color: theme.muted, fontSize: BurrowType.bodyMedium),
+              style: TextStyle(
+                color: theme.muted,
+                fontSize: BurrowType.bodyMedium,
+              ),
               textAlign: TextAlign.center,
             ),
           ),
           IconButton(
             icon: Icon(Icons.add_circle_outline, color: theme.accent, size: 20),
             tooltip: 'Increase margin',
-            constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
+            constraints: const BoxConstraints(
+              minWidth: kMinTouchTarget,
+              minHeight: kMinTouchTarget,
+            ),
             onPressed: settings.horizontalMargin < 40
                 ? () {
                     _preview(
@@ -425,8 +474,8 @@ class _ThemedSheetState extends State<_ThemedSheet> {
           ),
         ],
       ),
-      // ── CSS style overrides ───────────────────────────────────────
-      _buildCssOverrides(theme),
+      // ── EPUB styles ───────────────────────────────────────────────
+      _buildEpubStyles(theme),
       ?_buildReadAloud(),
       _buildMisc(theme),
     ],
@@ -456,62 +505,30 @@ class _ThemedSheetState extends State<_ThemedSheet> {
     );
   }
 
-  Widget _buildCssOverrides(ReaderTheme theme) {
+  Widget _buildEpubStyles(ReaderTheme theme) {
     final settings = widget.settings;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Icon(Icons.code, color: theme.muted, size: 20),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Respect EPUB styles',
-                style: TextStyle(color: theme.text, fontSize: BurrowType.bodyMedium),
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          Icon(Icons.code, color: theme.muted, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Respect EPUB styles',
+              style: TextStyle(
+                color: theme.text,
+                fontSize: BurrowType.bodyMedium,
               ),
             ),
-            Switch(
-              value: settings.respectCssStyles,
-              activeThumbColor: readerColorScheme(theme).primary,
-              onChanged: (v) => _update(() => settings.respectCssStyles = v),
-            ),
-          ],
-        ),
-        if (settings.respectCssStyles) ...[
-          _CssOverrideToggle(
-            label: 'Override font size',
-            value: settings.overrideCssFontSize,
-            onChanged: (v) => _update(() => settings.overrideCssFontSize = v),
-            theme: theme,
           ),
-          _CssOverrideToggle(
-            label: 'Override font family',
-            value: settings.overrideCssFontFamily,
-            onChanged: (v) => _update(() => settings.overrideCssFontFamily = v),
-            theme: theme,
-          ),
-          _CssOverrideToggle(
-            label: 'Override colors',
-            value: settings.overrideCssColor,
-            onChanged: (v) => _update(() => settings.overrideCssColor = v),
-            theme: theme,
-          ),
-          _CssOverrideToggle(
-            label: 'Override text align',
-            value: settings.overrideCssTextAlign,
-            onChanged: (v) => _update(() => settings.overrideCssTextAlign = v),
-            theme: theme,
-          ),
-          _CssOverrideToggle(
-            label: 'Override margins',
-            value: settings.overrideCssMargin,
-            onChanged: (v) => _update(() => settings.overrideCssMargin = v),
-            theme: theme,
+          Switch(
+            value: settings.respectCssStyles,
+            activeThumbColor: readerColorScheme(theme).primary,
+            onChanged: (v) => _update(() => settings.respectCssStyles = v),
           ),
         ],
-      ],
+      ),
     );
   }
 
@@ -529,7 +546,10 @@ class _ThemedSheetState extends State<_ThemedSheet> {
           Expanded(
             child: Text(
               'Scroll direction',
-              style: TextStyle(fontSize: BurrowType.bodyMedium, color: theme.text),
+              style: TextStyle(
+                fontSize: BurrowType.bodyMedium,
+                color: theme.text,
+              ),
             ),
           ),
           SegmentedButton<PdfLayoutDirection>(
@@ -573,7 +593,10 @@ class _ThemedSheetState extends State<_ThemedSheet> {
             Expanded(
               child: Text(
                 'Zoom fit',
-                style: TextStyle(fontSize: BurrowType.bodyMedium, color: theme.text),
+                style: TextStyle(
+                  fontSize: BurrowType.bodyMedium,
+                  color: theme.text,
+                ),
               ),
             ),
             if (widget.onPdfFitWidth != null)
@@ -625,7 +648,10 @@ class _ThemedSheetState extends State<_ThemedSheet> {
             Expanded(
               child: Text(
                 'Scroll direction',
-                style: TextStyle(fontSize: BurrowType.bodyMedium, color: theme.text),
+                style: TextStyle(
+                  fontSize: BurrowType.bodyMedium,
+                  color: theme.text,
+                ),
               ),
             ),
             SegmentedButton<ComicReadingDirection>(
@@ -657,7 +683,10 @@ class _ThemedSheetState extends State<_ThemedSheet> {
           Expanded(
             child: Text(
               'Image fit',
-              style: TextStyle(fontSize: BurrowType.bodyMedium, color: theme.text),
+              style: TextStyle(
+                fontSize: BurrowType.bodyMedium,
+                color: theme.text,
+              ),
             ),
           ),
           SegmentedButton<ComicFitMode>(
@@ -736,39 +765,39 @@ class _ThemeDot extends StatelessWidget {
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
-        child: Container(
-          width: 40,
-          height: 40,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: colors.background,
-          border: Border.all(
-            color: selected ? colors.accent : colors.muted,
-            width: selected ? 3 : 1.5,
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: colors.background,
+              border: Border.all(
+                color: selected ? colors.accent : colors.muted,
+                width: selected ? 3 : 1.5,
+              ),
+            ),
+            child: mode == ReaderThemeMode.dark
+                ? Icon(
+                    Icons.dark_mode_outlined,
+                    size: 18,
+                    color: selected ? colors.accent : colors.muted,
+                  )
+                : mode == ReaderThemeMode.dusk
+                ? Icon(
+                    Icons.nightlight_outlined,
+                    size: 18,
+                    color: selected ? colors.accent : colors.muted,
+                  )
+                : mode == ReaderThemeMode.oled
+                ? Icon(
+                    Icons.lens_blur_outlined,
+                    size: 18,
+                    color: selected ? colors.accent : colors.muted,
+                  )
+                : null,
           ),
         ),
-        child: mode == ReaderThemeMode.dark
-            ? Icon(
-                Icons.dark_mode_outlined,
-                size: 18,
-                color: selected ? colors.accent : colors.muted,
-              )
-            : mode == ReaderThemeMode.dusk
-            ? Icon(
-                Icons.nightlight_outlined,
-                size: 18,
-                color: selected ? colors.accent : colors.muted,
-              )
-            : mode == ReaderThemeMode.oled
-            ? Icon(
-                Icons.lens_blur_outlined,
-                size: 18,
-                color: selected ? colors.accent : colors.muted,
-              )
-            : null,
-        ),
       ),
-    ),
     );
   }
 }
@@ -798,7 +827,10 @@ class _ToggleRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Text(
               label,
-              style: TextStyle(fontSize: BurrowType.bodyMedium, color: theme.text),
+              style: TextStyle(
+                fontSize: BurrowType.bodyMedium,
+                color: theme.text,
+              ),
             ),
           ),
         ),
@@ -840,48 +872,15 @@ class _HoverableDropdownItemState extends State<_HoverableDropdownItem> {
           color: _hovered
               ? widget.theme.muted.withValues(alpha: 0.15)
               : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: Burrow.r(BurrowComponents.chip),
         ),
         child: Text(
           label,
-          style: TextStyle(fontSize: BurrowType.bodyMedium, color: widget.theme.text),
+          style: TextStyle(
+            fontSize: BurrowType.bodyMedium,
+            color: widget.theme.text,
+          ),
         ),
-      ),
-    );
-  }
-}
-
-class _CssOverrideToggle extends StatelessWidget {
-  const _CssOverrideToggle({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-    required this.theme,
-  });
-
-  final String label;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-  final ReaderTheme theme;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 30),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(color: theme.muted, fontSize: 13),
-            ),
-          ),
-          Switch(
-            value: value,
-            activeThumbColor: readerColorScheme(theme).primary,
-            onChanged: onChanged,
-          ),
-        ],
       ),
     );
   }

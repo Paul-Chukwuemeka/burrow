@@ -12,13 +12,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Book _fakeBook(String id) => Book(
-      id: id,
-      title: 'Book $id',
-      author: 'Author',
-      path: '/tmp/coll-sort-$id.epub',
-      format: BookFormat.epub,
-      addedAt: 1,
-    );
+  id: id,
+  title: 'Book $id',
+  author: 'Author',
+  path: '/tmp/coll-sort-$id.epub',
+  format: BookFormat.epub,
+  addedAt: 1,
+);
 
 Future<void> _pump(WidgetTester t, Widget screen) async {
   t.view.devicePixelRatio = 1.0;
@@ -45,7 +45,7 @@ void main() {
         db.Collection(
           id: 'c1',
           name: 'Space Books',
-          sortType: 0, // 0 = manual, the stored default
+          sortType: 0, // legacy manual now reads as A–Z
           createdAt: 1,
         ),
       );
@@ -55,23 +55,27 @@ void main() {
       t,
       CollectionScreen(collection: lib.collections.first, library: lib),
     );
-    expect(find.text('Manual'), findsOneWidget);
-
-    // Cycle Manual → A–Z.
-    await t.tap(find.text('Manual'));
-    await t.pump();
     expect(find.text('A–Z'), findsOneWidget);
+    expect(find.byTooltip('Reorder'), findsNothing);
+
+    // Pick Recent from the sort popup. Manual is no longer an option.
+    await t.tap(find.text('A–Z'));
+    await t.pumpAndSettle();
+    expect(find.text('Manual'), findsNothing);
+    await t.tap(find.byKey(const Key('sort-option-recent')));
+    await t.pumpAndSettle();
+    expect(find.text('Recent'), findsOneWidget);
 
     // The choice must be written through to the service immediately.
-    expect(lib.collections.first.sortType, 1);
+    expect(lib.collections.first.sortType, 2);
 
     // Restart: a fresh screen seeds from the persisted sortType.
     await _pump(
       t,
       CollectionScreen(collection: lib.collections.first, library: lib),
     );
-    expect(find.text('A–Z'), findsOneWidget);
-    expect(find.text('Manual'), findsNothing);
+    expect(find.text('Recent'), findsOneWidget);
+    expect(find.text('A–Z'), findsNothing);
   });
 
   test('unknown collection id is a no-op', () async {

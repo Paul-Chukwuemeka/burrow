@@ -59,12 +59,14 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   static const _version = '1.0.0';
+  static const _defaultUiFontOption = '__default_ui_font__';
   ReaderSettings get _s => widget.library.settings;
 
   bool _backingUp = false;
   bool _restoring = false;
 
   Future<void> _backUpLibrary() async {
+    if (_backingUp) return; // A second tap or a retry cannot start twice.
     setState(() => _backingUp = true);
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -83,13 +85,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
       BurrowToast.show(context, 'Backup ready');
     } catch (_) {
       if (!mounted) return;
-      BurrowToast.show(context, 'Could not create the backup');
+      BurrowToast.show(
+        context,
+        'Could not create the backup',
+        actionLabel: 'Retry',
+        onAction: _backUpLibrary,
+      );
     } finally {
       if (mounted) setState(() => _backingUp = false);
     }
   }
 
   Future<void> _restoreFromBackup() async {
+    if (_restoring) return; // One restore at a time.
     final picked = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['zip'],
@@ -136,7 +144,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       BurrowToast.show(context, e.message);
     } catch (_) {
       if (!mounted) return;
-      BurrowToast.show(context, 'Could not restore that backup');
+      BurrowToast.show(
+        context,
+        'Could not restore that backup',
+        actionLabel: 'Retry',
+        onAction: _restoreFromBackup,
+      );
     } finally {
       if (mounted) setState(() => _restoring = false);
     }
@@ -290,14 +303,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
               color: scheme.onSurfaceVariant,
             ),
             title: const Text('Font', softWrap: false),
-            trailing: DropdownButton<String>(
-              value: _s.uiFontFamily,
-              underline: const SizedBox.shrink(),
-              items: [
+            trailing: DropdownMenu<String>(
+              initialSelection: _s.uiFontFamily ?? _defaultUiFontOption,
+              width: 150,
+              dropdownMenuEntries: [
                 for (final f in kUiFonts)
-                  DropdownMenuItem(value: f.family, child: Text(f.label)),
+                  DropdownMenuEntry(
+                    value: f.family ?? _defaultUiFontOption,
+                    label: f.label,
+                  ),
               ],
-              onChanged: (v) => _update(() => _s.uiFontFamily = v),
+              onSelected: (v) {
+                if (v == null) return;
+                _update(
+                  () => _s.uiFontFamily = v == _defaultUiFontOption ? null : v,
+                );
+              },
             ),
           ),
           // Text scale stepper.
@@ -310,7 +331,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 icon: const Icon(Icons.remove_circle_outline),
                 iconSize: 20,
                 tooltip: 'Decrease text size',
-                constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
+                constraints: const BoxConstraints(
+                  minWidth: kMinTouchTarget,
+                  minHeight: kMinTouchTarget,
+                ),
                 onPressed: _s.uiTextScale > ReaderSettings.uiTextScaleRange.$1
                     ? () => _update(() {
                         final step =
@@ -339,7 +363,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 icon: const Icon(Icons.add_circle_outline),
                 iconSize: 20,
                 tooltip: 'Increase text size',
-                constraints: const BoxConstraints(minWidth: kMinTouchTarget, minHeight: kMinTouchTarget),
+                constraints: const BoxConstraints(
+                  minWidth: kMinTouchTarget,
+                  minHeight: kMinTouchTarget,
+                ),
                 onPressed: _s.uiTextScale < ReaderSettings.uiTextScaleRange.$2
                     ? () => _update(() {
                         final step =
@@ -371,20 +398,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ? 'Scan a single folder you pick'
                     : 'Scanning: ${_s.scanFolder.split('/').last}',
             }, style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
-            trailing: DropdownButton<ScanMode>(
-              value: _s.scanMode,
-              underline: const SizedBox.shrink(),
-              items: [
+            trailing: DropdownMenu<ScanMode>(
+              initialSelection: _s.scanMode,
+              width: 150,
+              dropdownMenuEntries: [
                 for (final m in ScanMode.values)
-                  DropdownMenuItem(
+                  DropdownMenuEntry(
                     value: m,
-                    child: Text(switch (m) {
+                    label: switch (m) {
                       ScanMode.device => 'Full device',
                       ScanMode.folder => 'Single folder',
-                    }),
+                    },
                   ),
               ],
-              onChanged: (v) {
+              onSelected: (v) {
                 if (v == null) return;
                 // Folder scope needs a folder: prompt immediately, keep the
                 // old mode if the user cancels the picker.
@@ -623,62 +650,71 @@ class _ThemeGrid extends StatelessWidget {
       AppThemeMode.light => const Color(0xFF1A1A1A),
       _ => const Color(0xFFE6E6E1),
     };
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => onSelect(mode),
-      child: AnimatedContainer(
-        duration: motionDuration(context, const Duration(milliseconds: 220)),
-        curve: Easing.emphasizedDecelerate,
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerLow,
-          borderRadius: Burrow.r(Burrow.shapeMd),
-        ),
-        child: Column(
-          children: [
-            AnimatedScale(
-              scale: isSel ? 1.06 : 1,
-              duration: motionDuration(context, const Duration(milliseconds: 220)),
-              curve: Curves.easeOutBack,
-              child: Container(
-                height: 72,
-                decoration: BoxDecoration(
-                  color: preview,
-                  borderRadius: Burrow.r(12),
-                ),
-                child: Stack(
-                  children: [
-                    Center(
-                      child: Icon(
-                        icon,
-                        size: 28,
-                        color: onPreview.withValues(alpha: 0.6),
-                      ),
+    return Semantics(
+      button: true,
+      selected: isSel,
+      label: '$label theme',
+      child: Material(
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: Burrow.r(Burrow.shapeMd)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => onSelect(mode),
+          child: AnimatedContainer(
+            duration: motionDuration(context, MotionTokens.standard),
+            curve: Easing.emphasizedDecelerate,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLow,
+              borderRadius: Burrow.r(Burrow.shapeMd),
+            ),
+            child: Column(
+              children: [
+                AnimatedScale(
+                  scale: isSel ? 1.06 : 1,
+                  duration: motionDuration(context, MotionTokens.standard),
+                  curve: Curves.easeOutBack,
+                  child: Container(
+                    height: 72,
+                    decoration: BoxDecoration(
+                      color: preview,
+                      borderRadius: Burrow.r(12),
                     ),
-                    if (isSel)
-                      Positioned(
-                        top: 6,
-                        right: 6,
-                        child: Icon(
-                          Icons.check_circle,
-                          size: 20,
-                          color: scheme.primary,
+                    child: Stack(
+                      children: [
+                        Center(
+                          child: Icon(
+                            icon,
+                            size: 28,
+                            color: onPreview.withValues(alpha: 0.6),
+                          ),
                         ),
-                      ),
-                  ],
+                        if (isSel)
+                          Positioned(
+                            top: 6,
+                            right: 6,
+                            child: Icon(
+                              Icons.check_circle,
+                              size: 20,
+                              color: scheme.primary,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(height: 8),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

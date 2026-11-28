@@ -12,14 +12,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Book _fakeBook(String id, {String? author, String? seriesName}) => Book(
-      id: id,
-      title: 'Book $id',
-      author: author ?? 'Author',
-      path: '/tmp/sort-cycle-$id.epub',
-      format: BookFormat.epub,
-      addedAt: 1,
-      seriesIndex: seriesName != null ? 1.0 : null,
-    );
+  id: id,
+  title: 'Book $id',
+  author: author ?? 'Author',
+  path: '/tmp/sort-cycle-$id.epub',
+  format: BookFormat.epub,
+  addedAt: 1,
+  seriesIndex: seriesName != null ? 1.0 : null,
+);
 
 Future<void> _pump(WidgetTester t, Widget screen) async {
   t.view.devicePixelRatio = 1.0;
@@ -32,17 +32,16 @@ Future<void> _pump(WidgetTester t, Widget screen) async {
   expect(t.takeException(), isNull);
 }
 
-/// Taps the sort chip through [labels] and expects each label in order,
-/// wrapping from the last job back to the first.
-Future<void> _cycle(WidgetTester t, List<String> labels) async {
-  expect(find.text(labels.first), findsOneWidget);
-  for (var i = 1; i <= labels.length; i++) {
-    final from = labels[i - 1];
-    final to = labels[i % labels.length];
-    await t.tap(find.text(from));
-    await t.pump();
-    expect(find.text(to), findsOneWidget, reason: 'after tapping $from');
-  }
+/// Opens the sort popup from the current chip and picks a mode.
+Future<void> _selectSort(
+  WidgetTester t,
+  String fromLabel,
+  String toName,
+) async {
+  await t.tap(find.text(fromLabel));
+  await t.pumpAndSettle();
+  await t.tap(find.byKey(Key('sort-option-$toName')));
+  await t.pumpAndSettle();
 }
 
 void main() {
@@ -50,30 +49,56 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('library cycles Recent → Added → A–Z → (wrap) Recent', (
+  testWidgets('library sort popup selects Recent → Added → A–Z → Recent', (
     t,
   ) async {
     final lib = LibraryService()..debugAddAll([_fakeBook('a'), _fakeBook('b')]);
     addTearDown(lib.dispose);
     await _pump(t, LibraryScreen(library: lib));
-    await _cycle(t, ['Recent', 'Added', 'A–Z']);
+
+    for (final (from, to) in [
+      ('Recent', 'added'),
+      ('Added', 'title'),
+      ('A–Z', 'recent'),
+    ]) {
+      await t.tap(find.text(from));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(Key('sort-option-$to')));
+      await t.pumpAndSettle();
+    }
+    expect(find.text('Recent'), findsOneWidget);
   });
 
-  testWidgets('author cycles A–Z → Recent → Added → (wrap) A–Z', (t) async {
+  testWidgets('author sort popup selects A–Z → Recent → Added → A–Z', (
+    t,
+  ) async {
     final lib = LibraryService()
       ..debugAddAll([_fakeBook('a', author: 'Best Author')]);
     addTearDown(lib.dispose);
     await _pump(t, AuthorScreen(author: 'Best Author', library: lib));
-    await _cycle(t, ['A–Z', 'Recent', 'Added']);
+    await _selectSort(t, 'A–Z', 'recent');
+    expect(find.text('Recent'), findsOneWidget);
+    await _selectSort(t, 'Recent', 'added');
+    expect(find.text('Added'), findsOneWidget);
+    await _selectSort(t, 'Added', 'title');
+    expect(find.text('A–Z'), findsOneWidget);
   });
 
-  testWidgets('series cycles Order → A–Z → Recent → Added → (wrap) Order', (
-    t,
-  ) async {
-    final lib = LibraryService()
-      ..debugAddAll([_fakeBook('a', seriesName: 'The Long Saga')]);
-    addTearDown(lib.dispose);
-    await _pump(t, SeriesScreen(series: 'The Long Saga', library: lib));
-    await _cycle(t, ['Order', 'A–Z', 'Recent', 'Added']);
-  });
+  testWidgets(
+    'series sort popup selects Order → A–Z → Recent → Added → Order',
+    (t) async {
+      final lib = LibraryService()
+        ..debugAddAll([_fakeBook('a', seriesName: 'The Long Saga')]);
+      addTearDown(lib.dispose);
+      await _pump(t, SeriesScreen(series: 'The Long Saga', library: lib));
+      await _selectSort(t, 'Order', 'title');
+      expect(find.text('A–Z'), findsOneWidget);
+      await _selectSort(t, 'A–Z', 'recent');
+      expect(find.text('Recent'), findsOneWidget);
+      await _selectSort(t, 'Recent', 'added');
+      expect(find.text('Added'), findsOneWidget);
+      await _selectSort(t, 'Added', 'order');
+      expect(find.text('Order'), findsOneWidget);
+    },
+  );
 }

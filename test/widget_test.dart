@@ -680,11 +680,20 @@ void main() {
 
       // Format section in the filter sheet.
       for (final label in ['All formats', 'EPUB', 'TXT', 'PDF', 'CBZ', 'CBR']) {
-        final chipMaterial = find
-            .ancestor(of: find.text(label), matching: find.byType(Material))
+        final chip = find
+            .ancestor(of: find.text(label), matching: find.byType(InkWell))
             .first;
-        final size = tester.getSize(chipMaterial);
-        expect(size.height, greaterThanOrEqualTo(48), reason: '$label chip');
+        final hit = tester.getSize(chip);
+        expect(
+          hit.height,
+          greaterThanOrEqualTo(48),
+          reason: '$label chip tap target',
+        );
+        expect(
+          hit.width,
+          greaterThanOrEqualTo(48),
+          reason: '$label chip tap target',
+        );
       }
     });
 

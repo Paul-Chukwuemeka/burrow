@@ -3,8 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_rust_bridge/src/platform_types/platform_types.dart'
-    as frb_platform;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -23,6 +21,7 @@ import 'services/library_service.dart';
 import 'services/system_ui.dart';
 import 'src/rust/frb_generated.dart';
 import 'theme/burrow_theme.dart';
+import 'theme/ui_text_scale.dart';
 import 'widgets/progressive_blur.dart';
 
 Future<void> main() async {
@@ -36,29 +35,29 @@ Future<void> main() async {
   // every EPUB open and OPF metadata extraction fails with
   // "flutter_rust_bridge has not been initialized".
   //
-  // The availability flag is recorded for diagnostics; there is no Dart
-  // fallback anymore (the Dart engine was retired), so a failed init surfaces
-  // FFI errors to the caller instead of bricking on a missing engine. The
-  // `.so` is currently built for Android only (Gradle `cargo-ndk` task): no
-  // iOS `.so` is packaged, so reading hard-fails on iOS until a
-  // cargokit/FFI packaging step lands.
-  // The native speech libraries are downloaded on first use. Load the Rust
-  // library from that pack when it is ready, otherwise fall back to the copy
-  // bundled in older builds.
-  final enginePaths =
-      await const MethodChannel('burrow/engine_pack')
-          .invokeMapMethod<String, String>('ensure') ??
-      const <String, String>{};
-  final rustPath = enginePaths['librust_lib_burrow.so'];
+  // The library is packaged in the APK (Gradle `cargo-ndk` task), so reading
+  // is initialized from the bundled copy and never waits on a download. The
+  // availability flag is recorded for diagnostics; there is no Dart fallback
+  // anymore (the Dart engine was retired), so a failed init surfaces FFI errors
+  // to the caller instead of bricking on a missing engine. The `.so` is built
+  // for Android only: no iOS `.so` is packaged, so reading hard-fails on iOS
+  // until a cargokit/FFI packaging step lands.
   try {
-    await RustLib.init(
-      externalLibrary:
-          rustPath != null ? frb_platform.ExternalLibrary.open(rustPath) : null,
-    );
+    await RustLib.init();
     setRustEngineAvailable(true);
   } catch (e) {
     debugPrint('Rust engine unavailable: $e');
     setRustEngineAvailable(false);
+  }
+  // The speech libraries are optional and downloaded on first launch. Asking
+  // for them after the reading engine is ready keeps a slow or offline pack
+  // server from blocking or breaking document opens.
+  try {
+    await const MethodChannel(
+      'burrow/engine_pack',
+    ).invokeMapMethod<String, String>('ensure');
+  } catch (e) {
+    debugPrint('Speech engine pack unavailable: $e');
   }
   // file_picker stages picked files in the app cache dir on Android; the OS
   // can clear that at any time, leaving every imported book pointing at a
@@ -133,9 +132,12 @@ class _BurrowAppState extends State<BurrowApp> {
     final settings = library?.settings;
 
     return MediaQuery(
-      data: MediaQuery.of(
-        context,
-      ).copyWith(textScaler: TextScaler.linear(settings?.uiTextScale ?? 1.0)),
+      data: MediaQuery.of(context).copyWith(
+        textScaler: composeTextScaler(
+          MediaQuery.textScalerOf(context),
+          settings?.uiTextScale ?? 1.0,
+        ),
+      ),
       child: MaterialApp(
         title: 'burrow',
         debugShowCheckedModeBanner: false,
@@ -143,6 +145,7 @@ class _BurrowAppState extends State<BurrowApp> {
         theme: burrowTheme(
           ColorScheme.fromSeed(seedColor: const Color(0xFF2E6E4E)),
           uiFontFamily: settings?.uiFontFamily,
+          reduceMotion: MediaQuery.disableAnimationsOf(context),
         ),
         darkTheme: burrowTheme(
           isOled
@@ -161,6 +164,7 @@ class _BurrowAppState extends State<BurrowApp> {
                   brightness: Brightness.dark,
                 ),
           uiFontFamily: settings?.uiFontFamily,
+          reduceMotion: MediaQuery.disableAnimationsOf(context),
         ),
         themeMode: library != null
             ? AppTheme.byMode(appMode!).brightness == Brightness.light
@@ -290,9 +294,9 @@ class _BurrowAppState extends State<BurrowApp> {
   Future<void> _retryStartup(BuildContext context) async {
     final home = await _buildHome(context);
     if (!context.mounted) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => home),
-    );
+    Navigator.of(
+      context,
+    ).pushReplacement(MaterialPageRoute(builder: (_) => home));
   }
 
   Future<void> _resetLibrary(BuildContext context) async {
@@ -306,11 +310,10 @@ class _BurrowAppState extends State<BurrowApp> {
     // Also clear the PDF plugin cache so a corrupt cache can't block startup.
     final home = await _buildHome(context);
     if (!context.mounted) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => home),
-    );
+    Navigator.of(
+      context,
+    ).pushReplacement(MaterialPageRoute(builder: (_) => home));
   }
-
 }
 
 /// Shown when startup initialization fails instead of leaving the splash

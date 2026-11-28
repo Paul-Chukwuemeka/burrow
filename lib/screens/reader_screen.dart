@@ -4,6 +4,9 @@ import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../theme/breakpoints.dart';
+import '../theme/component_tokens.dart';
+import '../theme/burrow_tokens.dart';
 import '../theme/motion.dart';
 import '../theme/touch_target.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -363,9 +366,12 @@ class ReaderScreenState extends State<ReaderScreen>
           : null,
     );
     unawaited(
-      _readAloud.listVoices().then((voices) {
-        if (mounted) setState(() => _readAloudVoices = voices);
-      }).catchError((_) {}),
+      _readAloud
+          .listVoices()
+          .then((voices) {
+            if (mounted) setState(() => _readAloudVoices = voices);
+          })
+          .catchError((_) {}),
     );
     _neuralTts = NeuralTtsPlatform();
     unawaited(_refreshNeuralVoices());
@@ -1005,8 +1011,7 @@ class ReaderScreenState extends State<ReaderScreen>
       '${viewport.width}x${viewport.height}|${style.fontSize}|'
       '${style.height}|${style.fontFamily}|${scaler.scale(10)}|'
       '${_settings.textJustification.name}|${_settings.horizontalMargin}|'
-      '${_settings.respectCssStyles}|${_settings.overrideCssFontSize}|'
-      '${_settings.overrideCssFontFamily}|${_settings.overrideCssColor}';
+      '${_settings.respectCssStyles}';
 
   Paginator _emptyPaginator() => Paginator.paginate(
     text: '',
@@ -2325,12 +2330,17 @@ class ReaderScreenState extends State<ReaderScreen>
     } else if (_isComic) {
       body = _buildComic(theme);
     } else {
-      body = _buildReflowable(context, theme);
+      // Keep the running text at a readable measure on large windows
+      // instead of stretching lines across the full display.
+      body = Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kReaderMeasureMaxWidth),
+          child: _buildReflowable(context, theme),
+        ),
+      );
     }
     return Theme(
-      data: Theme.of(context).copyWith(
-        colorScheme: readerColorScheme(theme),
-      ),
+      data: Theme.of(context).copyWith(colorScheme: readerColorScheme(theme)),
       child: Scaffold(
         backgroundColor: theme.background,
         body: Focus(
@@ -2451,7 +2461,11 @@ class ReaderScreenState extends State<ReaderScreen>
     final ok = await _neuralTts.downloadVoice(id);
     await _refreshNeuralVoices();
     if (!ok && mounted) {
-      BurrowToast.show(context, 'Could not download this voice', centered: true);
+      BurrowToast.show(
+        context,
+        'Could not download this voice',
+        centered: true,
+      );
     }
     return ok;
   }
@@ -2639,8 +2653,8 @@ class ReaderScreenState extends State<ReaderScreen>
               color: theme.background,
               child: Center(
                 child: CircularProgressIndicator(
-                    color: readerColorScheme(theme).primary,
-                  ),
+                  color: readerColorScheme(theme).primary,
+                ),
               ),
             ),
           ),
@@ -2714,7 +2728,11 @@ class ReaderScreenState extends State<ReaderScreen>
 
   Widget _buildComic(ReaderTheme theme) {
     if (_comicCtrl.comicLoading) {
-      return Center(child: CircularProgressIndicator(color: readerColorScheme(theme).primary));
+      return Center(
+        child: CircularProgressIndicator(
+          color: readerColorScheme(theme).primary,
+        ),
+      );
     }
     if (_comicCtrl.comicError != null) {
       return _ErrorView(
@@ -3017,7 +3035,9 @@ class ReaderScreenState extends State<ReaderScreen>
             LinearProgressIndicator(
               value: progress > 0 ? progress : null,
               backgroundColor: theme.muted.withValues(alpha: 0.2),
-              valueColor: AlwaysStoppedAnimation(readerColorScheme(theme).primary),
+              valueColor: AlwaysStoppedAnimation(
+                readerColorScheme(theme).primary,
+              ),
             ),
             const SizedBox(height: 16),
             Text(
@@ -3038,9 +3058,7 @@ class ReaderScreenState extends State<ReaderScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircularProgressIndicator(
-                    color: readerColorScheme(theme).primary,
-                  ),
+            CircularProgressIndicator(color: readerColorScheme(theme).primary),
             const SizedBox(height: 16),
             Text(
               'Opening book…',
@@ -3627,11 +3645,11 @@ class ReaderScreenState extends State<ReaderScreen>
       bottom: 24,
       child: Material(
         color: readerColorScheme(theme).surfaceContainerLow,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: Burrow.r(BurrowComponents.card),
         elevation: 6,
         child: InkWell(
           onTap: () => _goToIssue(next),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: Burrow.r(BurrowComponents.card),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
             child: Row(
@@ -3682,9 +3700,9 @@ class ReaderScreenState extends State<ReaderScreen>
 
   int _stepForBrightness(double brightness) {
     final clamped = brightness.clamp(kMinBrightness, 1.0);
-    final step = (((clamped - kMinBrightness) / (1 - kMinBrightness)) *
-            _brightnessSteps)
-        .round();
+    final step =
+        (((clamped - kMinBrightness) / (1 - kMinBrightness)) * _brightnessSteps)
+            .round();
     if (step < 0) return 0;
     if (step > _brightnessSteps) return _brightnessSteps;
     return step;
@@ -3859,21 +3877,24 @@ class ReaderScreenState extends State<ReaderScreen>
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      GestureDetector(
-                        onTap: _toggleBrightnessMode,
-                        child: Icon(
-                          _settings.brightness == null
-                              ? Icons.brightness_auto
-                              : Icons.brightness_low,
-                          color: theme.muted,
-                          size: 20,
+                      withMinTouchTarget(
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _toggleBrightnessMode,
+                          child: Icon(
+                            _settings.brightness == null
+                                ? Icons.brightness_auto
+                                : Icons.brightness_low,
+                            color: theme.muted,
+                            size: 20,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 2),
                       Expanded(
                         child: PageScrubber(
                           value: _stepForBrightness(
@@ -3899,18 +3920,25 @@ class ReaderScreenState extends State<ReaderScreen>
                               '${(_brightnessForStep(step) * 100).round()}% brightness',
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      SizedBox(
-                        width: 44,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: _toggleBrightnessMode,
-                          child: Text(
-                            _settings.brightness == null
-                                ? 'Auto'
-                                : '${((_settings.brightness ?? 1.0) * 100).round()}%',
-                            style: TextStyle(fontSize: 12, color: theme.muted),
-                            textAlign: TextAlign.center,
+                      const SizedBox(width: 2),
+                      withMinTouchTarget(
+                        SizedBox(
+                          width: 48,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: _toggleBrightnessMode,
+                            child: Center(
+                              child: Text(
+                                _settings.brightness == null
+                                    ? 'Auto'
+                                    : '${((_settings.brightness ?? 1.0) * 100).round()}%',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: theme.muted,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -3968,7 +3996,10 @@ class ReaderScreenState extends State<ReaderScreen>
                             size: 22,
                           ),
                           tooltip: 'Previous issue',
-                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(
+                            minWidth: kMinTouchTarget,
+                            minHeight: kMinTouchTarget,
+                          ),
                           onPressed: prevIssue == null
                               ? null
                               : () => _goToIssue(prevIssue),
@@ -3980,7 +4011,10 @@ class ReaderScreenState extends State<ReaderScreen>
                             size: 22,
                           ),
                           tooltip: 'Next issue',
-                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(
+                            minWidth: kMinTouchTarget,
+                            minHeight: kMinTouchTarget,
+                          ),
                           onPressed: nextIssue == null
                               ? null
                               : () => _goToIssue(nextIssue),
@@ -4662,7 +4696,9 @@ class _PageContentState extends State<_PageContent> {
             ),
             child: CustomPaint(
               size: const Size(handleWidth, handleHeight),
-              painter: _SelectionHandlePainter(color: readerColorScheme(widget.theme).primary),
+              painter: _SelectionHandlePainter(
+                color: readerColorScheme(widget.theme).primary,
+              ),
             ),
           ),
         ),

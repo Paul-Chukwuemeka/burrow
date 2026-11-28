@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../models/library_enums.dart';
-import '../theme/burrow_tokens.dart';
 import '../theme/motion.dart';
 import 'library_filter_widgets.dart';
 
 class BurrowHeader extends StatelessWidget {
   const BurrowHeader({
+    super.key,
     required this.tab,
     required this.onTabChanged,
     this.activeFilterCount = 0,
@@ -18,6 +18,7 @@ class BurrowHeader extends StatelessWidget {
     this.onSearch,
     this.onArchive,
     this.archiveCount = 0,
+    this.showTabs = true,
   });
 
   final LibraryTab tab;
@@ -31,6 +32,11 @@ class BurrowHeader extends StatelessWidget {
   final VoidCallback? onSearch;
   final VoidCallback? onArchive;
   final int archiveCount;
+
+  /// Whether the header owns the Books/Authors/Collections tabs. Adaptive
+  /// rail layouts turn this off and put the destinations in a navigation
+  /// rail instead.
+  final bool showTabs;
 
   @override
   Widget build(BuildContext context) {
@@ -110,33 +116,36 @@ class BurrowHeader extends StatelessWidget {
             ],
           ),
       ],
-      bottom: TabBar(
-        onTap: (i) => onTabChanged(LibraryTab.values[i]),
-        tabs: const [
-          Tab(text: 'Books'),
-          Tab(text: 'Authors'),
-          Tab(text: 'Collections'),
-        ],
-        labelColor: scheme.primary,
-        unselectedLabelColor: scheme.onSurfaceVariant,
-        indicatorColor: scheme.primary,
-        indicatorSize: TabBarIndicatorSize.label,
-        labelStyle: const TextStyle(
-          fontWeight: FontWeight.w700,
-          fontSize: 14,
-          letterSpacing: 0.2,
-        ),
-        unselectedLabelStyle: const TextStyle(
-          fontWeight: FontWeight.w600,
-          fontSize: 14,
-        ),
-      ),
+      bottom: showTabs
+          ? TabBar(
+              onTap: (i) => onTabChanged(LibraryTab.values[i]),
+              tabs: const [
+                Tab(text: 'Books'),
+                Tab(text: 'Authors'),
+                Tab(text: 'Collections'),
+              ],
+              labelColor: scheme.primary,
+              unselectedLabelColor: scheme.onSurfaceVariant,
+              indicatorColor: scheme.primary,
+              indicatorSize: TabBarIndicatorSize.label,
+              labelStyle: const TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 14,
+                letterSpacing: 0.2,
+              ),
+              unselectedLabelStyle: const TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+              ),
+            )
+          : null,
     );
   }
 }
 
 class FabMenuItem extends StatelessWidget {
   const FabMenuItem({
+    super.key,
     required this.icon,
     required this.label,
     required this.scheme,

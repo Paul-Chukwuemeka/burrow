@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Builds one downloadable native-library pack per ABI.
 #
-# The three big libraries are left out of the APK and fetched on first neural
-# use. The small onnxruntime4j_jni wrapper stays in the APK so the Java API can
-# still bind to its native methods.
+# The two speech libraries are left out of the APK and fetched on first neural
+# use. The Rust content engine stays in the APK so reading never depends on the
+# download. The small onnxruntime4j_jni wrapper stays in the APK too, so the
+# Java API can still bind to its native methods.
 set -euo pipefail
 
 project_root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -24,7 +25,6 @@ apk_dir = Path(sys.argv[1])
 out_dir = Path(sys.argv[2])
 version = int(sys.argv[3])
 libs = [
-    "librust_lib_burrow.so",
     "libsherpa-onnx-jni.so",
     "libonnxruntime.so",
 ]

@@ -24,7 +24,6 @@ void main() {
               onNowReading: () {},
               onRateChanged: (_) {},
               onPitchChanged: (_) {},
-              onVoiceChanged: (_) {},
               onSleepTimerChanged: (_) {},
             ),
           ),

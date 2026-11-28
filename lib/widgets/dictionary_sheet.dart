@@ -3,6 +3,8 @@ import 'package:lexicor/lexicor.dart';
 
 import '../models/reader_settings.dart';
 import '../services/dictionary_service.dart';
+import '../theme/burrow_tokens.dart';
+import '../theme/component_tokens.dart';
 
 /// Bottom sheet that displays a word's dictionary definition.
 abstract final class DictionarySheet {
@@ -226,7 +228,7 @@ class _DictionaryContentState extends State<_DictionaryContent> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: accent.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(8),
+                                  borderRadius: Burrow.r(BurrowComponents.chip),
                                 ),
                                 child: Text(
                                   syn,

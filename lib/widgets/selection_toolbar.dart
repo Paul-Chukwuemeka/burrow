@@ -32,63 +32,57 @@ class SelectionToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // A single row keeps every action visible in reading order; when it will
-    // not fit (small phones) it scales down proportionally instead of
-    // scrolling actions out of reach.
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (singleWord) ...[
-            _toolbarButton(
-              label: 'Define',
-              icon: Icons.menu_book_outlined,
-              onTap: onDefine,
-            ),
-            _toolbarDivider(),
-          ],
+    // Every action keeps its full 48dp target. When the row does not fit
+    // (small phones with the read-aloud actions), it wraps onto another line
+    // instead of scaling the whole toolbar down below the touch minimum.
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (singleWord) ...[
           _toolbarButton(
-            label: 'Copy',
-            icon: Icons.copy_outlined,
-            onTap: onCopy,
+            label: 'Define',
+            icon: Icons.menu_book_outlined,
+            onTap: onDefine,
           ),
           _toolbarDivider(),
-          _toolbarButton(
-            label: 'Share',
-            icon: Icons.share_outlined,
-            onTap: onShare,
-          ),
-          _toolbarDivider(),
-          if (onReadFromHere != null) ...[
-            _toolbarButton(
-              label: 'Read from here',
-              icon: Icons.play_arrow_rounded,
-              onTap: onReadFromHere!,
-            ),
-            _toolbarDivider(),
-          ],
-          if (onReadSelection != null) ...[
-            _toolbarButton(
-              label: 'Read selection',
-              icon: Icons.record_voice_over_outlined,
-              onTap: onReadSelection!,
-            ),
-            _toolbarDivider(),
-          ],
-          _toolbarButton(
-            label: 'Highlight',
-            icon: Icons.highlight_outlined,
-            onTap: onHighlight,
-          ),
-          _toolbarDivider(),
-          _toolbarButton(
-            label: 'Note',
-            icon: Icons.sticky_note_2_outlined,
-            onTap: onNote,
-          ),
         ],
-      ),
+        _toolbarButton(label: 'Copy', icon: Icons.copy_outlined, onTap: onCopy),
+        _toolbarDivider(),
+        _toolbarButton(
+          label: 'Share',
+          icon: Icons.share_outlined,
+          onTap: onShare,
+        ),
+        _toolbarDivider(),
+        if (onReadFromHere != null) ...[
+          _toolbarButton(
+            label: 'Read from here',
+            icon: Icons.play_arrow_rounded,
+            onTap: onReadFromHere!,
+          ),
+          _toolbarDivider(),
+        ],
+        if (onReadSelection != null) ...[
+          _toolbarButton(
+            label: 'Read selection',
+            icon: Icons.record_voice_over_outlined,
+            onTap: onReadSelection!,
+          ),
+          _toolbarDivider(),
+        ],
+        _toolbarButton(
+          label: 'Highlight',
+          icon: Icons.highlight_outlined,
+          onTap: onHighlight,
+        ),
+        _toolbarDivider(),
+        _toolbarButton(
+          label: 'Note',
+          icon: Icons.sticky_note_2_outlined,
+          onTap: onNote,
+        ),
+      ],
     );
   }
 
@@ -100,6 +94,9 @@ class SelectionToolbar extends StatelessWidget {
     return IconButton(
       tooltip: label,
       icon: Icon(icon, color: theme.text),
+      constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+      padding: EdgeInsets.zero,
+      visualDensity: VisualDensity.standard,
       onPressed: onTap,
     );
   }

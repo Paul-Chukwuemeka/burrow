@@ -5,6 +5,7 @@ import '../models/book.dart';
 import '../theme/burrow_tokens.dart';
 import '../utils/book_title.dart';
 import 'book_cover.dart';
+import 'book_grid.dart';
 import 'progress_bar.dart';
 
 /// Grid card for a single book. Mirrors the library screen's `_BookTile`.
@@ -48,12 +49,9 @@ class BookCard extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(borderRadius: Burrow.r(Burrow.shapeMd)),
             child: Material(
-              color: scheme.surfaceContainerLow,
+              color: scheme.surfaceContainerHighest,
               shape: RoundedSuperellipseBorder(
                 borderRadius: Burrow.r(Burrow.shapeMd),
-                side: BorderSide(
-                  color: scheme.outlineVariant.withValues(alpha: 0.5),
-                ),
               ),
               clipBehavior: Clip.hardEdge,
               child: InkWell(
@@ -62,24 +60,29 @@ class BookCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(child: _CoverArea(book: book, selected: selected)),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
-                      child: MediaQuery(
-                        data: MediaQuery.of(
-                          context,
-                        ).copyWith(textScaler: TextScaler.noScaling),
+                    Expanded(
+                      child: _CoverArea(book: book, selected: selected),
+                    ),
+                    // The grid delegate reserves one fixed text block per
+                    // tile. Hold that height here so the cover keeps its 2:3
+                    // frame regardless of author, title lines or status.
+                    // Grow the block with the system text scale so large text
+                    // still fits without overflowing the tile.
+                    SizedBox(
+                      height:
+                          kBookGridTextBlock *
+                          MediaQuery.textScalerOf(context).scale(1.0),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            SizedBox(
-                              height: 16,
-                              child: Text(
-                                book.displayTitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: titleStyle,
-                              ),
+                            Text(
+                              book.displayTitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: titleStyle,
                             ),
                             if (book.author.isNotEmpty)
                               Padding(
@@ -96,12 +99,9 @@ class BookCard extends StatelessWidget {
                                 ),
                               ),
                             const SizedBox(height: 2),
-                            SizedBox(
-                              height: 13,
-                              child: subtitle != null
-                                  ? _SubtitleLine(text: subtitle!)
-                                  : _StatusLine(book: book),
-                            ),
+                            subtitle != null
+                                ? _SubtitleLine(text: subtitle!)
+                                : _StatusLine(book: book),
                           ],
                         ),
                       ),
@@ -162,12 +162,9 @@ class BookListCard extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(borderRadius: Burrow.r(Burrow.shapeMd)),
             child: Material(
-              color: scheme.surfaceContainerLow,
+              color: scheme.surfaceContainerHighest,
               shape: RoundedSuperellipseBorder(
                 borderRadius: Burrow.r(Burrow.shapeMd),
-                side: BorderSide(
-                  color: scheme.outlineVariant.withValues(alpha: 0.5),
-                ),
               ),
               clipBehavior: Clip.hardEdge,
               child: InkWell(
@@ -192,50 +189,36 @@ class BookListCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: SizedBox(
-                          height: 132,
-                          child: MediaQuery(
-                            data: MediaQuery.of(
-                              context,
-                            ).copyWith(textScaler: TextScaler.noScaling),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      book.displayTitle,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: titleStyle,
-                                    ),
-                                    const SizedBox(height: 2),
-                                    if (book.author.isNotEmpty)
-                                      Text(
-                                        book.author,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: metaStyle,
-                                      ),
-                                    const SizedBox(height: 3),
-                                    Text(formatLabel, style: metaStyle),
-                                  ],
-                                ),
-                                if (book.showProgress) ...[
-                                  const SizedBox(height: 6),
-                                  SegmentedProgressBar(
-                                    value: book.progress,
-                                    track: scheme.surfaceContainerHighest,
-                                    fill: scheme.primary,
-                                    height: 4,
-                                  ),
-                                  const SizedBox(height: 6),
-                                ],
-                              ],
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              book.displayTitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: titleStyle,
                             ),
-                          ),
+                            const SizedBox(height: 2),
+                            if (book.author.isNotEmpty)
+                              Text(
+                                book.author,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: metaStyle,
+                              ),
+                            const SizedBox(height: 3),
+                            Text(formatLabel, style: metaStyle),
+                            if (book.showProgress) ...[
+                              const SizedBox(height: 6),
+                              SegmentedProgressBar(
+                                value: book.progress,
+                                track: scheme.surfaceContainerHighest,
+                                fill: scheme.primary,
+                                height: 4,
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ],
@@ -463,16 +446,21 @@ class _PressableScaleState extends State<PressableScale> {
   @override
   Widget build(BuildContext context) {
     return Listener(
-      onPointerDown: (_) => setState(() => _down = true),
-      onPointerUp: (_) => setState(() => _down = false),
-      onPointerCancel: (_) => setState(() => _down = false),
+      // A pointer sequence can outlive its widget if the tree changes
+      // mid-gesture; never call setState on a disposed state.
+      onPointerDown: (_) {
+        if (mounted) setState(() => _down = true);
+      },
+      onPointerUp: (_) {
+        if (mounted) setState(() => _down = false);
+      },
+      onPointerCancel: (_) {
+        if (mounted) setState(() => _down = false);
+      },
       child: AnimatedScale(
         scale: _down ? 0.96 : 1,
-        duration: motionDuration(
-          context,
-          Duration(milliseconds: _down ? 90 : 220),
-        ),
-        curve: _down ? Curves.easeOut : Curves.easeOutBack,
+        duration: motionDuration(context, MotionTokens.spatialFast),
+        curve: _down ? MotionTokens.spatialCurve : Curves.easeOutBack,
         child: widget.child,
       ),
     );

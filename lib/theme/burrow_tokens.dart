@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../models/book.dart';
+import 'feature_tokens.dart';
+import 'reference_tokens.dart';
 
 /// burrow design tokens — Material 3 Expressive.
 ///
@@ -8,7 +10,7 @@ import '../models/book.dart';
 /// screens stay coherent instead of drifting into uniform radii everywhere.
 abstract final class Burrow {
   /// Brand green from the splash screen. Carries through onboarding.
-  static const Color brandGreen = Color(0xFF2E6E4E);
+  static const Color brandGreen = BurrowReference.brandGreen;
 
   // -- Onboarding ------------------------------------------------------------
   ///
@@ -16,12 +18,14 @@ abstract final class Burrow {
   /// previews Dark or OLED inside the theme step. These tokens keep the
   /// cream page, ink, and cards independent of the app theme so system bars
   /// and the progress ring cannot flip under the user.
-  static const Color onboardingSurface = Color(0xFFF4F6F1);
-  static const Color onboardingInk = Colors.black;
-  static const Color onboardingInkMuted = Color(0xB3000000);
-  static const Color onboardingCard = Color(0xFFEDF1EA);
-  static const Color onboardingCardSelected = Color(0xFFE3EBE4);
-  static const Color onboardingCardBorder = Color(0x242E6E4E);
+  static const Color onboardingSurface = BurrowReference.onboardingSurface;
+  static const Color onboardingInk = BurrowReference.onboardingInk;
+  static const Color onboardingInkMuted = BurrowReference.onboardingInkMuted;
+  static const Color onboardingCard = BurrowReference.onboardingCard;
+  static const Color onboardingCardSelected =
+      BurrowReference.onboardingCardSelected;
+  static const Color onboardingCardBorder =
+      BurrowReference.onboardingCardBorder;
 
   // -- Shape scale (deliberately non-uniform across component classes) ------
   /// Extra-small: progress-bar tracks, format badges, small pills.
@@ -58,39 +62,13 @@ abstract final class Burrow {
 
   // -- Format tonal roles -----------------------------------------------------
   ///
-  /// Badges are tonal chips keyed to the earthy palette, not flat black
-  /// rectangles. EPUB rides the brand's green container; TXT and PDF get
-  /// sibling ochre/clay pairs tuned for AA contrast in both modes.
+  /// Delegates to [BurrowFeature] so the raw badge values live in the
+  /// reference layer. Kept here because most call sites already ask Burrow
+  /// for the tonal pair.
   static (Color bg, Color fg) formatTonal(
     ColorScheme scheme,
     BookFormat format,
-  ) => switch (format) {
-    BookFormat.epub => (scheme.primaryContainer, scheme.onPrimaryContainer),
-    BookFormat.txt => (
-      scheme.brightness == Brightness.light
-          ? const Color(0xFFFFE3BC)
-          : const Color(0xFF503B14),
-      scheme.brightness == Brightness.light
-          ? const Color(0xFF5A421A)
-          : const Color(0xFFFFDDA4),
-    ),
-    BookFormat.pdf => (
-      scheme.brightness == Brightness.light
-          ? const Color(0xFFFFDACF)
-          : const Color(0xFF5A2117),
-      scheme.brightness == Brightness.light
-          ? const Color(0xFF66241A)
-          : const Color(0xFFFFB5A1),
-    ),
-    BookFormat.cbz || BookFormat.cbr => (
-      scheme.brightness == Brightness.light
-          ? const Color(0xFFE8D5F5)
-          : const Color(0xFF3B1F54),
-      scheme.brightness == Brightness.light
-          ? const Color(0xFF5A2D82)
-          : const Color(0xFFD4B8F0),
-    ),
-  };
+  ) => BurrowFeature.formatTonal(scheme, format);
 }
 
 /// Material 3 type scale, in sp.

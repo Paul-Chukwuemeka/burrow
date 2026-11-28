@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+
+import 'chip_motion_group.dart';
 import '../theme/touch_target.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -43,11 +45,17 @@ class SearchField extends StatelessWidget {
           fillColor: scheme.surfaceContainerHighest,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(vertical: 14),
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
+          border: OutlineInputBorder(
+            borderRadius: Burrow.r(Burrow.shapeLg),
+            borderSide: BorderSide.none,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: Burrow.r(Burrow.shapeLg),
+            borderSide: BorderSide.none,
+          ),
           focusedBorder: OutlineInputBorder(
             borderRadius: Burrow.r(Burrow.shapeLg),
-            borderSide: BorderSide(color: scheme.primary, width: 2),
+            borderSide: BorderSide.none,
           ),
         ),
       ),
@@ -235,9 +243,7 @@ class FilterSheetState extends State<FilterSheet> {
               children: [
                 FilterSection(
                   label: 'Reading status',
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                  child: ChipMotionGroup(
                     children: [
                       PillChip(
                         label: 'All',
@@ -277,9 +283,7 @@ class FilterSheetState extends State<FilterSheet> {
                 const SizedBox(height: 24),
                 FilterSection(
                   label: 'Format',
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                  child: ChipMotionGroup(
                     children: [
                       PillChip(
                         label: 'All formats',
@@ -315,9 +319,7 @@ class FilterSheetState extends State<FilterSheet> {
                         for (final g in sortedGenres)
                           PillChip(
                             label: g,
-                            selected:
-                                _genre?.toLowerCase() ==
-                                g.toLowerCase(),
+                            selected: _genre?.toLowerCase() == g.toLowerCase(),
                             onTap: () => setState(() {
                               _genre = g;
                               widget.onGenreChanged(g);
@@ -404,8 +406,7 @@ class _CollapsibleChipWrapState extends State<_CollapsibleChipWrap> {
           child: _MeasuredClampWrap(
             clampHeight: _expanded ? double.infinity : _chipThreeLines,
             onNaturalHeight: _onNaturalHeight,
-            child: Wrap(
-              spacing: 8,
+            child: ChipMotionGroup(
               runSpacing: _chipRunSpacing,
               children: widget.children,
             ),
@@ -419,20 +420,20 @@ class _CollapsibleChipWrapState extends State<_CollapsibleChipWrap> {
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: _toggle,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  _expanded ? 'Show less' : 'Show more',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: Theme.of(context).colorScheme.primary,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _expanded ? 'Show less' : 'Show more',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -456,7 +457,10 @@ class _MeasuredClampWrap extends SingleChildRenderObjectWidget {
       _RenderMeasuredClamp(clampHeight, onNaturalHeight);
 
   @override
-  void updateRenderObject(BuildContext context, covariant _RenderMeasuredClamp renderObject) {
+  void updateRenderObject(
+    BuildContext context,
+    covariant _RenderMeasuredClamp renderObject,
+  ) {
     renderObject
       ..clampHeight = clampHeight
       ..onNaturalHeight = onNaturalHeight;
@@ -490,7 +494,10 @@ class _RenderMeasuredClamp extends RenderProxyBox {
     }
     // Lay out the child without a height limit so overflow past the clamp is
     // measurable, then clamp this render object's own height for display.
-    child.layout(constraints.copyWith(maxHeight: double.infinity), parentUsesSize: true);
+    child.layout(
+      constraints.copyWith(maxHeight: double.infinity),
+      parentUsesSize: true,
+    );
     size = constraints.constrain(
       Size(child.size.width, math.min(child.size.height, clampHeight)),
     );

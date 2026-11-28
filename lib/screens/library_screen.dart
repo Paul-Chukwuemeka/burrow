@@ -14,6 +14,7 @@ import '../services/library_service.dart';
 import '../services/scan_service.dart';
 import '../services/dictionary_router.dart';
 import '../services/share_intent_service.dart';
+import '../theme/breakpoints.dart';
 import '../theme/burrow_tokens.dart';
 import '../theme/touch_target.dart';
 import '../theme/motion.dart';
@@ -23,6 +24,7 @@ import '../utils/file_size.dart';
 import '../widgets/book_card.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/book_grid.dart';
+import '../widgets/book_supporting_pane.dart';
 import '../widgets/library_filter_widgets.dart';
 import '../widgets/library_header.dart';
 import '../widgets/library_sheet_widgets.dart';
@@ -30,6 +32,7 @@ import '../widgets/library_state_widgets.dart';
 import '../widgets/library_tile_widgets.dart';
 import '../widgets/pill_chip.dart';
 import '../widgets/progressive_blur.dart';
+import '../widgets/sort_popup.dart';
 import '../widgets/toast.dart';
 import '../widgets/dispose_on_unmount.dart';
 import 'archive_screen.dart';
@@ -123,6 +126,7 @@ typedef ScanDeviceFn = Future<List<String>> Function({Set<String> knownPaths});
 class _LibraryScreenState extends State<LibraryScreen>
     with WidgetsBindingObserver {
   bool _busy = false;
+  bool _importing = false;
   bool _fabOpen = false;
   bool _searchOpen = false;
 
@@ -133,8 +137,30 @@ class _LibraryScreenState extends State<LibraryScreen>
   String _query = '';
   Set<BookFormat> _formatFilters = {};
   SortMode _sort = SortMode.recent;
+
+  /// Sort direction. Descending is the default for Recent and Added, and it
+  /// keeps the popup's order card meaningful for A–Z too.
+  bool _descending = true;
+
+  /// Anchor for the sort popup. The chip owns the key so the popup can line up
+  /// with its top-right corner.
+  final GlobalKey _sortChipKey = GlobalKey();
   late LayoutMode _layout;
   LibraryTab _tab = LibraryTab.books;
+
+  /// Expanded-layout supporting pane, keyed by book id so edits and deletes
+  /// flow through the live library list.
+  String? _previewBookId;
+
+  Book? get _previewBook {
+    final id = _previewBookId;
+    if (id == null) return null;
+    for (final book in widget.library.activeBooks) {
+      if (book.id == id) return book;
+    }
+    return null;
+  }
+
   _ReadingStatus _statusFilter = _ReadingStatus.all;
   String? _genreFilter;
   String? _seriesFilter;
@@ -160,7 +186,9 @@ class _LibraryScreenState extends State<LibraryScreen>
   late final _selection = BookSelection();
 
   void _onSelectionChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    if (_fabOpen && _selection.isSelecting) _fabOpen = false;
+    setState(() {});
   }
 
   @override
@@ -297,6 +325,8 @@ class _LibraryScreenState extends State<LibraryScreen>
           orElse: () => SortMode.recent,
         );
       }
+      final descending = data['descending'];
+      if (descending is bool) _descending = descending;
       final statusName = data['status'] as String?;
       if (statusName != null) {
         _statusFilter = _ReadingStatus.values.firstWhere(
@@ -322,6 +352,7 @@ class _LibraryScreenState extends State<LibraryScreen>
   void _saveFilters() {
     widget.library.saveFilters(
       sort: _sort.name,
+      descending: _descending,
       status: _statusFilter.name,
       genre: _genreFilter,
       series: _seriesFilter,
@@ -329,11 +360,48 @@ class _LibraryScreenState extends State<LibraryScreen>
     );
   }
 
-  String get _sortLabel => switch (_sort) {
+  String _sortLabelFor(SortMode mode) => switch (mode) {
     SortMode.recent => 'Recent',
     SortMode.added => 'Added',
     SortMode.title => 'A–Z',
   };
+
+  IconData _sortIconFor(SortMode mode) => switch (mode) {
+    SortMode.recent => Icons.history_rounded,
+    SortMode.added => Icons.calendar_today_rounded,
+    SortMode.title => Icons.sort_by_alpha_rounded,
+  };
+
+  String get _sortLabel => _sortLabelFor(_sort);
+
+  /// Opens the anchored sort popup below the sort chip.
+  ///
+  /// Picking a field closes the popup. Toggling the order applies at once and
+  /// keeps the popup open, so the user can try both directions.
+  Future<void> _showSortMenu() async {
+    await showSortPopup<SortMode>(
+      context: context,
+      anchorKey: _sortChipKey,
+      selected: _sort,
+      descending: _descending,
+      options: [
+        for (final mode in SortMode.values)
+          SortOption(
+            value: mode,
+            label: _sortLabelFor(mode),
+            icon: _sortIconFor(mode),
+          ),
+      ],
+      onSelected: (mode) {
+        setState(() => _sort = mode);
+        _saveFilters();
+      },
+      onDescendingChanged: (descending) {
+        setState(() => _descending = descending);
+        _saveFilters();
+      },
+    );
+  }
 
   int get _activeFilterCount {
     var count = _formatFilters.length;
@@ -409,7 +477,7 @@ class _LibraryScreenState extends State<LibraryScreen>
         : null;
     final missingCount = widget.library.missingActiveIds.length;
     final key =
-        '$_formatFilters:$_statusFilter:$_genreFilter:$_seriesFilter:$_query:$_sort:${widget.library.activeBooks.length}:${settings.scanMode.index}:$folderScope:$missingCount';
+        '$_formatFilters:$_statusFilter:$_genreFilter:$_seriesFilter:$_query:$_sort:$_descending:${widget.library.activeBooks.length}:${settings.scanMode.index}:$folderScope:$missingCount';
     if (_cacheKey == key && _cachedVisibleBooks != null) {
       return _cachedVisibleBooks!;
     }
@@ -459,14 +527,24 @@ class _LibraryScreenState extends State<LibraryScreen>
 
     switch (_sort) {
       case SortMode.recent:
-        break;
+        // [LibraryService.sorted] is recent-first, so only the ascending
+        // direction needs work.
+        if (!_descending) books = books.reversed.toList();
       case SortMode.added:
-        books.sort((a, b) => b.addedAt.compareTo(a.addedAt));
+        books.sort(
+          (a, b) => _descending
+              ? b.addedAt.compareTo(a.addedAt)
+              : a.addedAt.compareTo(b.addedAt),
+        );
       case SortMode.title:
         books.sort(
-          (a, b) => a.displayTitle.toLowerCase().compareTo(
-            b.displayTitle.toLowerCase(),
-          ),
+          (a, b) => _descending
+              ? b.displayTitle.toLowerCase().compareTo(
+                  a.displayTitle.toLowerCase(),
+                )
+              : a.displayTitle.toLowerCase().compareTo(
+                  b.displayTitle.toLowerCase(),
+                ),
         );
     }
 
@@ -527,6 +605,16 @@ class _LibraryScreenState extends State<LibraryScreen>
   }
 
   Future<void> _openBookInfo(Book book, {String? heroTag}) async {
+    // Expanded windows keep the library visible and show the book in a
+    // supporting pane. Compact and medium windows keep the pushed route.
+    if (MediaQuery.sizeOf(context).width >= kSupportingPaneMinWidth) {
+      setState(() => _previewBookId = book.id);
+      return;
+    }
+    await _pushBookInfo(book, heroTag: heroTag);
+  }
+
+  Future<void> _pushBookInfo(Book book, {String? heroTag}) async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => BookInfoScreen(
@@ -537,6 +625,10 @@ class _LibraryScreenState extends State<LibraryScreen>
       ),
     );
     if (mounted) setState(() {});
+  }
+
+  void _closePreview() {
+    if (_previewBookId != null) setState(() => _previewBookId = null);
   }
 
   Future<void> _pickFile() async {
@@ -558,7 +650,7 @@ class _LibraryScreenState extends State<LibraryScreen>
       if (picked == null || picked.isEmpty) return;
       folder = picked;
     }
-    await _runScan(widget.scanFolder(folder, knownPaths: _knownPaths()));
+    await _runScan(() => widget.scanFolder(folder, knownPaths: _knownPaths()));
   }
 
   Future<void> _scanDevice() async {
@@ -567,7 +659,7 @@ class _LibraryScreenState extends State<LibraryScreen>
       _snack('Storage permission is required to scan the device');
       return;
     }
-    await _runScan(widget.scanDevice(knownPaths: _knownPaths()));
+    await _runScan(() => widget.scanDevice(knownPaths: _knownPaths()));
   }
 
   /// Runs the scan type chosen in Settings.
@@ -607,19 +699,22 @@ class _LibraryScreenState extends State<LibraryScreen>
         } else {
           // Quiet rescan; skipped when permission was previously denied.
           if (!await ScanService.hasScanPermission()) return;
-          await _runScan(widget.scanDevice(knownPaths: _knownPaths()));
+          await _runScan(() => widget.scanDevice(knownPaths: _knownPaths()));
         }
       case ScanMode.folder:
         final folder = widget.library.settings.scanFolder;
         if (folder.isNotEmpty) {
-          await _runScan(widget.scanFolder(folder, knownPaths: _knownPaths()));
+          await _runScan(
+            () => widget.scanFolder(folder, knownPaths: _knownPaths()),
+          );
         }
     }
   }
 
   Set<String> _knownPaths() => widget.library.books.map((b) => b.path).toSet();
 
-  Future<void> _runScan(Future<List<String>> scan) async {
+  Future<void> _runScan(Future<List<String>> Function() scan) async {
+    if (_busy) return; // One scan at a time; a second press is a no-op.
     setState(() {
       _busy = true;
       _fabOpen = false;
@@ -632,7 +727,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     try {
       final (paths, added, failed) = await BookImporter.runScan(
         widget.library,
-        scan,
+        scan(),
         onScanComplete: (pathCount) {
           if (!mounted) return;
           setState(() {
@@ -681,19 +776,14 @@ class _LibraryScreenState extends State<LibraryScreen>
     } catch (e) {
       debugPrint('Scan failed: $e');
       if (mounted) {
+        // Keep the failure on screen with an explicit retry instead of
+        // flashing a banner that looks like success. The timer-driven clear
+        // used for completion must not run here.
         setState(() {
-          _activeStatus = StatusType.completed;
+          _activeStatus = StatusType.failed;
           _statusResult = e is TimeoutException
               ? 'Scan timed out — try a specific folder'
               : 'Scan failed. Please try again.';
-        });
-        Future<void>.delayed(const Duration(seconds: 2), () {
-          if (mounted) {
-            setState(() {
-              _activeStatus = null;
-              _statusResult = null;
-            });
-          }
         });
       }
     } finally {
@@ -702,6 +792,19 @@ class _LibraryScreenState extends State<LibraryScreen>
   }
 
   Future<void> _importPaths(List<String> paths, {bool openFirst = true}) async {
+    if (_importing) return; // Guard against a repeated import action.
+    _importing = true;
+    try {
+      await _importPathsOnce(paths, openFirst: openFirst);
+    } finally {
+      _importing = false;
+    }
+  }
+
+  Future<void> _importPathsOnce(
+    List<String> paths, {
+    bool openFirst = true,
+  }) async {
     final errors = <String>[];
     final (added, failed) = await BookImporter.importPaths(
       widget.library,
@@ -720,7 +823,16 @@ class _LibraryScreenState extends State<LibraryScreen>
       }
       _snack(msg.toString());
     } else if (errors.isNotEmpty) {
-      _snack(errors.first);
+      if (added.isEmpty && mounted) {
+        BurrowToast.show(
+          context,
+          errors.first,
+          actionLabel: 'Retry',
+          onAction: () => _importPaths(paths, openFirst: openFirst),
+        );
+      } else {
+        _snack(errors.first);
+      }
     }
   }
 
@@ -845,75 +957,75 @@ class _LibraryScreenState extends State<LibraryScreen>
         },
         child: StatefulBuilder(
           builder: (context, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            24,
-            24,
-            24,
-            MediaQuery.of(sheetContext).viewInsets.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Edit metadata',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                controller: titleController,
-                decoration: const InputDecoration(
-                  labelText: 'Title',
-                  border: OutlineInputBorder(),
-                ),
-                textCapitalization: TextCapitalization.sentences,
-                onChanged: (_) => setSheetState(() {}),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: authorController,
-                decoration: const InputDecoration(
-                  labelText: 'Author',
-                  border: OutlineInputBorder(),
-                ),
-                textCapitalization: TextCapitalization.words,
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(sheetContext),
-                      child: const Text('Cancel'),
-                    ),
+            padding: EdgeInsets.fromLTRB(
+              24,
+              24,
+              24,
+              MediaQuery.of(sheetContext).viewInsets.bottom + 24,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Edit metadata',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: titleController.text.trim().isEmpty
-                          ? null
-                          : () {
-                              final newTitle = titleController.text.trim();
-                              final newAuthor = authorController.text.trim();
-                              widget.library.updateBook(
-                                book.id,
-                                title: newTitle,
-                                author: newAuthor,
-                              );
-                              Navigator.pop(sheetContext);
-                            },
-                      child: const Text('Save'),
-                    ),
+                ),
+                const SizedBox(height: 20),
+                TextField(
+                  controller: titleController,
+                  decoration: const InputDecoration(
+                    labelText: 'Title',
+                    border: OutlineInputBorder(),
                   ),
-                ],
-              ),
-            ],
+                  textCapitalization: TextCapitalization.sentences,
+                  onChanged: (_) => setSheetState(() {}),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: authorController,
+                  decoration: const InputDecoration(
+                    labelText: 'Author',
+                    border: OutlineInputBorder(),
+                  ),
+                  textCapitalization: TextCapitalization.words,
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(sheetContext),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: titleController.text.trim().isEmpty
+                            ? null
+                            : () {
+                                final newTitle = titleController.text.trim();
+                                final newAuthor = authorController.text.trim();
+                                widget.library.updateBook(
+                                  book.id,
+                                  title: newTitle,
+                                  author: newAuthor,
+                                );
+                                Navigator.pop(sheetContext);
+                              },
+                        child: const Text('Save'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
         ),
       ),
     );
@@ -1120,16 +1232,14 @@ class _LibraryScreenState extends State<LibraryScreen>
   /// grid/list scrolls beneath it.
   Widget _selectionBar() {
     final scheme = Theme.of(context).colorScheme;
-    final selected = _selectedBooks;
     return SliverPersistentHeader(
       pinned: true,
       delegate: _PinnedSelectionBarDelegate(
-        backgroundColor: scheme.surface,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
           child: Material(
             color: scheme.primaryContainer,
-            borderRadius: BorderRadius.circular(Burrow.shapeSm + 4),
+            shape: const StadiumBorder(),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
               child: Row(
@@ -1158,15 +1268,6 @@ class _LibraryScreenState extends State<LibraryScreen>
                     tooltip: 'Select all',
                     onPressed: _selectAllVisible,
                   ),
-                  // Exactly one book: the full single-book sheet stays
-                  // reachable (Read now / Edit metadata / Book details / …).
-                  if (selected.length == 1)
-                    IconButton(
-                      icon: const Icon(Icons.more_vert_rounded),
-                      color: scheme.onPrimaryContainer,
-                      tooltip: 'More actions',
-                      onPressed: () => _showBookActions(selected.first),
-                    ),
                   IconButton(
                     icon: const Icon(Icons.collections_bookmark_outlined),
                     color: scheme.onPrimaryContainer,
@@ -1391,88 +1492,88 @@ class _LibraryScreenState extends State<LibraryScreen>
   void _showCreateCollectionAndAddBooksSheet(List<Book> books) {
     final controller = TextEditingController();
     final scheme = Theme.of(context).colorScheme;
-    showModalBottomSheet<void>(
+    showDialog<void>(
       context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => DisposeOnUnmount(
+      builder: (dialogContext) => DisposeOnUnmount(
         onDispose: controller.dispose,
-        child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          24,
-          24,
-          24,
-          MediaQuery.of(sheetContext).viewInsets.bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'New collection',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 20),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Name',
-                border: OutlineInputBorder(),
-              ),
-              textCapitalization: TextCapitalization.words,
-              onSubmitted: (_) async {
-                final name = controller.text.trim();
-                if (name.isEmpty) return;
-                final id = await widget.library.createCollection(name);
-                if (id.isNotEmpty) {
-                  await widget.library.addBooksToCollection(id, [
-                    for (final b in books) b.id,
-                  ]);
-                }
-                if (!mounted) return;
-                _selection.clear();
-                _snack('Added ${books.length} books to "$name"');
-                if (sheetContext.mounted) Navigator.pop(sheetContext);
-              },
-            ),
-            const SizedBox(height: 20),
-            Row(
+        child: Dialog(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(sheetContext),
-                    child: const Text('Cancel'),
+                Text(
+                  'New collection',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () async {
-                      final name = controller.text.trim();
-                      if (name.isEmpty || !sheetContext.mounted) return;
-                      Navigator.pop(sheetContext);
-                      final id = await widget.library.createCollection(name);
-                      if (id.isNotEmpty) {
-                        await widget.library.addBooksToCollection(id, [
-                          for (final b in books) b.id,
-                        ]);
-                      }
-                      if (!mounted) return;
-                      _selection.clear();
-                      _snack('Added ${books.length} books to "$name"');
-                    },
-                    child: const Text('Create & add'),
+                const SizedBox(height: 20),
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Name',
+                    border: OutlineInputBorder(),
                   ),
+                  textCapitalization: TextCapitalization.words,
+                  onSubmitted: (_) async {
+                    final name = controller.text.trim();
+                    if (name.isEmpty) return;
+                    final id = await widget.library.createCollection(name);
+                    if (id.isNotEmpty) {
+                      await widget.library.addBooksToCollection(id, [
+                        for (final b in books) b.id,
+                      ]);
+                    }
+                    if (!mounted) return;
+                    _selection.clear();
+                    _snack('Added ${books.length} books to "$name"');
+                    if (dialogContext.mounted) {
+                      Navigator.pop(dialogContext);
+                    }
+                  },
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.tonal(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () async {
+                          final name = controller.text.trim();
+                          if (name.isEmpty || !dialogContext.mounted) return;
+                          Navigator.pop(dialogContext);
+                          final id = await widget.library.createCollection(
+                            name,
+                          );
+                          if (id.isNotEmpty) {
+                            await widget.library.addBooksToCollection(id, [
+                              for (final b in books) b.id,
+                            ]);
+                          }
+                          if (!mounted) return;
+                          _selection.clear();
+                          _snack('Added ${books.length} books to "$name"');
+                        },
+                        child: const Text('Create & add'),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -1583,80 +1684,83 @@ class _LibraryScreenState extends State<LibraryScreen>
   void _showCreateCollectionAndAddSheet(Book book) {
     final controller = TextEditingController();
     final scheme = Theme.of(context).colorScheme;
-    showModalBottomSheet<void>(
+    showDialog<void>(
       context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => DisposeOnUnmount(
+      builder: (dialogContext) => DisposeOnUnmount(
         onDispose: controller.dispose,
-        child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          24,
-          24,
-          24,
-          MediaQuery.of(sheetContext).viewInsets.bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'New collection',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 20),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Name',
-                border: OutlineInputBorder(),
-              ),
-              textCapitalization: TextCapitalization.words,
-              onSubmitted: (_) async {
-                final name = controller.text.trim();
-                if (name.isNotEmpty) {
-                  final id = await widget.library.createCollection(name);
-                  if (id.isNotEmpty) {
-                    await widget.library.addBookToCollection(id, book.id);
-                  }
-                  if (sheetContext.mounted) Navigator.pop(sheetContext);
-                }
-              },
-            ),
-            const SizedBox(height: 20),
-            Row(
+        child: Dialog(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(sheetContext),
-                    child: const Text('Cancel'),
+                Text(
+                  'New collection',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () async {
-                      final name = controller.text.trim();
-                      if (name.isNotEmpty && sheetContext.mounted) {
-                        Navigator.pop(sheetContext);
-                        final id = await widget.library.createCollection(name);
-                        if (id.isNotEmpty) {
-                          await widget.library.addBookToCollection(id, book.id);
-                        }
-                      }
-                    },
-                    child: const Text('Create & add'),
+                const SizedBox(height: 20),
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Name',
+                    border: OutlineInputBorder(),
                   ),
+                  textCapitalization: TextCapitalization.words,
+                  onSubmitted: (_) async {
+                    final name = controller.text.trim();
+                    if (name.isNotEmpty) {
+                      final id = await widget.library.createCollection(name);
+                      if (id.isNotEmpty) {
+                        await widget.library.addBookToCollection(id, book.id);
+                      }
+                      if (dialogContext.mounted) {
+                        Navigator.pop(dialogContext);
+                      }
+                    }
+                  },
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.tonal(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () async {
+                          final name = controller.text.trim();
+                          if (name.isNotEmpty && dialogContext.mounted) {
+                            Navigator.pop(dialogContext);
+                            final id = await widget.library.createCollection(
+                              name,
+                            );
+                            if (id.isNotEmpty) {
+                              await widget.library.addBookToCollection(
+                                id,
+                                book.id,
+                              );
+                            }
+                          }
+                        },
+                        child: const Text('Create & add'),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -1676,8 +1780,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               if (widget.onReturnToOnboarding != null) ...[
                 const SizedBox(height: 20),
                 FilledButton.icon(
-                  onPressed: () =>
-                      widget.onReturnToOnboarding?.call(context),
+                  onPressed: () => widget.onReturnToOnboarding?.call(context),
                   icon: const Icon(Icons.restart_alt_rounded),
                   label: const Text('Back to onboarding'),
                 ),
@@ -1711,144 +1814,261 @@ class _LibraryScreenState extends State<LibraryScreen>
       length: 3,
       initialIndex: _tab.index,
       child: PopScope(
-        // Back clears the selection first instead of leaving the screen.
-        canPop: !_selection.isSelecting,
+        // Back clears the selection or the supporting pane first instead of
+        // leaving the screen.
+        canPop: !_selection.isSelecting && _previewBookId == null,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop && _selection.isSelecting) _selection.clear();
+          if (didPop) return;
+          if (_selection.isSelecting) {
+            _selection.clear();
+          } else {
+            _closePreview();
+          }
         },
-        child: Scaffold(
-          body: Stack(
-            children: [
-              _refreshable(
-                CustomScrollView(
-                  slivers: [
-                    BurrowHeader(
-                      tab: _tab,
-                      onTabChanged: (tab) {
-                        if (_selection.isSelecting) _selection.clear();
-                        setState(() {
-                          _tab = tab;
-                          _query = '';
-                          _searchController.clear();
-                          _searchOpen = false;
-                        });
-                      },
-                      activeFilterCount: _activeFilterCount,
-                      onFilterTap: () => _showFilterSheet(context),
-                      onStats: () =>
-                          StatsScreen.show(context, library: widget.library),
-                      onRemoveAllMissing: _removeAllMissing,
-                      missingCount: widget.library.missingActiveIds.length,
-                      archiveCount: widget.library.archivedBooks.length,
-                      onArchive: _openArchive,
-                      onSettings: () =>
-                          SettingsScreen.show(context, library: widget.library),
-                      onSearch: () => setState(() {
-                        _searchOpen = !_searchOpen;
-                        if (!_searchOpen) {
-                          _query = '';
-                          _searchController.clear();
-                        }
-                      }),
-                    ),
-                    if (widget.library.settings.scanMode == ScanMode.folder &&
-                        widget.library.settings.scanFolder.isNotEmpty)
-                      SliverToBoxAdapter(child: _folderScopeNote(context)),
-                    if (widget.library.missingActiveIds.isNotEmpty)
-                      SliverToBoxAdapter(child: _missingSnack(context)),
-                    if (_selection.isSelecting) _selectionBar(),
-                    if (hasLibrary && widget.library.isScanning)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 0),
-                          child: _ScanningBanner(library: widget.library),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final sizeClass = windowSizeClassOf(constraints.maxWidth);
+            final workspace = Scaffold(
+              body: Stack(
+                children: [
+                  _refreshable(
+                    Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: kWorkspaceMaxWidth,
                         ),
-                      ),
-                    if (hasLibrary &&
-                        widget.library.storageUnavailable &&
-                        !_storageBannerDismissed)
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                          child: MaterialBanner(
-                            content: const Text(
-                              'Storage unavailable — missing check skipped',
+                        child: CustomScrollView(
+                          slivers: [
+                            BurrowHeader(
+                              tab: _tab,
+                              showTabs: sizeClass == WindowSizeClass.compact,
+                              onTabChanged: _selectTab,
+                              activeFilterCount: _activeFilterCount,
+                              onFilterTap: () => _showFilterSheet(context),
+                              onStats: () => StatsScreen.show(
+                                context,
+                                library: widget.library,
+                              ),
+                              onRemoveAllMissing: _removeAllMissing,
+                              missingCount:
+                                  widget.library.missingActiveIds.length,
+                              archiveCount: widget.library.archivedBooks.length,
+                              onArchive: _openArchive,
+                              onSettings: () => SettingsScreen.show(
+                                context,
+                                library: widget.library,
+                              ),
+                              onSearch: () => setState(() {
+                                _searchOpen = !_searchOpen;
+                                if (!_searchOpen) {
+                                  _query = '';
+                                  _searchController.clear();
+                                }
+                              }),
                             ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => setState(
-                                  () => _storageBannerDismissed = true,
+                            if (widget.library.settings.scanMode ==
+                                    ScanMode.folder &&
+                                widget.library.settings.scanFolder.isNotEmpty)
+                              SliverToBoxAdapter(
+                                child: _folderScopeNote(context),
+                              ),
+                            if (widget.library.missingActiveIds.isNotEmpty)
+                              SliverToBoxAdapter(child: _missingSnack(context)),
+                            if (_selection.isSelecting) _selectionBar(),
+                            if (hasLibrary && widget.library.isScanning)
+                              SliverToBoxAdapter(
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    20,
+                                    0,
+                                    20,
+                                    0,
+                                  ),
+                                  child: _ScanningBanner(
+                                    library: widget.library,
+                                  ),
                                 ),
-                                child: const Text('Dismiss'),
                               ),
-                            ],
-                          ),
+                            if (hasLibrary &&
+                                widget.library.storageUnavailable &&
+                                !_storageBannerDismissed)
+                              SliverToBoxAdapter(
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    20,
+                                    8,
+                                    20,
+                                    0,
+                                  ),
+                                  child: MaterialBanner(
+                                    content: const Text(
+                                      'Storage unavailable — missing check skipped',
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () => setState(
+                                          () => _storageBannerDismissed = true,
+                                        ),
+                                        child: const Text('Dismiss'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            if (hasLibrary)
+                              ..._tabContent(context, books, recent, filtered),
+                            if (!hasLibrary)
+                              SliverFillRemaining(
+                                hasScrollBody: false,
+                                child: _busy || widget.library.isScanning
+                                    ? const BusyState()
+                                    : EmptyState(
+                                        onPickFile: _pickFile,
+                                        onScan: _scanPreferred,
+                                      ),
+                              ),
+                          ],
                         ),
                       ),
-                    if (hasLibrary)
-                      ..._tabContent(context, books, recent, filtered),
-                    if (!hasLibrary)
-                      SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: _busy || widget.library.isScanning
-                            ? const BusyState()
-                            : EmptyState(
-                                onPickFile: _pickFile,
-                                onScan: _scanPreferred,
-                              ),
-                      ),
-                  ],
-                ),
-              ),
-              Positioned.fill(
-                child: IgnorePointer(
-                  ignoring: !_fabOpen,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => setState(() => _fabOpen = false),
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween<double>(begin: 0, end: _fabOpen ? 1 : 0),
-                      duration: motionDuration(
-                        context,
-                        const Duration(milliseconds: 240),
-                      ),
-                      curve: Curves.easeOut,
-                      builder: (context, strength, _) => strength == 0
-                          ? const SizedBox.expand()
-                          : Align(
-                              alignment: Alignment.bottomCenter,
-                              child: FractionallySizedBox(
-                                widthFactor: 1,
-                                heightFactor: 0.55,
-                                child: ProgressiveBlur(maxSigma: 22 * strength),
-                              ),
-                            ),
                     ),
                   ),
-                ),
-              ),
-              if (_activeStatus != null)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: StatusBanner(
-                    status: _activeStatus!,
-                    completed: _statusCompleted,
-                    total: _statusTotal,
-                    bookTitle: _statusBookTitle,
-                    result: _statusResult,
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      ignoring: !_fabOpen,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() => _fabOpen = false),
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween<double>(begin: 0, end: _fabOpen ? 1 : 0),
+                          duration: motionDuration(
+                            context,
+                            const Duration(milliseconds: 240),
+                          ),
+                          curve: Curves.easeOut,
+                          builder: (context, strength, _) => strength == 0
+                              ? const SizedBox.expand()
+                              : Align(
+                                  alignment: Alignment.bottomCenter,
+                                  child: FractionallySizedBox(
+                                    widthFactor: 1,
+                                    heightFactor: 0.55,
+                                    child: ProgressiveBlur(
+                                      maxSigma: 22 * strength,
+                                    ),
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              if (_searchOpen) _buildSearchOverlay(context),
-            ],
-          ),
-          floatingActionButton: _tab == LibraryTab.books
-              ? _buildFab(context)
-              : null,
+                  if (_activeStatus != null)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: StatusBanner(
+                        status: _activeStatus!,
+                        completed: _statusCompleted,
+                        total: _statusTotal,
+                        bookTitle: _statusBookTitle,
+                        result: _statusResult,
+                        onRetry: () {
+                          setState(() {
+                            _activeStatus = null;
+                            _statusResult = null;
+                          });
+                          unawaited(_scanPreferred());
+                        },
+                        onDismiss: () => setState(() {
+                          _activeStatus = null;
+                          _statusResult = null;
+                        }),
+                      ),
+                    ),
+                  if (_searchOpen) _buildSearchOverlay(context),
+                ],
+              ),
+              floatingActionButton:
+                  !_selection.isSelecting && _tab == LibraryTab.books
+                  ? _buildFab(context)
+                  : null,
+            );
+
+            if (sizeClass == WindowSizeClass.compact) return workspace;
+
+            final preview = _previewBook;
+            final showPane =
+                sizeClass == WindowSizeClass.expanded &&
+                constraints.maxWidth >= kSupportingPaneMinWidth &&
+                preview != null;
+
+            return Scaffold(
+              body: Row(
+                children: [
+                  SafeArea(
+                    child: NavigationRail(
+                      selectedIndex: _tab.index,
+                      onDestinationSelected: (i) =>
+                          _selectTab(LibraryTab.values[i]),
+                      extended: sizeClass == WindowSizeClass.expanded,
+                      labelType: sizeClass == WindowSizeClass.expanded
+                          ? NavigationRailLabelType.none
+                          : NavigationRailLabelType.all,
+                      leading: const SizedBox(height: 12),
+                      destinations: const [
+                        NavigationRailDestination(
+                          icon: Icon(Icons.menu_book_outlined),
+                          selectedIcon: Icon(Icons.menu_book_rounded),
+                          label: Text('Books'),
+                        ),
+                        NavigationRailDestination(
+                          icon: Icon(Icons.people_outline_rounded),
+                          selectedIcon: Icon(Icons.people_rounded),
+                          label: Text('Authors'),
+                        ),
+                        NavigationRailDestination(
+                          icon: Icon(Icons.collections_bookmark_outlined),
+                          selectedIcon: Icon(
+                            Icons.collections_bookmark_rounded,
+                          ),
+                          label: Text('Collections'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const VerticalDivider(width: 1, thickness: 1),
+                  Expanded(child: workspace),
+                  if (showPane) ...[
+                    const VerticalDivider(width: 1, thickness: 1),
+                    SizedBox(
+                      width: kSupportingPaneWidth,
+                      child: BookSupportingPane(
+                        book: preview,
+                        onRead: () => _openBook(preview),
+                        onDetails: () => _pushBookInfo(preview),
+                        onClose: _closePreview,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
+  }
+
+  void _selectTab(LibraryTab tab) {
+    if (_selection.isSelecting) _selection.clear();
+    setState(() {
+      _tab = tab;
+      _query = '';
+      _searchController.clear();
+      _searchOpen = false;
+      _previewBookId = null;
+    });
   }
 
   List<Widget> _tabContent(
@@ -1887,45 +2107,49 @@ class _LibraryScreenState extends State<LibraryScreen>
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
           sliver: SliverToBoxAdapter(
-            child: Row(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      filtered
-                          ? '${books.length} found'
-                          : 'All books · ${books.length}',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.2,
-                      ),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    filtered
+                        ? '${books.length} found'
+                        : 'All books · ${books.length}',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
                     ),
                   ),
                 ),
-                PillChip(
-                  label: _sortLabel,
-                  icon: Icons.sort_rounded,
-                  onTap: () => setState(() {
-                    _sort = SortMode
-                        .values[(_sort.index + 1) % SortMode.values.length];
-                    // Cycle must persist immediately, like the layout chip;
-                    // otherwise the sort resets to Recent after a restart.
-                    _saveFilters();
-                  }),
-                ),
-                const SizedBox(width: 8),
-                PillChip(
-                  label: _layout == LayoutMode.grid ? 'Grid' : 'List',
-                  icon: _layout == LayoutMode.grid
-                      ? Icons.grid_view_rounded
-                      : Icons.view_list_rounded,
-                  onTap: () {
-                    final next = LayoutMode
-                        .values[(_layout.index + 1) % LayoutMode.values.length];
-                    setState(() => _layout = next);
-                    widget.library.saveLibraryLayout(next.name);
-                  },
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    PillChip(
+                      key: _sortChipKey,
+                      label: _sortLabel,
+                      icon: _descending
+                          ? Icons.arrow_downward_rounded
+                          : Icons.arrow_upward_rounded,
+                      onTap: _showSortMenu,
+                    ),
+                    PillChip(
+                      label: _layout == LayoutMode.grid ? 'Grid' : 'List',
+                      icon: _layout == LayoutMode.grid
+                          ? Icons.grid_view_rounded
+                          : Icons.view_list_rounded,
+                      onTap: () {
+                        final next =
+                            LayoutMode.values[(_layout.index + 1) %
+                                LayoutMode.values.length];
+                        setState(() => _layout = next);
+                        widget.library.saveLibraryLayout(next.name);
+                      },
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -1997,6 +2221,14 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   List<Widget> _collectionsContent(BuildContext context) {
     final collections = widget.library.collections;
+    final activeBooks = widget.library.activeBooks;
+    final readingCount = activeBooks
+        .where((b) => b.isStarted && !b.isFinished)
+        .length;
+    final finishedCount = activeBooks.where((b) => b.isFinished).length;
+    final newCount = activeBooks.where((b) => !b.isStarted).length;
+    final hasSmartGroups =
+        readingCount > 0 || finishedCount > 0 || newCount > 0;
     return [
       SliverPadding(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
@@ -2021,37 +2253,35 @@ class _LibraryScreenState extends State<LibraryScreen>
           ),
         ),
       ),
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        sliver: SliverList(
-          delegate: SliverChildListDelegate([
-            SmartGroupTile(
-              icon: Icons.auto_stories_outlined,
-              label: 'Reading',
-              count: widget.library.activeBooks
-                  .where((b) => b.isStarted && !b.isFinished)
-                  .length,
-              onTap: () => _openSmartGroup('Reading'),
-            ),
-            SmartGroupTile(
-              icon: Icons.check_circle_outline_rounded,
-              label: 'Finished',
-              count: widget.library.activeBooks
-                  .where((b) => b.isFinished)
-                  .length,
-              onTap: () => _openSmartGroup('Finished'),
-            ),
-            SmartGroupTile(
-              icon: Icons.fiber_new_outlined,
-              label: 'New',
-              count: widget.library.activeBooks
-                  .where((b) => !b.isStarted)
-                  .length,
-              onTap: () => _openSmartGroup('New'),
-            ),
-          ]),
+      if (hasSmartGroups)
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          sliver: SliverList(
+            delegate: SliverChildListDelegate([
+              if (readingCount > 0)
+                SmartGroupTile(
+                  icon: Icons.auto_stories_outlined,
+                  label: 'Reading',
+                  count: readingCount,
+                  onTap: () => _openSmartGroup('Reading'),
+                ),
+              if (finishedCount > 0)
+                SmartGroupTile(
+                  icon: Icons.check_circle_outline_rounded,
+                  label: 'Finished',
+                  count: finishedCount,
+                  onTap: () => _openSmartGroup('Finished'),
+                ),
+              if (newCount > 0)
+                SmartGroupTile(
+                  icon: Icons.fiber_new_outlined,
+                  label: 'New',
+                  count: newCount,
+                  onTap: () => _openSmartGroup('New'),
+                ),
+            ]),
+          ),
         ),
-      ),
       if (collections.isEmpty)
         const SliverPadding(
           padding: EdgeInsets.symmetric(horizontal: 20),
@@ -2156,74 +2386,74 @@ class _LibraryScreenState extends State<LibraryScreen>
   void _showCreateCollectionSheet() {
     final controller = TextEditingController();
     final scheme = Theme.of(context).colorScheme;
-    showModalBottomSheet<void>(
+    showDialog<void>(
       context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => DisposeOnUnmount(
+      builder: (dialogContext) => DisposeOnUnmount(
         onDispose: controller.dispose,
-        child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          24,
-          24,
-          24,
-          MediaQuery.of(sheetContext).viewInsets.bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'New collection',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 20),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Name',
-                border: OutlineInputBorder(),
-              ),
-              textCapitalization: TextCapitalization.words,
-              onSubmitted: (_) async {
-                final name = controller.text.trim();
-                if (name.isNotEmpty) {
-                  await widget.library.createCollection(name);
-                  if (sheetContext.mounted) Navigator.pop(sheetContext);
-                }
-              },
-            ),
-            const SizedBox(height: 20),
-            Row(
+        child: Dialog(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(sheetContext),
-                    child: const Text('Cancel'),
+                Text(
+                  'New collection',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () async {
-                      final name = controller.text.trim();
-                      if (name.isNotEmpty) {
-                        await widget.library.createCollection(name);
-                        if (sheetContext.mounted) Navigator.pop(sheetContext);
-                      }
-                    },
-                    child: const Text('Create'),
+                const SizedBox(height: 20),
+                TextField(
+                  controller: controller,
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Name',
+                    border: OutlineInputBorder(),
                   ),
+                  textCapitalization: TextCapitalization.words,
+                  onSubmitted: (_) async {
+                    final name = controller.text.trim();
+                    if (name.isNotEmpty) {
+                      await widget.library.createCollection(name);
+                      if (dialogContext.mounted) {
+                        Navigator.pop(dialogContext);
+                      }
+                    }
+                  },
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.tonal(
+                        onPressed: () => Navigator.pop(dialogContext),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () async {
+                          final name = controller.text.trim();
+                          if (name.isNotEmpty) {
+                            await widget.library.createCollection(name);
+                            if (dialogContext.mounted) {
+                              Navigator.pop(dialogContext);
+                            }
+                          }
+                        },
+                        child: const Text('Create'),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -2284,71 +2514,71 @@ class _LibraryScreenState extends State<LibraryScreen>
       builder: (sheetContext) => DisposeOnUnmount(
         onDispose: controller.dispose,
         child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          24,
-          24,
-          24,
-          MediaQuery.of(sheetContext).viewInsets.bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Rename collection',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurface,
-              ),
-            ),
-            const SizedBox(height: 20),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Name',
-                border: OutlineInputBorder(),
-              ),
-              textCapitalization: TextCapitalization.words,
-              onSubmitted: (_) async {
-                final name = controller.text.trim();
-                if (name.isNotEmpty) {
-                  await widget.library.renameCollection(collection.id, name);
-                  if (sheetContext.mounted) Navigator.pop(sheetContext);
-                }
-              },
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(sheetContext),
-                    child: const Text('Cancel'),
-                  ),
+          padding: EdgeInsets.fromLTRB(
+            24,
+            24,
+            24,
+            MediaQuery.of(sheetContext).viewInsets.bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Rename collection',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurface,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () async {
-                      final name = controller.text.trim();
-                      if (name.isNotEmpty) {
-                        await widget.library.renameCollection(
-                          collection.id,
-                          name,
-                        );
-                        if (sheetContext.mounted) Navigator.pop(sheetContext);
-                      }
-                    },
-                    child: const Text('Save'),
-                  ),
+              ),
+              const SizedBox(height: 20),
+              TextField(
+                controller: controller,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Name',
+                  border: OutlineInputBorder(),
                 ),
-              ],
-            ),
-          ],
+                textCapitalization: TextCapitalization.words,
+                onSubmitted: (_) async {
+                  final name = controller.text.trim();
+                  if (name.isNotEmpty) {
+                    await widget.library.renameCollection(collection.id, name);
+                    if (sheetContext.mounted) Navigator.pop(sheetContext);
+                  }
+                },
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(sheetContext),
+                      child: const Text('Cancel'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: () async {
+                        final name = controller.text.trim();
+                        if (name.isNotEmpty) {
+                          await widget.library.renameCollection(
+                            collection.id,
+                            name,
+                          );
+                          if (sheetContext.mounted) Navigator.pop(sheetContext);
+                        }
+                      },
+                      child: const Text('Save'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -2512,14 +2742,17 @@ class _LibraryScreenState extends State<LibraryScreen>
                                   vertical: 14,
                                   horizontal: 16,
                                 ),
-                                border: InputBorder.none,
-                                enabledBorder: InputBorder.none,
+                                border: OutlineInputBorder(
+                                  borderRadius: Burrow.r(Burrow.shapeLg),
+                                  borderSide: BorderSide.none,
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: Burrow.r(Burrow.shapeLg),
+                                  borderSide: BorderSide.none,
+                                ),
                                 focusedBorder: OutlineInputBorder(
                                   borderRadius: Burrow.r(Burrow.shapeLg),
-                                  borderSide: BorderSide(
-                                    color: scheme.primary,
-                                    width: 2,
-                                  ),
+                                  borderSide: BorderSide.none,
                                 ),
                               ),
                             ),
@@ -2846,13 +3079,9 @@ class _ScanningBanner extends StatelessWidget {
 /// The [backgroundColor] (the page surface) hides scrolling content behind
 /// the pill's transparent corner/padding gaps.
 class _PinnedSelectionBarDelegate extends SliverPersistentHeaderDelegate {
-  _PinnedSelectionBarDelegate({
-    required this.backgroundColor,
-    required this.child,
-  });
+  _PinnedSelectionBarDelegate({required this.child});
 
   final Widget child;
-  final Color backgroundColor;
 
   /// Top padding (8) + row height (48, default IconButton) + inner padding
   /// (4 + 4).
@@ -2870,15 +3099,11 @@ class _PinnedSelectionBarDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    return Material(
-      color: backgroundColor,
-      child: Align(alignment: Alignment.topCenter, child: child),
-    );
+    return Align(alignment: Alignment.topCenter, child: child);
   }
 
   @override
   bool shouldRebuild(covariant _PinnedSelectionBarDelegate oldDelegate) {
-    return child != oldDelegate.child ||
-        backgroundColor != oldDelegate.backgroundColor;
+    return child != oldDelegate.child;
   }
 }
