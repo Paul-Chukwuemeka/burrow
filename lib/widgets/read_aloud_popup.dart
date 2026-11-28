@@ -7,6 +7,7 @@ import '../models/reader_settings.dart';
 import '../services/read_aloud_platform.dart';
 import '../theme/burrow_tokens.dart';
 import '../theme/motion.dart';
+import 'scallop_badge.dart';
 
 /// Opens a centred sort-style popup.
 ///
@@ -182,26 +183,15 @@ class _PopupBodyState extends State<_PopupBody> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _sectionLabel(context, 'ENGINE'),
-              RadioGroup<ReadAloudEngineKind>(
-                groupValue: _engine,
-                onChanged: _changeEngine,
-                child: Column(
-                  children: [
-                    for (final kind in ReadAloudEngineKind.values)
-                      _OptionCard<ReadAloudEngineKind>(
-                        key: Key('read-aloud-engine-${kind.name}'),
-                        value: kind,
-                        label: switch (kind) {
-                          ReadAloudEngineKind.system => 'System',
-                          ReadAloudEngineKind.neural => 'Neural',
-                        },
-                        selected: _engine == kind,
-                        onTap: () => _changeEngine(kind),
-                      ),
-                  ],
+              _EngineCard(
+                engine: _engine,
+                onTap: () => _changeEngine(
+                  _engine == ReadAloudEngineKind.system
+                      ? ReadAloudEngineKind.neural
+                      : ReadAloudEngineKind.system,
                 ),
               ),
+              const SizedBox(height: 5),
               _sectionLabel(context, 'VOICE'),
               RadioGroup<String>(
                 groupValue: _voice,
@@ -266,6 +256,94 @@ Widget _sectionLabel(BuildContext context, String label) => Padding(
     ),
   ),
 );
+
+class _EngineCard extends StatelessWidget {
+  const _EngineCard({required this.engine, required this.onTap});
+
+  final ReadAloudEngineKind engine;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final foreground = scheme.onSecondaryContainer;
+    final label = switch (engine) {
+      ReadAloudEngineKind.system => 'System',
+      ReadAloudEngineKind.neural => 'Neural',
+    };
+
+    return Semantics(
+      button: true,
+      toggled: engine == ReadAloudEngineKind.neural,
+      label: 'Engine, $label',
+      excludeSemantics: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(22),
+          child: Ink(
+            decoration: BoxDecoration(
+              color: scheme.secondaryContainer,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: SizedBox(
+              height: 64,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  children: [
+                    ScallopBadge(
+                      color: scheme.secondary.withValues(alpha: 0.30),
+                      child: AnimatedRotation(
+                        turns: engine == ReadAloudEngineKind.neural ? 0.5 : 0,
+                        duration: motionDuration(
+                          context,
+                          MotionTokens.standard,
+                        ),
+                        curve: MotionTokens.effectsCurve,
+                        child: Icon(
+                          Icons.graphic_eq_rounded,
+                          size: 20,
+                          color: foreground,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Engine',
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: foreground.withValues(alpha: 0.70),
+                                  fontWeight: FontWeight.w400,
+                                ),
+                          ),
+                          Text(
+                            label,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: foreground,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _OptionCard<T> extends StatelessWidget {
   const _OptionCard({
