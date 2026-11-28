@@ -32,12 +32,6 @@ class BookCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final titleStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
-      fontWeight: FontWeight.w700,
-      fontSize: 12.5,
-      height: 1.2,
-    );
-
     return MergeSemantics(
       child: Semantics(
         button: true,
@@ -78,27 +72,6 @@ class BookCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              book.displayTitle,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: titleStyle,
-                            ),
-                            if (book.author.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 1),
-                                child: Text(
-                                  book.author,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(
-                                        color: scheme.onSurfaceVariant,
-                                        fontSize: 11,
-                                      ),
-                                ),
-                              ),
-                            const SizedBox(height: 2),
                             subtitle != null
                                 ? _SubtitleLine(text: subtitle!)
                                 : _StatusLine(book: book),
