@@ -4035,7 +4035,7 @@ class ReaderScreenState extends State<ReaderScreen>
                   ),
                 const SizedBox(height: 4),
                 PageScrubber(
-                  height: 40,
+                  height: kMinTouchTarget,
                   value: sliderValue,
                   max: sliderMax,
                   theme: theme,
