@@ -217,6 +217,43 @@ void main() {
     expect(find.text('Neural'), findsOneWidget);
   });
 
+  testWidgets('engine badge swaps icon and reshapes when toggled', (
+    tester,
+  ) async {
+    final library = LibraryService();
+    await pumpSettings(
+      tester,
+      library: library,
+      speech: _FakeSpeechEngine(const [
+        ReadAloudVoice(name: 'en-us-1', label: 'Device voice'),
+      ]),
+    );
+    await openVoicePopup(tester);
+
+    expect(find.byIcon(Icons.equalizer_rounded), findsOneWidget);
+    final before = tester.widget<ClipPath>(
+      find.descendant(
+        of: find.byKey(const Key('read-aloud-badge')),
+        matching: find.byType(ClipPath),
+      ),
+    );
+
+    await tester.tap(find.text('System'));
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.graphic_eq_rounded), findsOneWidget);
+    final after = tester.widget<ClipPath>(
+      find.descendant(
+        of: find.byKey(const Key('read-aloud-badge')),
+        matching: find.byType(ClipPath),
+      ),
+    );
+    expect(
+      (after.clipper as dynamic).innerFactor,
+      isNot((before.clipper as dynamic).innerFactor),
+    );
+  });
+
   testWidgets('popup sits in the centre of the screen', (tester) async {
     final library = LibraryService();
     await pumpSettings(

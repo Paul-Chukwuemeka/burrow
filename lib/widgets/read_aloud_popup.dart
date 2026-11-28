@@ -332,20 +332,16 @@ class _EngineCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Row(
                   children: [
-                    ScallopBadge(
+                    AnimatedScallopBadge(
+                      key: const Key('read-aloud-badge'),
                       color: scheme.secondary.withValues(alpha: 0.30),
-                      child: AnimatedRotation(
-                        turns: engine == ReadAloudEngineKind.neural ? 0.5 : 0,
-                        duration: motionDuration(
-                          context,
-                          MotionTokens.standard,
-                        ),
-                        curve: MotionTokens.effectsCurve,
-                        child: Icon(
-                          Icons.graphic_eq_rounded,
-                          size: 20,
-                          color: foreground,
-                        ),
+                      active: engine == ReadAloudEngineKind.neural,
+                      child: Icon(
+                        engine == ReadAloudEngineKind.system
+                            ? Icons.equalizer_rounded
+                            : Icons.graphic_eq_rounded,
+                        size: 20,
+                        color: foreground,
                       ),
                     ),
                     const SizedBox(width: 12),
