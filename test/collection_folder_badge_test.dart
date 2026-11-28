@@ -2,6 +2,7 @@ import 'package:burrow/db/database.dart';
 import 'package:burrow/models/book.dart';
 import 'package:burrow/screens/collection_screen.dart';
 import 'package:burrow/services/library_service.dart';
+import 'package:burrow/widgets/pill_chip.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,6 +80,17 @@ void main() {
     expect(find.text('Order'), findsOneWidget);
     expect(find.text('Grid'), findsOneWidget);
     expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
+
+    // The chips sit below the series name and hug the right edge.
+    final titleRect = t.getRect(find.text('Saga').first);
+    final orderChip = find.byWidgetPredicate(
+      (w) => w is PillChip && w.label == 'Order',
+    );
+    final layoutChip = find.byWidgetPredicate(
+      (w) => w is PillChip && w.label == 'Grid',
+    );
+    expect(titleRect.bottom, lessThan(t.getRect(orderChip).top));
+    expect(t.getRect(layoutChip).right, closeTo(396, 1));
 
     await t.tap(find.text('Order'));
     await t.pumpAndSettle();

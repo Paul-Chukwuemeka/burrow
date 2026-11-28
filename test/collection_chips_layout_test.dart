@@ -4,6 +4,7 @@
 import 'package:burrow/db/database.dart' as db;
 import 'package:burrow/screens/collection_screen.dart';
 import 'package:burrow/services/library_service.dart';
+import 'package:burrow/widgets/pill_chip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -33,12 +34,17 @@ void main() {
     await t.pump();
 
     final title = find.text(name);
-    final sortChip = find.text('A–Z');
-    final layoutChip = find.text('Grid');
+    final sortChip = find.byWidgetPredicate(
+      (w) => w is PillChip && w.label == 'A–Z',
+    );
+    final layoutChip = find.byWidgetPredicate(
+      (w) => w is PillChip && w.label == 'Grid',
+    );
     final titleRect = t.getRect(title);
 
     expect(titleRect.bottom, lessThan(t.getRect(sortChip).top));
     expect(titleRect.bottom, lessThan(t.getRect(layoutChip).top));
+    expect(t.getRect(layoutChip).right, closeTo(344, 1));
     expect(
       find.descendant(of: find.byType(AppBar), matching: sortChip),
       findsNothing,

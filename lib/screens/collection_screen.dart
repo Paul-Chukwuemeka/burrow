@@ -363,6 +363,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   PillChip(
                     key: _sortChipKey,
@@ -858,59 +859,73 @@ class _SeriesBooksScreenState extends State<_SeriesBooksScreen> {
             ),
           ],
         ),
-        actions: [
-          PillChip(
-            label: 'Order',
-            icon: _descending
-                ? Icons.arrow_downward_rounded
-                : Icons.arrow_upward_rounded,
-            onTap: () => setState(() => _descending = !_descending),
+      ),
+      body: Column(
+        children: [
+          // Chips sit below the title so a long series name gets the full app
+          // bar width instead of being squeezed by the actions.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                PillChip(
+                  label: 'Order',
+                  icon: _descending
+                      ? Icons.arrow_downward_rounded
+                      : Icons.arrow_upward_rounded,
+                  onTap: () => setState(() => _descending = !_descending),
+                ),
+                const SizedBox(width: 8),
+                PillChip(
+                  label: _layout == _LayoutMode.grid ? 'Grid' : 'List',
+                  icon: _layout == _LayoutMode.grid
+                      ? Icons.grid_view_rounded
+                      : Icons.view_list_rounded,
+                  onTap: () {
+                    final next =
+                        _LayoutMode.values[(_layout.index + 1) %
+                            _LayoutMode.values.length];
+                    setState(() => _layout = next);
+                    widget.library.saveLibraryLayout(next.name);
+                  },
+                ),
+              ],
+            ),
           ),
-          const SizedBox(width: 8),
-          PillChip(
-            label: _layout == _LayoutMode.grid ? 'Grid' : 'List',
-            icon: _layout == _LayoutMode.grid
-                ? Icons.grid_view_rounded
-                : Icons.view_list_rounded,
-            onTap: () {
-              final next = _LayoutMode
-                  .values[(_layout.index + 1) % _LayoutMode.values.length];
-              setState(() => _layout = next);
-              widget.library.saveLibraryLayout(next.name);
-            },
+          Expanded(
+            child: _layout == _LayoutMode.grid
+                ? LayoutBuilder(
+                    builder: (context, constraints) {
+                      final width = constraints.maxWidth - kBookGridPadding * 2;
+                      return GridView.builder(
+                        padding: const EdgeInsets.all(kBookGridPadding),
+                        gridDelegate: bookGridDelegate(width),
+                        itemCount: books.length,
+                        itemBuilder: (context, i) {
+                          final book = books[i];
+                          return BookCard(
+                            book: book,
+                            onTap: () => _openBookInfo(context, book),
+                          );
+                        },
+                      );
+                    },
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    itemCount: books.length,
+                    itemBuilder: (context, i) {
+                      final book = books[i];
+                      return BookListCard(
+                        book: book,
+                        onTap: () => _openBookInfo(context, book),
+                      );
+                    },
+                  ),
           ),
-          const SizedBox(width: 8),
         ],
       ),
-      body: _layout == _LayoutMode.grid
-          ? LayoutBuilder(
-              builder: (context, constraints) {
-                final width = constraints.maxWidth - kBookGridPadding * 2;
-                return GridView.builder(
-                  padding: const EdgeInsets.all(kBookGridPadding),
-                  gridDelegate: bookGridDelegate(width),
-                  itemCount: books.length,
-                  itemBuilder: (context, i) {
-                    final book = books[i];
-                    return BookCard(
-                      book: book,
-                      onTap: () => _openBookInfo(context, book),
-                    );
-                  },
-                );
-              },
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              itemCount: books.length,
-              itemBuilder: (context, i) {
-                final book = books[i];
-                return BookListCard(
-                  book: book,
-                  onTap: () => _openBookInfo(context, book),
-                );
-              },
-            ),
     );
   }
 }
