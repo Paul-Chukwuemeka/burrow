@@ -12,7 +12,7 @@ void main() {
     expect(delegate.crossAxisSpacing, 8);
     expect(delegate.mainAxisSpacing, 14);
 
-    // (372 - 8) / 2 = 182 wide tiles, 170 wide covers, 255 tall covers.
-    expect(delegate.mainAxisExtent, closeTo(6 + 255 + 58, 0.01));
+    // (372 - 8) / 2 = 182 wide tiles, each with a 2:3 cover.
+    expect(delegate.mainAxisExtent, closeTo(182 / (2 / 3), 0.01));
   });
 }

@@ -7,8 +7,6 @@ import '../theme/burrow_tokens.dart';
 const double kBookGridMaxTileExtent = 200.0;
 const double kBookGridCrossSpacing = 8.0;
 const double kBookGridMainSpacing = 14.0;
-const double kBookGridCardPadding = 6.0;
-const double kBookGridTextBlock = 58.0;
 const double kBookGridPadding = 20.0;
 
 /// Computes [SliverGridDelegate] for a book cover grid that fits [width] pixels,
@@ -16,11 +14,7 @@ const double kBookGridPadding = 20.0;
 SliverGridDelegate bookGridDelegate(double width) {
   final columns = math.max(1, (width / kBookGridMaxTileExtent).ceil());
   final tileWidth = (width - kBookGridCrossSpacing * (columns - 1)) / columns;
-  final coverWidth = tileWidth - kBookGridCardPadding * 2;
-  final mainAxisExtent =
-      kBookGridCardPadding +
-      coverWidth / Burrow.coverAspectRatio +
-      kBookGridTextBlock;
+  final mainAxisExtent = tileWidth / Burrow.coverAspectRatio;
 
   return SliverGridDelegateWithFixedCrossAxisCount(
     crossAxisCount: columns,

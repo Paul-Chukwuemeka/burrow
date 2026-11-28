@@ -5,7 +5,6 @@ import '../models/book.dart';
 import '../theme/burrow_tokens.dart';
 import '../utils/book_title.dart';
 import 'book_cover.dart';
-import 'book_grid.dart';
 import 'progress_bar.dart';
 
 /// Grid card for a single book. Mirrors the library screen's `_BookTile`.
@@ -55,28 +54,10 @@ class BookCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(
-                      child: _CoverArea(book: book, selected: selected),
-                    ),
-                    // The grid delegate reserves one fixed text block per
-                    // tile. Hold that height here so the cover keeps its 2:3
-                    // frame regardless of author, title lines or status.
-                    // Grow the block with the system text scale so large text
-                    // still fits without overflowing the tile.
-                    SizedBox(
-                      height:
-                          kBookGridTextBlock *
-                          MediaQuery.textScalerOf(context).scale(1.0),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            subtitle != null
-                                ? _SubtitleLine(text: subtitle!)
-                                : _StatusLine(book: book),
-                          ],
-                        ),
+                      child: _CoverArea(
+                        book: book,
+                        selected: selected,
+                        subtitle: subtitle,
                       ),
                     ),
                   ],
@@ -215,11 +196,13 @@ class _CoverArea extends StatelessWidget {
     required this.book,
     this.showProgress = true,
     this.selected = false,
+    this.subtitle,
   });
 
   final Book book;
   final bool showProgress;
   final bool selected;
+  final String? subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -321,6 +304,28 @@ class _CoverArea extends StatelessWidget {
             ],
           ),
         ),
+        if (subtitle != null || book.isFinished)
+          Positioned(
+            left: 8,
+            bottom: started && showProgress ? 16 : 8,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: scheme.surface.withValues(alpha: 0.82),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                subtitle ?? 'Finished',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: scheme.onSurface,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
         if (started && showProgress)
           Positioned(
             left: 7,
@@ -334,69 +339,6 @@ class _CoverArea extends StatelessWidget {
               fill: Colors.white,
             ),
           ),
-      ],
-    );
-  }
-}
-
-class _StatusLine extends StatelessWidget {
-  const _StatusLine({required this.book});
-
-  final Book book;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final style = Theme.of(context).textTheme.labelSmall?.copyWith(
-      color: scheme.onSurfaceVariant,
-      fontWeight: book.isFinished ? FontWeight.w700 : FontWeight.w500,
-      height: 1,
-    );
-
-    if (!book.isStarted) return const SizedBox.shrink();
-    if (book.isFinished) {
-      return Row(
-        children: [
-          Icon(Icons.check_circle_rounded, size: 12, color: scheme.primary),
-          const SizedBox(width: 3),
-          Expanded(
-            child: Text(
-              'Finished',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: style,
-            ),
-          ),
-        ],
-      );
-    }
-    return const SizedBox.shrink();
-  }
-}
-
-class _SubtitleLine extends StatelessWidget {
-  const _SubtitleLine({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final style = Theme.of(context).textTheme.labelSmall?.copyWith(
-      color: scheme.primary,
-      fontWeight: FontWeight.w700,
-      height: 1,
-    );
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: style,
-          ),
-        ),
       ],
     );
   }
