@@ -41,7 +41,6 @@ import '../services/epub/epub_engine_factory.dart';
 import '../services/epub_css_parser.dart';
 import '../services/highlight_exporter.dart';
 import '../services/library_service.dart';
-import '../services/neural_tts_platform.dart';
 import '../services/system_ui.dart';
 import '../services/paginator.dart';
 import '../services/read_aloud_platform.dart';
@@ -55,6 +54,7 @@ import '../utils/text_selection.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/comic_image.dart';
 import '../widgets/highlight_actions_sheet.dart';
+import '../widgets/linear_progress_indicator.dart';
 import '../widgets/page_scrubber.dart';
 import '../widgets/read_aloud_card.dart';
 import '../widgets/scrubber_geometry.dart';
@@ -285,10 +285,6 @@ class ReaderScreenState extends State<ReaderScreen>
   /// the reader has not dismissed it. Dismiss stops narration and sets this.
   bool _readAloudCardDismissed = false;
 
-  /// Loaded once for the voice dropdown on the player card.
-  List<ReadAloudVoice> _readAloudVoices = const [];
-  List<ReadAloudVoice> _neuralVoices = const [];
-  late final NeuralTtsPlatform _neuralTts;
   bool _advancingReadAloud = false;
   Timer? _readAloudCheckpointDebounce;
   Timer? _sleepTimer;
@@ -365,16 +361,6 @@ class ReaderScreenState extends State<ReaderScreen>
           ? speechPlatform
           : null,
     );
-    unawaited(
-      _readAloud
-          .listVoices()
-          .then((voices) {
-            if (mounted) setState(() => _readAloudVoices = voices);
-          })
-          .catchError((_) {}),
-    );
-    _neuralTts = NeuralTtsPlatform();
-    unawaited(_refreshNeuralVoices());
     _readAloud.addListener(_onReadAloudNotified);
     _selection.addListener(_onSelectionChanged);
     _bookmarkCtrl.addListener(() {
@@ -1603,7 +1589,7 @@ class ReaderScreenState extends State<ReaderScreen>
     BrightnessController.instance.apply(_settings.brightness);
     // Live-apply read-aloud speed/pitch: the Android engine stores them per
     // utterance, so the change lands when the current sentence completes.
-    // Voice is applied directly by the settings sheet's setReadAloudVoice.
+    // The voice is applied when read-aloud starts from the saved setting.
     if (_readAloudChapter != null) {
       unawaited(
         _readAloud.applySettings(
@@ -2410,66 +2396,6 @@ class ReaderScreenState extends State<ReaderScreen>
     unawaited(_readAloud.stop());
   }
 
-  Future<void> _setReadAloudVoice(String? name) async {
-    final applied = await _readAloud.setVoice(name);
-    if (!applied || !mounted) return;
-    setState(() => _settings.readAloudVoice = name);
-    _onSettingsChanged();
-  }
-
-  List<ReadAloudVoice> get _allReadAloudVoices => [
-    ..._neuralVoices,
-    ..._readAloudVoices,
-  ];
-
-  Future<void> _refreshNeuralVoices() async {
-    try {
-      final voices = await _neuralTts.listVoices();
-      if (!mounted) return;
-      setState(() {
-        _neuralVoices = voices
-            .map(
-              (voice) => ReadAloudVoice(
-                name: voice.id,
-                label: voice.label,
-                engine: ReadAloudEngineKind.neural,
-                downloaded: voice.downloaded,
-              ),
-            )
-            .toList();
-      });
-    } catch (_) {
-      // The voice list is optional; system speech still works.
-    }
-  }
-
-  Future<void> _onReadAloudEngineChanged(ReadAloudEngineKind kind) async {
-    setState(() => _settings.readAloudEngine = kind);
-    if (kind == ReadAloudEngineKind.neural) {
-      if (_neuralVoices.isEmpty) return _onSettingsChanged();
-      final voice = _neuralVoices.firstWhere(
-        (candidate) => candidate.downloaded,
-        orElse: () => _neuralVoices.first,
-      );
-      await _setReadAloudVoice(voice.name);
-    } else {
-      await _setReadAloudVoice(null);
-    }
-  }
-
-  Future<bool> _onDownloadReadAloudVoice(String id) async {
-    final ok = await _neuralTts.downloadVoice(id);
-    await _refreshNeuralVoices();
-    if (!ok && mounted) {
-      BurrowToast.show(
-        context,
-        'Could not download this voice',
-        centered: true,
-      );
-    }
-    return ok;
-  }
-
   // ------------------------------- PDF ---------------------------------------
 
   Widget _buildPdf(ReaderTheme theme) {
@@ -3032,12 +2958,12 @@ class ReaderScreenState extends State<ReaderScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            LinearProgressIndicator(
+            BurrowLinearProgressIndicator(
               value: progress > 0 ? progress : null,
-              backgroundColor: theme.muted.withValues(alpha: 0.2),
-              valueColor: AlwaysStoppedAnimation(
-                readerColorScheme(theme).primary,
-              ),
+              height: 10,
+              trackColor: theme.muted.withValues(alpha: 0.2),
+              color: readerColorScheme(theme).primary,
+              semanticsLabel: 'Laying out pages',
             ),
             const SizedBox(height: 16),
             Text(
@@ -3851,14 +3777,6 @@ class ReaderScreenState extends State<ReaderScreen>
                                 anchor: PdfPageAnchor.center,
                               )
                             : null,
-                        readAloudVoices: _allReadAloudVoices,
-                        onReadAloudEngineChanged: _onReadAloudEngineChanged,
-                        onReadAloudVoiceChanged: _setReadAloudVoice,
-                        onReadAloudPitchChanged: (pitch) {
-                          setState(() => _settings.readAloudPitch = pitch);
-                          _onSettingsChanged();
-                        },
-                        onDownloadReadAloudVoice: _onDownloadReadAloudVoice,
                       ),
                     ),
                   ],

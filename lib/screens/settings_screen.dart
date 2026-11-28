@@ -11,14 +11,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../app_version.dart';
 import '../theme/touch_target.dart';
 import '../theme/motion.dart';
+import '../models/neural_voice.dart';
 import '../models/reader_settings.dart';
 import '../services/backup_service.dart';
 import '../services/dictionary_router.dart';
 import '../services/dictionary_service.dart';
 import '../services/external_dictionary_service.dart';
 import '../services/library_service.dart';
+import '../services/neural_tts_platform.dart';
+import '../services/read_aloud_platform.dart';
 import '../theme/burrow_tokens.dart';
 import '../widgets/backup_preview_sheet.dart';
+import '../widgets/linear_progress_indicator.dart';
+import '../widgets/read_aloud_settings_section.dart';
 import '../widgets/toast.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -27,10 +32,16 @@ class SettingsScreen extends StatefulWidget {
     required this.library,
     this.autoDownloadDictionary = false,
     this.pickFolder = _defaultPickFolder,
+    this.readAloudEngine,
+    this.neuralTts,
   });
 
   final LibraryService library;
   final bool autoDownloadDictionary;
+
+  /// Injectable for tests; production uses the platform channels.
+  final ReadAloudEngine? readAloudEngine;
+  final NeuralTtsClient? neuralTts;
 
   /// Seeded by tests; production picks a folder via the system picker.
   final Future<String?> Function() pickFolder;
@@ -61,6 +72,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   static const _version = '1.0.0';
   static const _defaultUiFontOption = '__default_ui_font__';
   ReaderSettings get _s => widget.library.settings;
+
+  late final ReadAloudEngine _speech;
+  late final NeuralTtsClient _neuralTts;
+  List<ReadAloudVoice> _readAloudVoices = const [];
 
   bool _backingUp = false;
   bool _restoring = false;
@@ -183,6 +198,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void initState() {
     super.initState();
+    _speech = widget.readAloudEngine ?? ReadAloudPlatform();
+    _neuralTts = widget.neuralTts ?? NeuralTtsPlatform();
+    unawaited(_loadReadAloudVoices());
     ExternalDictionaryService.listApps().then((apps) {
       for (final app in apps) {
         _extAppLabels[app.packageName] = app.label;
@@ -195,9 +213,72 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  @override
+  void dispose() {
+    if (widget.readAloudEngine == null) _speech.dispose();
+    super.dispose();
+  }
+
   void _update(void Function() mutate) {
     setState(mutate);
     widget.library.saveSettings();
+  }
+
+  Future<void> _loadReadAloudVoices() async {
+    List<ReadAloudVoice> system;
+    try {
+      system = await _speech.listVoices();
+    } catch (_) {
+      system = const [];
+    }
+    List<ReadAloudVoice> neural;
+    try {
+      neural = (await _neuralTts.listVoices())
+          .map(
+            (voice) => ReadAloudVoice(
+              name: voice.id,
+              label: voice.label,
+              engine: ReadAloudEngineKind.neural,
+              downloaded: voice.downloaded,
+            ),
+          )
+          .toList();
+    } catch (_) {
+      neural = const [];
+    }
+    if (!mounted) return;
+    setState(() => _readAloudVoices = [...neural, ...system]);
+  }
+
+  Future<void> _setReadAloudVoice(String? name) async {
+    final applied = await _speech.setVoice(name);
+    if (!applied || !mounted) return;
+    _update(() => _s.readAloudVoice = name);
+  }
+
+  Future<void> _onReadAloudEngineChanged(ReadAloudEngineKind kind) async {
+    _update(() => _s.readAloudEngine = kind);
+    final neural = _readAloudVoices
+        .where((voice) => voice.engine == ReadAloudEngineKind.neural)
+        .toList();
+    if (kind == ReadAloudEngineKind.neural && neural.isNotEmpty) {
+      final voice = neural.firstWhere(
+        (candidate) => candidate.downloaded,
+        orElse: () => neural.first,
+      );
+      await _setReadAloudVoice(voice.name);
+    } else if (kind == ReadAloudEngineKind.system) {
+      await _setReadAloudVoice(null);
+    }
+  }
+
+  Future<bool> _downloadReadAloudVoice(String id) async {
+    final ok = await _neuralTts.downloadVoice(id);
+    await _loadReadAloudVoices();
+    if (!ok && mounted) {
+      BurrowToast.show(context, 'Could not download this voice');
+    }
+    return ok;
   }
 
   /// Prompts for the folder scope when the user selects Single folder.
@@ -506,10 +587,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (_dictDownloading && _dictProgress > 0)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: LinearProgressIndicator(
+              child: BurrowLinearProgressIndicator(
                 value: _dictProgress,
-                backgroundColor: scheme.surfaceContainerHighest,
+                height: 10,
+                trackColor: scheme.surfaceContainerHighest,
                 color: scheme.primary,
+                semanticsLabel: 'Dictionary download',
               ),
             ),
           if (_dictError != null)
@@ -520,6 +603,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 style: TextStyle(fontSize: 12, color: scheme.error),
               ),
             ),
+          const SizedBox(height: 24),
+          _sectionHeader('Read aloud'),
+          const SizedBox(height: 8),
+          ReadAloudSettingsSection(
+            settings: _s,
+            voices: _readAloudVoices,
+            onEngineChanged: _onReadAloudEngineChanged,
+            onVoiceChanged: _setReadAloudVoice,
+            onPitchChanged: (pitch) =>
+                setState(() => _s.readAloudPitch = pitch),
+            onPitchChangeEnd: () => widget.library.saveSettings(),
+            onDownloadVoice: _downloadReadAloudVoice,
+          ),
           const SizedBox(height: 24),
           _sectionHeader('Data'),
           ListTile(

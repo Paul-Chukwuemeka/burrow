@@ -13,7 +13,7 @@ import '../theme/expressive_buttons.dart';
 import '../utils/book_title.dart';
 import '../utils/date_format.dart';
 import '../widgets/book_cover.dart';
-import '../widgets/progress_bar.dart';
+import '../widgets/linear_progress_indicator.dart';
 import '../widgets/toast.dart';
 import 'author_screen.dart';
 import 'collection_screen.dart';
@@ -238,14 +238,12 @@ class _BookInfoScreenState extends State<BookInfoScreen> {
                         ),
                         const SizedBox(height: 20),
                         if (book.isStarted && book.progress > 0) ...[
-                          ClipRRect(
-                            borderRadius: Burrow.r(Burrow.shapeXs),
-                            child: SegmentedProgressBar(
-                              value: book.progress,
-                              track: scheme.primaryContainer,
-                              fill: scheme.primary,
-                              height: 6,
-                            ),
+                          BurrowLinearProgressIndicator(
+                            value: book.progress,
+                            trackColor: scheme.primaryContainer,
+                            color: scheme.primary,
+                            height: 10,
+                            semanticsLabel: 'Reading progress',
                           ),
                           const SizedBox(height: 20),
                         ],

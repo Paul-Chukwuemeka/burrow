@@ -120,6 +120,15 @@ void main() {
     });
   });
 
+  testWidgets('read-aloud voice controls are not in the reader sheet', (
+    tester,
+  ) async {
+    await _pumpSheet(tester, settings: ReaderSettings(), onChanged: () {});
+
+    expect(find.text('Read aloud'), findsNothing);
+    expect(find.text('Pitch'), findsNothing);
+  });
+
   group('SettingsSheet discrete controls', () {
     testWidgets('font-family dropdown notifies once', (tester) async {
       final settings = ReaderSettings();
@@ -161,10 +170,12 @@ void main() {
       final settings = ReaderSettings(readerTheme: ReaderThemeMode.sepia);
       await _pumpSheet(tester, settings: settings, onChanged: () {});
 
-      final box = find.ancestor(
-        of: find.byIcon(Icons.dark_mode_outlined),
-        matching: find.byType(ConstrainedBox),
-      ).first;
+      final box = find
+          .ancestor(
+            of: find.byIcon(Icons.dark_mode_outlined),
+            matching: find.byType(ConstrainedBox),
+          )
+          .first;
       final rect = tester.getRect(box);
       await tester.tapAt(rect.topLeft + const Offset(2, 2));
       await tester.pumpAndSettle();

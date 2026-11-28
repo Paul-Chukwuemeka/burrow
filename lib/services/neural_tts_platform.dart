@@ -2,15 +2,22 @@ import 'package:flutter/services.dart';
 
 import 'package:burrow/models/neural_voice.dart';
 
+/// The slice of neural TTS that settings screens need.
+abstract interface class NeuralTtsClient {
+  Future<List<NeuralVoice>> listVoices();
+  Future<bool> downloadVoice(String id);
+}
+
 /// The Android `burrow/neural_tts` channel. Downloads and playback live in the
 /// foreground service; Dart only lists voices and asks the service to fetch
 /// or remove a model.
-class NeuralTtsPlatform {
+class NeuralTtsPlatform implements NeuralTtsClient {
   NeuralTtsPlatform({MethodChannel? channel})
     : _channel = channel ?? const MethodChannel('burrow/neural_tts');
 
   final MethodChannel _channel;
 
+  @override
   Future<List<NeuralVoice>> listVoices() async {
     final voices = await _channel.invokeListMethod<Map<Object?, Object?>>(
       'listVoices',
@@ -18,6 +25,7 @@ class NeuralTtsPlatform {
     return voices?.map(NeuralVoice.fromJson).toList() ?? const [];
   }
 
+  @override
   Future<bool> downloadVoice(String id) async =>
       await _channel.invokeMethod<bool>('downloadVoice', {'id': id}) ?? false;
 
