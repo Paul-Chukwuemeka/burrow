@@ -8,14 +8,13 @@ import '../services/read_aloud_platform.dart';
 import '../theme/burrow_tokens.dart';
 import '../theme/motion.dart';
 
-/// Opens a sort-style popup anchored below [anchorKey].
+/// Opens a centred sort-style popup.
 ///
 /// Engine and voice are exclusive choices shown as radio cards. Choosing a
 /// voice applies it and closes the popup; changing engine keeps the popup open
 /// so a voice from that engine can be picked next.
 Future<void> showReadAloudPopup({
   required BuildContext context,
-  required GlobalKey anchorKey,
   required ReaderSettings settings,
   required List<ReadAloudVoice> voices,
   required Future<void> Function(ReadAloudEngineKind) onEngineChanged,
@@ -24,9 +23,6 @@ Future<void> showReadAloudPopup({
   VoidCallback? onPitchChangeEnd,
   required Future<List<ReadAloudVoice>> Function(String id) onDownloadVoice,
 }) async {
-  final box = anchorKey.currentContext?.findRenderObject() as RenderBox?;
-  if (box == null || !box.hasSize) return;
-  final anchorRect = box.localToGlobal(Offset.zero) & box.size;
   final reduceMotion = shouldReduceMotion(context);
 
   await showGeneralDialog<void>(
@@ -38,7 +34,6 @@ Future<void> showReadAloudPopup({
         ? Duration.zero
         : const Duration(milliseconds: 200),
     pageBuilder: (context, animation, secondaryAnimation) => _PopupPage(
-      anchorRect: anchorRect,
       settings: settings,
       voices: voices,
       onEngineChanged: onEngineChanged,
@@ -53,7 +48,6 @@ Future<void> showReadAloudPopup({
 
 class _PopupPage extends StatelessWidget {
   const _PopupPage({
-    required this.anchorRect,
     required this.settings,
     required this.voices,
     required this.onEngineChanged,
@@ -63,7 +57,6 @@ class _PopupPage extends StatelessWidget {
     required this.onDownloadVoice,
   });
 
-  final Rect anchorRect;
   final ReaderSettings settings;
   final List<ReadAloudVoice> voices;
   final Future<void> Function(ReadAloudEngineKind) onEngineChanged;
@@ -74,57 +67,42 @@ class _PopupPage extends StatelessWidget {
 
   static const double _width = 280;
   static const double _margin = 12;
-  static const double _estimatedHeight = 360;
 
   @override
   Widget build(BuildContext context) {
     final route = ModalRoute.of(context);
     final animation = route?.animation ?? const AlwaysStoppedAnimation(1.0);
     final size = MediaQuery.sizeOf(context);
-    final left = (anchorRect.right - _width)
-        .clamp(_margin, math.max(_margin, size.width - _width - _margin))
-        .toDouble();
-    final top = (anchorRect.bottom + 8)
-        .clamp(
-          _margin,
-          math.max(_margin, size.height - _margin - _estimatedHeight),
-        )
-        .toDouble();
-    final maxHeight = math.max(220.0, size.height - top - _margin);
+    final maxHeight = math.max(220.0, size.height - _margin * 2);
 
     return AnimatedBuilder(
       animation: animation,
       builder: (context, _) {
         final t = Curves.easeOutCubic.transform(animation.value);
-        return Stack(
-          children: [
-            Positioned(
-              left: left,
-              top: top,
-              width: _width,
-              child: Opacity(
-                opacity: t,
-                child: Transform.scale(
-                  scale: 0.92 + 0.08 * t,
-                  alignment: Alignment.topRight,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: maxHeight),
-                    child: SingleChildScrollView(
-                      child: _PopupBody(
-                        settings: settings,
-                        voices: voices,
-                        onEngineChanged: onEngineChanged,
-                        onVoiceChanged: onVoiceChanged,
-                        onPitchChanged: onPitchChanged,
-                        onPitchChangeEnd: onPitchChangeEnd,
-                        onDownloadVoice: onDownloadVoice,
-                      ),
+        return Center(
+          child: Opacity(
+            opacity: t,
+            child: Transform.scale(
+              scale: 0.92 + 0.08 * t,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: maxHeight),
+                child: SizedBox(
+                  width: _width,
+                  child: SingleChildScrollView(
+                    child: _PopupBody(
+                      settings: settings,
+                      voices: voices,
+                      onEngineChanged: onEngineChanged,
+                      onVoiceChanged: onVoiceChanged,
+                      onPitchChanged: onPitchChanged,
+                      onPitchChangeEnd: onPitchChangeEnd,
+                      onDownloadVoice: onDownloadVoice,
                     ),
                   ),
                 ),
               ),
             ),
-          ],
+          ),
         );
       },
     );

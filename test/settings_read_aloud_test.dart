@@ -191,6 +191,22 @@ void main() {
     expect(find.text('Device voice'), findsOneWidget);
   });
 
+  testWidgets('popup sits in the centre of the screen', (tester) async {
+    final library = LibraryService();
+    await pumpSettings(
+      tester,
+      library: library,
+      speech: _FakeSpeechEngine(const [
+        ReadAloudVoice(name: 'en-us-1', label: 'Device voice'),
+      ]),
+    );
+    await openVoicePopup(tester);
+
+    final centre = tester.getCenter(find.byKey(const Key('read-aloud-popup')));
+    expect(centre.dx, closeTo(206, 2));
+    expect(centre.dy, closeTo(457.5, 2));
+  });
+
   testWidgets('choosing a voice in the popup applies it and closes', (
     tester,
   ) async {
