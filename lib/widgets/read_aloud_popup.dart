@@ -7,6 +7,7 @@ import '../models/reader_settings.dart';
 import '../services/read_aloud_platform.dart';
 import '../theme/burrow_tokens.dart';
 import '../theme/motion.dart';
+import '../utils/read_aloud_voices.dart';
 import 'scallop_badge.dart';
 
 /// Opens a centred sort-style popup.
@@ -176,7 +177,7 @@ class _PopupBodyState extends State<_PopupBody> {
     final scheme = Theme.of(context).colorScheme;
     final matching = _voices.where((voice) => voice.engine == _engine);
     final voices = _engine == ReadAloudEngineKind.system
-        ? matching.take(maxSystemVoices).toList()
+        ? selectCommonVoices(matching.toList(), limit: maxSystemVoices)
         : matching.toList();
 
     return Semantics(
