@@ -141,7 +141,7 @@ class _PopupBody extends StatefulWidget {
 }
 
 class _PopupBodyState extends State<_PopupBody> {
-  static const maxSystemVoices = 10;
+  static const maxSystemVoices = 6;
 
   late ReadAloudEngineKind _engine = widget.settings.readAloudEngine;
   late String? _voice = widget.settings.readAloudVoice;
@@ -194,6 +194,7 @@ class _PopupBodyState extends State<_PopupBody> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 5,
             children: [
               _EngineCard(
                 engine: _engine,
@@ -203,12 +204,11 @@ class _PopupBodyState extends State<_PopupBody> {
                       : ReadAloudEngineKind.system,
                 ),
               ),
-              const SizedBox(height: 5),
-              _sectionLabel(context, 'VOICE'),
               RadioGroup<String>(
                 groupValue: _voice,
                 onChanged: _changeVoice,
                 child: Column(
+                  spacing: 5,
                   children: [
                     for (final voice in voices) ...[
                       _VoiceRow(
@@ -225,29 +225,15 @@ class _PopupBodyState extends State<_PopupBody> {
                   ],
                 ),
               ),
-              if (_engine == ReadAloudEngineKind.system) ...[
-                _sectionLabel(context, 'PITCH'),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(
-                    '${_pitch.toStringAsFixed(1)}×',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ),
-                Slider(
-                  value: _pitch.clamp(0.5, 2.0),
-                  min: 0.5,
-                  max: 2.0,
-                  divisions: 6,
+              if (_engine == ReadAloudEngineKind.system)
+                _PitchCard(
+                  pitch: _pitch,
                   onChanged: (value) {
                     setState(() => _pitch = value);
                     widget.onPitchChanged(value);
                   },
-                  onChangeEnd: widget.onPitchChangeEnd == null
-                      ? null
-                      : (_) => widget.onPitchChangeEnd!(),
+                  onChangeEnd: widget.onPitchChangeEnd,
                 ),
-              ],
             ],
           ),
         ),
@@ -256,18 +242,59 @@ class _PopupBodyState extends State<_PopupBody> {
   }
 }
 
-Widget _sectionLabel(BuildContext context, String label) => Padding(
-  padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-  child: Text(
-    label,
-    style: TextStyle(
-      fontSize: 11,
-      fontWeight: FontWeight.w800,
-      letterSpacing: 0.5,
-      color: Theme.of(context).colorScheme.primary,
-    ),
-  ),
-);
+class _PitchCard extends StatelessWidget {
+  const _PitchCard({
+    required this.pitch,
+    required this.onChanged,
+    required this.onChangeEnd,
+  });
+
+  final double pitch;
+  final ValueChanged<double> onChanged;
+  final VoidCallback? onChangeEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surfaceContainerLowest,
+      borderRadius: Burrow.r(Burrow.shapeSm),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 6, 14, 2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.tune, size: 18, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(
+                    'Pitch',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+                Text(
+                  '${pitch.toStringAsFixed(1)}×',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ],
+            ),
+            Slider(
+              value: pitch.clamp(0.5, 2.0),
+              min: 0.5,
+              max: 2.0,
+              divisions: 6,
+              onChanged: onChanged,
+              onChangeEnd: onChangeEnd == null ? null : (_) => onChangeEnd!(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class _EngineCard extends StatelessWidget {
   const _EngineCard({required this.engine, required this.onTap});
@@ -362,12 +389,14 @@ class _OptionCard<T> extends StatelessWidget {
     super.key,
     required this.value,
     required this.label,
+    required this.icon,
     required this.selected,
     required this.onTap,
   });
 
   final T value;
   final String label;
+  final IconData icon;
   final bool selected;
   final VoidCallback onTap;
 
@@ -404,6 +433,14 @@ class _OptionCard<T> extends StatelessWidget {
             ),
             child: Row(
               children: [
+                Icon(
+                  icon,
+                  size: 18,
+                  color: selected
+                      ? scheme.onSecondaryContainer
+                      : scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Text(
                     label,
@@ -471,6 +508,9 @@ class _VoiceRow extends StatelessWidget {
             key: Key('read-aloud-voice-${voice.name}'),
             value: voice.name,
             label: voice.label,
+            icon: voice.engine == ReadAloudEngineKind.neural
+                ? Icons.graphic_eq_outlined
+                : Icons.volume_up_outlined,
             selected: selected,
             onTap: onTap,
           ),

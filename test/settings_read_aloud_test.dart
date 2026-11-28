@@ -186,9 +186,10 @@ void main() {
     await openVoicePopup(tester);
 
     expect(find.text('Engine'), findsOneWidget);
-    expect(find.text('VOICE'), findsOneWidget);
-    expect(find.text('PITCH'), findsOneWidget);
+    expect(find.byType(Slider), findsOneWidget);
     expect(find.text('Device voice'), findsOneWidget);
+    expect(find.text('VOICE'), findsNothing);
+    expect(find.text('PITCH'), findsNothing);
   });
 
   testWidgets('engine uses a highlighted toggle card like sort order', (
@@ -264,7 +265,7 @@ void main() {
     expect(rect.width, 480);
   });
 
-  testWidgets('popup shows at most ten system voices', (tester) async {
+  testWidgets('popup shows at most six system voices', (tester) async {
     final library = LibraryService();
     final voices = [
       for (var i = 1; i <= 12; i++)
@@ -278,8 +279,8 @@ void main() {
     await openVoicePopup(tester);
 
     expect(find.byKey(const Key('read-aloud-voice-en-us-1')), findsOneWidget);
-    expect(find.byKey(const Key('read-aloud-voice-en-us-10')), findsOneWidget);
-    expect(find.byKey(const Key('read-aloud-voice-en-us-11')), findsNothing);
+    expect(find.byKey(const Key('read-aloud-voice-en-us-6')), findsOneWidget);
+    expect(find.byKey(const Key('read-aloud-voice-en-us-7')), findsNothing);
   });
 
   testWidgets('choosing a voice in the popup applies it and closes', (

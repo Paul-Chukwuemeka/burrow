@@ -31,6 +31,29 @@ void main() {
     expect(names.where((name) => name.startsWith('en-us-')).length, 3);
   });
 
+  test('picks six distinct locales when the limit is six', () {
+    final voices = [
+      for (var i = 1; i <= 5; i++) voice('en-us-$i'),
+      voice('en-gb-1'),
+      voice('es-es-1'),
+      voice('fr-fr-1'),
+      voice('de-de-1'),
+      voice('ja-jp-1'),
+      voice('it-it-1'),
+    ];
+
+    final picked = selectCommonVoices(voices, limit: 6);
+    final names = picked.map((voice) => voice.name).toList();
+
+    expect(picked.length, 6);
+    expect(names, contains('en-us-1'));
+    expect(names, contains('en-gb-1'));
+    expect(names, contains('es-es-1'));
+    expect(names, contains('fr-fr-1'));
+    expect(names, contains('de-de-1'));
+    expect(names, contains('it-it-1'));
+  });
+
   test('fills from the remaining voices when locales repeat', () {
     final voices = [for (var i = 1; i <= 12; i++) voice('en-us-$i')];
 
