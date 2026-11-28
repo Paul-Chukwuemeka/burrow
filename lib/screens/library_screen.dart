@@ -2676,7 +2676,6 @@ class _LibraryScreenState extends State<LibraryScreen>
                 return b.displayTitle.toLowerCase().contains(q) ||
                     b.author.toLowerCase().contains(q);
               })
-              .take(10)
               .toList();
 
     return Positioned.fill(
