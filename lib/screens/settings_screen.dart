@@ -19,6 +19,7 @@ import '../services/external_dictionary_service.dart';
 import '../services/library_service.dart';
 import '../theme/burrow_tokens.dart';
 import '../widgets/backup_preview_sheet.dart';
+import '../widgets/linear_progress_indicator.dart';
 import '../widgets/toast.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -506,10 +507,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (_dictDownloading && _dictProgress > 0)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: LinearProgressIndicator(
+              child: BurrowLinearProgressIndicator(
                 value: _dictProgress,
-                backgroundColor: scheme.surfaceContainerHighest,
+                height: 10,
+                trackColor: scheme.surfaceContainerHighest,
                 color: scheme.primary,
+                semanticsLabel: 'Dictionary download',
               ),
             ),
           if (_dictError != null)

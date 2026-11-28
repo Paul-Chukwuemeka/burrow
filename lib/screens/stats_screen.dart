@@ -7,6 +7,7 @@ import '../models/book_stats.dart';
 import '../services/library_service.dart';
 import '../utils/book_title.dart';
 import '../widgets/book_cover.dart';
+import '../widgets/linear_progress_indicator.dart';
 
 class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key, required this.library});
@@ -837,16 +838,12 @@ class _PerBookStatsTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(2),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 4,
-                    backgroundColor: scheme.onSurfaceVariant.withValues(
-                      alpha: 0.15,
-                    ),
-                    color: scheme.primary,
-                  ),
+                BurrowLinearProgressIndicator(
+                  value: progress,
+                  height: 8,
+                  trackColor: scheme.onSurfaceVariant.withValues(alpha: 0.15),
+                  color: scheme.primary,
+                  semanticsLabel: 'Reading progress',
                 ),
                 const SizedBox(height: 2),
                 Text(

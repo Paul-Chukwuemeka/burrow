@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:burrow/screens/splash_screen.dart';
 import 'package:burrow/widgets/library_header.dart';
-import 'package:burrow/widgets/progress_bar.dart';
+import 'package:burrow/widgets/linear_progress_indicator.dart';
 
 Widget _harness(Widget child, {required bool reduceMotion}) {
   return Directionality(
@@ -26,10 +26,10 @@ void main() {
   ) async {
     await tester.pumpWidget(
       _harness(
-        const SegmentedProgressBar(
+        const BurrowLinearProgressIndicator(
           value: 0.5,
-          track: Colors.grey,
-          fill: Colors.green,
+          trackColor: Colors.grey,
+          color: Colors.green,
         ),
         reduceMotion: true,
       ),
@@ -43,10 +43,10 @@ void main() {
   ) async {
     await tester.pumpWidget(
       _harness(
-        const SegmentedProgressBar(
+        const BurrowLinearProgressIndicator(
           value: 0.5,
-          track: Colors.grey,
-          fill: Colors.green,
+          trackColor: Colors.grey,
+          color: Colors.green,
         ),
         reduceMotion: false,
       ),
@@ -60,9 +60,7 @@ void main() {
       MaterialApp(
         home: MediaQuery(
           data: const MediaQueryData(disableAnimations: true),
-          child: SplashScreen(
-            onReady: (_) async => const SizedBox.shrink(),
-          ),
+          child: SplashScreen(onReady: (_) async => const SizedBox.shrink()),
         ),
       ),
     );

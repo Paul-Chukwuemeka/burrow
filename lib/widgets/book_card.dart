@@ -5,7 +5,7 @@ import '../models/book.dart';
 import '../theme/burrow_tokens.dart';
 import '../utils/book_title.dart';
 import 'book_cover.dart';
-import 'progress_bar.dart';
+import 'linear_progress_indicator.dart';
 
 /// Grid card for a single book. Mirrors the library screen's `_BookTile`.
 class BookCard extends StatelessWidget {
@@ -165,11 +165,11 @@ class BookListCard extends StatelessWidget {
                             Text(formatLabel, style: metaStyle),
                             if (book.showProgress) ...[
                               const SizedBox(height: 6),
-                              SegmentedProgressBar(
+                              BurrowLinearProgressIndicator(
                                 value: book.progress,
-                                track: scheme.surfaceContainerHighest,
-                                fill: scheme.primary,
-                                height: 4,
+                                trackColor: scheme.surfaceContainerHighest,
+                                color: scheme.primary,
+                                height: 8,
                               ),
                             ],
                           ],
@@ -331,12 +331,12 @@ class _CoverArea extends StatelessWidget {
             left: 7,
             right: 7,
             bottom: 7,
-            child: SegmentedProgressBar(
+            child: BurrowLinearProgressIndicator(
               value: book.progress.clamp(0, 1),
-              height: 4,
+              height: 6,
               animate: false,
-              track: Colors.white.withValues(alpha: 0.38),
-              fill: Colors.white,
+              trackColor: Colors.white.withValues(alpha: 0.38),
+              color: Colors.white,
             ),
           ),
       ],

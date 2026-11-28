@@ -6,7 +6,7 @@ import '../theme/expressive_buttons.dart';
 import '../utils/book_title.dart';
 import 'book_card.dart';
 import 'book_cover.dart';
-import 'progress_bar.dart';
+import 'linear_progress_indicator.dart';
 
 enum StatusType { scanning, importing, extracting, completed, failed }
 
@@ -317,14 +317,12 @@ class StatusBanner extends StatelessWidget {
                 status != StatusType.scanning &&
                 status != StatusType.failed) ...[
               const SizedBox(height: 10),
-              ClipRRect(
-                borderRadius: Burrow.r(Burrow.shapeXs),
-                child: LinearProgressIndicator(
-                  value: completed / total,
-                  minHeight: 4,
-                  backgroundColor: scheme.primaryContainer,
-                  color: scheme.primary,
-                ),
+              BurrowLinearProgressIndicator(
+                value: completed / total,
+                height: 8,
+                trackColor: scheme.primaryContainer,
+                color: scheme.primary,
+                semanticsLabel: 'Import progress',
               ),
             ],
           ],
@@ -434,11 +432,11 @@ class ContinueCard extends StatelessWidget {
                               ),
                             ),
                           const SizedBox(height: 10),
-                          SegmentedProgressBar(
+                          BurrowLinearProgressIndicator(
                             value: book.progress.clamp(0, 1),
-                            height: 8,
-                            track: onCard.withValues(alpha: 0.22),
-                            fill: onCard,
+                            height: 10,
+                            trackColor: onCard.withValues(alpha: 0.22),
+                            color: onCard,
                           ),
                           const SizedBox(height: 8),
                           Align(

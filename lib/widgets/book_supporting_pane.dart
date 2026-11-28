@@ -4,7 +4,7 @@ import '../models/book.dart';
 import '../theme/burrow_tokens.dart';
 import '../utils/book_title.dart';
 import 'book_cover.dart';
-import 'progress_bar.dart';
+import 'linear_progress_indicator.dart';
 
 /// Right-hand supporting pane for the expanded library layout.
 ///
@@ -129,11 +129,11 @@ class BookSupportingPane extends StatelessWidget {
               ),
               if (book.showProgress) ...[
                 const SizedBox(height: 10),
-                SegmentedProgressBar(
+                BurrowLinearProgressIndicator(
                   value: book.progress,
-                  track: scheme.surfaceContainerHighest,
-                  fill: scheme.primary,
-                  height: 6,
+                  trackColor: scheme.surfaceContainerHighest,
+                  color: scheme.primary,
+                  height: 10,
                 ),
               ],
               const SizedBox(height: 20),

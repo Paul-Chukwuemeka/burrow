@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/burrow_tokens.dart';
 import '../../theme/onboarding_palette.dart';
+import '../linear_progress_indicator.dart';
 
 class ScanStatusBar extends StatelessWidget {
   const ScanStatusBar({
@@ -55,14 +55,12 @@ class ScanStatusBar extends StatelessWidget {
           ),
           if (total > 0) ...[
             const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(Burrow.shapeXs),
-              child: LinearProgressIndicator(
-                value: completed / total,
-                minHeight: 4,
-                backgroundColor: palette.track,
-                color: palette.accent,
-              ),
+            BurrowLinearProgressIndicator(
+              value: completed / total,
+              height: 8,
+              trackColor: palette.track,
+              color: palette.accent,
+              semanticsLabel: 'Book import progress',
             ),
           ],
         ],

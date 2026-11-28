@@ -55,6 +55,7 @@ import '../utils/text_selection.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/comic_image.dart';
 import '../widgets/highlight_actions_sheet.dart';
+import '../widgets/linear_progress_indicator.dart';
 import '../widgets/page_scrubber.dart';
 import '../widgets/read_aloud_card.dart';
 import '../widgets/scrubber_geometry.dart';
@@ -3032,12 +3033,12 @@ class ReaderScreenState extends State<ReaderScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            LinearProgressIndicator(
+            BurrowLinearProgressIndicator(
               value: progress > 0 ? progress : null,
-              backgroundColor: theme.muted.withValues(alpha: 0.2),
-              valueColor: AlwaysStoppedAnimation(
-                readerColorScheme(theme).primary,
-              ),
+              height: 10,
+              trackColor: theme.muted.withValues(alpha: 0.2),
+              color: readerColorScheme(theme).primary,
+              semanticsLabel: 'Laying out pages',
             ),
             const SizedBox(height: 16),
             Text(

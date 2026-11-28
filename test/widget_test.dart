@@ -7,7 +7,7 @@ import 'package:burrow/screens/library_screen.dart';
 import 'package:burrow/services/library_service.dart';
 import 'package:burrow/services/paginator.dart';
 import 'package:burrow/utils/book_title.dart';
-import 'package:burrow/widgets/progress_bar.dart';
+import 'package:burrow/widgets/linear_progress_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -547,9 +547,9 @@ void main() {
       // Unstarted: "NEW" badge on cover, no bar, never "0%".
       expect(find.text('NEW'), findsOneWidget);
       expect(find.text('0%'), findsNothing);
-      // Started: the one segmented-bar convention is used on both started
+      // Started: the one wavy progress-bar convention is used on both started
       // tiles and the hero card; there is no separate percent label.
-      expect(find.byType(SegmentedProgressBar), findsNWidgets(3));
+      expect(find.byType(BurrowLinearProgressIndicator), findsNWidgets(3));
       expect(find.text('25%'), findsNothing);
       expect(find.text('Finished'), findsOneWidget);
     });
