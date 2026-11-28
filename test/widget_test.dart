@@ -499,7 +499,6 @@ void main() {
 
       await pumpLibrary(tester, service);
 
-      expect(find.text('CONTINUE READING'), findsOneWidget);
       expect(find.text('All books · 3'), findsOneWidget);
       // Per tile: tonal badge + placeholder's own format label; plus hero
       // placeholder label (filter chip is no longer in the library content).

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/motion.dart';
+import 'scallop_badge.dart';
 
 /// One row in the sort popup.
 ///
@@ -239,28 +240,19 @@ class _OrderCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Row(
                   children: [
-                    SizedBox(
-                      width: 40,
-                      height: 40,
-                      child: ClipPath(
-                        clipper: const _ScallopClipper(lobes: 10),
-                        child: ColoredBox(
-                          color: scheme.secondary.withValues(alpha: 0.30),
-                          child: Center(
-                            child: AnimatedRotation(
-                              turns: descending ? 0 : 0.5,
-                              duration: motionDuration(
-                                context,
-                                MotionTokens.standard,
-                              ),
-                              curve: MotionTokens.effectsCurve,
-                              child: Icon(
-                                Icons.arrow_downward_rounded,
-                                size: 20,
-                                color: foreground,
-                              ),
-                            ),
-                          ),
+                    ScallopBadge(
+                      color: scheme.secondary.withValues(alpha: 0.30),
+                      child: AnimatedRotation(
+                        turns: descending ? 0 : 0.5,
+                        duration: motionDuration(
+                          context,
+                          MotionTokens.standard,
+                        ),
+                        curve: MotionTokens.effectsCurve,
+                        child: Icon(
+                          Icons.arrow_downward_rounded,
+                          size: 20,
+                          color: foreground,
                         ),
                       ),
                     ),
@@ -396,39 +388,4 @@ class _SortOptionCard<T> extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A cookie-shaped clip used behind the order arrow.
-///
-/// Ten soft lobes read as a scalloped badge without needing an image asset.
-class _ScallopClipper extends CustomClipper<Path> {
-  const _ScallopClipper({this.lobes = 10});
-
-  final int lobes;
-
-  @override
-  Path getClip(Size size) {
-    final center = size.center(Offset.zero);
-    final outer = size.shortestSide / 2;
-    final inner = outer * 0.86;
-    final steps = lobes * 2;
-    final path = Path();
-    for (var i = 0; i < steps; i++) {
-      final angle = (i / steps) * math.pi * 2 - math.pi / 2;
-      final radius = i.isEven ? outer : inner;
-      final point =
-          center + Offset(math.cos(angle) * radius, math.sin(angle) * radius);
-      if (i == 0) {
-        path.moveTo(point.dx, point.dy);
-      } else {
-        path.lineTo(point.dx, point.dy);
-      }
-    }
-    path.close();
-    return path;
-  }
-
-  @override
-  bool shouldReclip(covariant _ScallopClipper oldClipper) =>
-      oldClipper.lobes != lobes;
 }

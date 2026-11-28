@@ -19,9 +19,7 @@ Future<void> _pumpCard(WidgetTester tester, double textScale) async {
   await tester.pumpWidget(
     MaterialApp(
       home: MediaQuery(
-        data: MediaQueryData(
-          textScaler: TextScaler.linear(textScale),
-        ),
+        data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
         child: Scaffold(
           body: SizedBox(
             width: 400,
@@ -53,7 +51,7 @@ void main() {
             of: card,
             matching: find.textContaining('CONTINUE READING'),
           ),
-          findsOneWidget,
+          findsNothing,
         );
         // The placeholder cover also renders the title (maxLines 3); the
         // card title is the maxLines-2 Text.

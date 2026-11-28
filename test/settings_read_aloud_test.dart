@@ -185,10 +185,35 @@ void main() {
     );
     await openVoicePopup(tester);
 
-    expect(find.text('ENGINE'), findsOneWidget);
+    expect(find.text('Engine'), findsOneWidget);
     expect(find.text('VOICE'), findsOneWidget);
     expect(find.text('PITCH'), findsOneWidget);
     expect(find.text('Device voice'), findsOneWidget);
+  });
+
+  testWidgets('engine uses a highlighted toggle card like sort order', (
+    tester,
+  ) async {
+    final library = LibraryService();
+    await pumpSettings(
+      tester,
+      library: library,
+      speech: _FakeSpeechEngine(const [
+        ReadAloudVoice(name: 'en-us-1', label: 'Device voice'),
+      ]),
+    );
+    await openVoicePopup(tester);
+
+    expect(find.text('Engine'), findsOneWidget);
+    expect(find.text('System'), findsOneWidget);
+    expect(find.byKey(const Key('read-aloud-engine-system')), findsNothing);
+
+    await tester.tap(find.text('System'));
+    await tester.pumpAndSettle();
+
+    expect(library.settings.readAloudEngine, ReadAloudEngineKind.neural);
+    expect(find.text('Engine'), findsOneWidget);
+    expect(find.text('Neural'), findsOneWidget);
   });
 
   testWidgets('popup sits in the centre of the screen', (tester) async {
@@ -249,7 +274,7 @@ void main() {
       );
       await openVoicePopup(tester);
 
-      await tester.tap(find.text('Neural').first);
+      await tester.tap(find.text('System'));
       await tester.pumpAndSettle();
 
       expect(library.settings.readAloudEngine, ReadAloudEngineKind.neural);
