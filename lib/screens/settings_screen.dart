@@ -76,7 +76,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late final ReadAloudEngine _speech;
   late final NeuralTtsClient _neuralTts;
   List<ReadAloudVoice> _readAloudVoices = const [];
-  final GlobalKey _readAloudKey = GlobalKey();
 
   bool _backingUp = false;
   bool _restoring = false;
@@ -286,7 +285,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _showReadAloudPopup() => showReadAloudPopup(
     context: context,
-    anchorKey: _readAloudKey,
     settings: _s,
     voices: _readAloudVoices,
     onEngineChanged: _onReadAloudEngineChanged,
@@ -635,7 +633,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 24),
           _sectionHeader('Read aloud'),
           ListTile(
-            key: _readAloudKey,
             contentPadding: EdgeInsets.zero,
             leading: Icon(Icons.volume_up, color: scheme.onSurfaceVariant),
             title: const Text('Voice', softWrap: false),
