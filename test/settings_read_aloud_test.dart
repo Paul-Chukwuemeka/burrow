@@ -1,5 +1,5 @@
-// Read-aloud voice settings live in the app Settings screen, not in the
-// reader's Display settings sheet.
+// Read-aloud voice settings live in the app Settings screen, behind one row
+// that opens a sort-style popup.
 import 'package:burrow/models/neural_voice.dart';
 import 'package:burrow/screens/settings_screen.dart';
 import 'package:burrow/services/library_service.dart';
@@ -80,8 +80,8 @@ void main() {
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  /// The settings body is a lazy ListView, so a control below the fold is not
-  /// in the tree until it has been scrolled toward.
+  /// The settings body is a lazy ListView, so a row below the fold is not in
+  /// the tree until it has been scrolled toward.
   Future<void> scrollUntilVisible(WidgetTester tester, Finder target) async {
     for (var i = 0; i < 20; i++) {
       if (target.evaluate().isNotEmpty) return;
@@ -96,7 +96,6 @@ void main() {
     required LibraryService library,
     required _FakeSpeechEngine speech,
     List<NeuralVoice> neuralVoices = const [],
-    bool downloadSucceeds = true,
   }) async {
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1.0;
@@ -119,21 +118,19 @@ void main() {
               )
               .toList();
         case 'downloadVoice':
-          if (downloadSucceeds) {
-            final id = call.arguments['id'] as String;
-            catalogue = catalogue
-                .map(
-                  (voice) => voice.id == id
-                      ? NeuralVoice(
-                          id: voice.id,
-                          label: voice.label,
-                          downloaded: true,
-                        )
-                      : voice,
-                )
-                .toList();
-          }
-          return downloadSucceeds;
+          final id = call.arguments['id'] as String;
+          catalogue = catalogue
+              .map(
+                (voice) => voice.id == id
+                    ? NeuralVoice(
+                        id: voice.id,
+                        label: voice.label,
+                        downloaded: true,
+                      )
+                    : voice,
+              )
+              .toList();
+          return true;
         default:
           return null;
       }
@@ -152,7 +149,32 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('Settings shows the read-aloud voice section', (tester) async {
+  Future<void> openVoicePopup(WidgetTester tester) async {
+    await scrollUntilVisible(tester, find.text('Voice'));
+    await tester.tap(find.text('Voice'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Settings shows one Voice row with engine and voice', (
+    tester,
+  ) async {
+    final library = LibraryService()..settings.readAloudVoice = 'en-us-1';
+    await pumpSettings(
+      tester,
+      library: library,
+      speech: _FakeSpeechEngine(const [
+        ReadAloudVoice(name: 'en-us-1', label: 'Device voice'),
+      ]),
+    );
+    await scrollUntilVisible(tester, find.text('Voice'));
+
+    expect(find.text('Voice'), findsOneWidget);
+    expect(find.text('System · Device voice'), findsOneWidget);
+  });
+
+  testWidgets('tapping the row opens engine, voice and pitch sections', (
+    tester,
+  ) async {
     final library = LibraryService();
     await pumpSettings(
       tester,
@@ -160,22 +182,16 @@ void main() {
       speech: _FakeSpeechEngine(const [
         ReadAloudVoice(name: 'en-us-1', label: 'Device voice'),
       ]),
-      neuralVoices: const [
-        NeuralVoice(
-          id: 'neural:af_heart',
-          label: 'Heart (US)',
-          downloaded: true,
-        ),
-      ],
     );
-    await scrollUntilVisible(tester, find.text('Heart (US)'));
+    await openVoicePopup(tester);
 
-    expect(find.text('Read aloud'), findsOneWidget);
+    expect(find.text('ENGINE'), findsOneWidget);
+    expect(find.text('VOICE'), findsOneWidget);
+    expect(find.text('PITCH'), findsOneWidget);
     expect(find.text('Device voice'), findsOneWidget);
-    expect(find.text('Heart (US)'), findsOneWidget);
   });
 
-  testWidgets('choosing a system voice applies it and saves it', (
+  testWidgets('choosing a voice in the popup applies it and closes', (
     tester,
   ) async {
     final library = LibraryService();
@@ -183,51 +199,55 @@ void main() {
       ReadAloudVoice(name: 'en-us-1', label: 'Device voice'),
     ]);
     await pumpSettings(tester, library: library, speech: speech);
-    await scrollUntilVisible(tester, find.text('Device voice'));
+    await openVoicePopup(tester);
 
     await tester.tap(find.text('Device voice'));
     await tester.pumpAndSettle();
 
     expect(speech.appliedVoices, ['en-us-1']);
     expect(library.settings.readAloudVoice, 'en-us-1');
+    expect(find.text('PITCH'), findsNothing);
   });
 
-  testWidgets('switching to neural picks a downloaded voice', (tester) async {
-    final library = LibraryService();
-    final speech = _FakeSpeechEngine(const []);
-    await pumpSettings(
-      tester,
-      library: library,
-      speech: speech,
-      neuralVoices: const [
-        NeuralVoice(
-          id: 'neural:af_heart',
-          label: 'Heart (US)',
-          downloaded: true,
-        ),
-        NeuralVoice(
-          id: 'neural:am_puck',
-          label: 'Puck (US)',
-          downloaded: false,
-        ),
-      ],
-    );
-    await scrollUntilVisible(
-      tester,
-      find.byType(DropdownMenu<ReadAloudEngineKind>),
-    );
+  testWidgets(
+    'switching engine picks a downloaded voice and keeps popup open',
+    (tester) async {
+      final library = LibraryService();
+      final speech = _FakeSpeechEngine(const []);
+      await pumpSettings(
+        tester,
+        library: library,
+        speech: speech,
+        neuralVoices: const [
+          NeuralVoice(
+            id: 'neural:af_heart',
+            label: 'Heart (US)',
+            downloaded: true,
+          ),
+          NeuralVoice(
+            id: 'neural:am_puck',
+            label: 'Puck (US)',
+            downloaded: false,
+          ),
+        ],
+      );
+      await openVoicePopup(tester);
 
-    await tester.tap(find.byType(DropdownMenu<ReadAloudEngineKind>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Neural').first);
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Neural').first);
+      await tester.pumpAndSettle();
 
-    expect(library.settings.readAloudEngine, ReadAloudEngineKind.neural);
-    expect(library.settings.readAloudVoice, 'neural:af_heart');
-    expect(speech.appliedVoices, ['neural:af_heart']);
-  });
+      expect(library.settings.readAloudEngine, ReadAloudEngineKind.neural);
+      expect(library.settings.readAloudVoice, 'neural:af_heart');
+      expect(speech.appliedVoices, ['neural:af_heart']);
+      expect(find.text('Heart (US)'), findsOneWidget);
+      expect(find.text('Puck (US)'), findsOneWidget);
+      expect(find.text('PITCH'), findsNothing);
+    },
+  );
 
-  testWidgets('pitch slider updates the saved pitch', (tester) async {
+  testWidgets('pitch slider in the popup updates the saved pitch', (
+    tester,
+  ) async {
     final library = LibraryService();
     await pumpSettings(
       tester,
@@ -236,7 +256,7 @@ void main() {
         ReadAloudVoice(name: 'en-us-1', label: 'Device voice'),
       ]),
     );
-    await scrollUntilVisible(tester, find.byType(Slider));
+    await openVoicePopup(tester);
 
     final slider = tester.widget<Slider>(find.byType(Slider));
     slider.onChanged!(1.5);
@@ -253,13 +273,15 @@ void main() {
     );
   });
 
-  testWidgets('downloading a neural voice refreshes its row', (tester) async {
-    final library = LibraryService();
-    final speech = _FakeSpeechEngine(const []);
+  testWidgets('downloading a neural voice refreshes the popup rows', (
+    tester,
+  ) async {
+    final library = LibraryService()
+      ..settings.readAloudEngine = ReadAloudEngineKind.neural;
     await pumpSettings(
       tester,
       library: library,
-      speech: speech,
+      speech: _FakeSpeechEngine(const []),
       neuralVoices: const [
         NeuralVoice(
           id: 'neural:am_puck',
@@ -268,7 +290,7 @@ void main() {
         ),
       ],
     );
-    await scrollUntilVisible(tester, find.text('Download'));
+    await openVoicePopup(tester);
 
     expect(find.text('Download'), findsOneWidget);
     await tester.tap(find.text('Download'));
