@@ -3905,16 +3905,15 @@ class ReaderScreenState extends State<ReaderScreen>
                           ),
                           max: _brightnessSteps,
                           theme: theme,
-                          onChanged: _settings.brightness == null
-                              ? null
-                              : (step) {
-                                  final level = _brightnessForStep(step);
-                                  setState(() {
-                                    _settings.brightness = level;
-                                    BrightnessController.instance.apply(level);
-                                  });
-                                  _onSettingsChanged();
-                                },
+                          onChanged: (step) {
+                            final level = _brightnessForStep(step);
+                            // A pending seed from tapping Auto must not
+                            // overwrite the level picked here.
+                            _brightnessSeedGen++;
+                            setState(() => _settings.brightness = level);
+                            BrightnessController.instance.apply(level);
+                            _onSettingsChanged();
+                          },
                           semanticLabel: 'Brightness',
                           semanticValueLabel: (step) =>
                               '${(_brightnessForStep(step) * 100).round()}% brightness',

@@ -669,6 +669,40 @@ void main() {
       );
     });
 
+    testWidgets('dragging the brightness scrubber leaves auto mode', (
+      tester,
+    ) async {
+      await openReader(tester);
+      final state = _readerState(tester);
+      state.widget.library.settings.brightness = null;
+      state.debugApplySettingsChange();
+      await tester.pump();
+
+      final size = tester.getSize(find.byType(PageView));
+      await tester.tapAt(Offset(size.width * 0.5, size.height * 0.5));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      final rect = tester.getRect(find.byType(PageScrubber).first);
+      final gesture = await tester.startGesture(
+        Offset(rect.left + rect.width * 0.25, rect.center.dy),
+      );
+      await gesture.moveBy(Offset(rect.width * 0.25, 0));
+      await gesture.up();
+      await tester.pump();
+
+      expect(
+        state.widget.library.settings.brightness,
+        isNotNull,
+        reason: 'dragging the scrubber should switch to manual brightness',
+      );
+      expect(
+        state.widget.library.settings.brightness,
+        closeTo(0.5, 0.1),
+        reason: 'the dragged position should set the brightness level',
+      );
+    });
+
     testWidgets('reader layout ignores the app-wide text size scale', (
       tester,
     ) async {
