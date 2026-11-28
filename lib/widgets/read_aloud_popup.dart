@@ -66,7 +66,7 @@ class _PopupPage extends StatelessWidget {
   final VoidCallback? onPitchChangeEnd;
   final Future<List<ReadAloudVoice>> Function(String id) onDownloadVoice;
 
-  static const double _width = 280;
+  static const double _maxWidth = 480;
   static const double _margin = 12;
 
   @override
@@ -81,23 +81,29 @@ class _PopupPage extends StatelessWidget {
       builder: (context, _) {
         final t = Curves.easeOutCubic.transform(animation.value);
         return Center(
-          child: Opacity(
-            opacity: t,
-            child: Transform.scale(
-              scale: 0.92 + 0.08 * t,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: maxHeight),
-                child: SizedBox(
-                  width: _width,
-                  child: SingleChildScrollView(
-                    child: _PopupBody(
-                      settings: settings,
-                      voices: voices,
-                      onEngineChanged: onEngineChanged,
-                      onVoiceChanged: onVoiceChanged,
-                      onPitchChanged: onPitchChanged,
-                      onPitchChangeEnd: onPitchChangeEnd,
-                      onDownloadVoice: onDownloadVoice,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: _margin),
+            child: Opacity(
+              opacity: t,
+              child: Transform.scale(
+                scale: 0.92 + 0.08 * t,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: _maxWidth,
+                    maxHeight: maxHeight,
+                  ),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: SingleChildScrollView(
+                      child: _PopupBody(
+                        settings: settings,
+                        voices: voices,
+                        onEngineChanged: onEngineChanged,
+                        onVoiceChanged: onVoiceChanged,
+                        onPitchChanged: onPitchChanged,
+                        onPitchChangeEnd: onPitchChangeEnd,
+                        onDownloadVoice: onDownloadVoice,
+                      ),
                     ),
                   ),
                 ),
