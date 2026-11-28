@@ -244,7 +244,7 @@ void main() {
     await openVoicePopup(tester);
 
     final rect = tester.getRect(find.byKey(const Key('read-aloud-popup')));
-    expect(rect.width, closeTo(388, 1));
+    expect(rect.width, closeTo(332, 1));
   });
 
   testWidgets('popup stops growing at the max width', (tester) async {
@@ -262,6 +262,24 @@ void main() {
 
     final rect = tester.getRect(find.byKey(const Key('read-aloud-popup')));
     expect(rect.width, 480);
+  });
+
+  testWidgets('popup shows at most ten system voices', (tester) async {
+    final library = LibraryService();
+    final voices = [
+      for (var i = 1; i <= 12; i++)
+        ReadAloudVoice(name: 'en-us-$i', label: 'Device voice $i'),
+    ];
+    await pumpSettings(
+      tester,
+      library: library,
+      speech: _FakeSpeechEngine(voices),
+    );
+    await openVoicePopup(tester);
+
+    expect(find.byKey(const Key('read-aloud-voice-en-us-1')), findsOneWidget);
+    expect(find.byKey(const Key('read-aloud-voice-en-us-10')), findsOneWidget);
+    expect(find.byKey(const Key('read-aloud-voice-en-us-11')), findsNothing);
   });
 
   testWidgets('choosing a voice in the popup applies it and closes', (
