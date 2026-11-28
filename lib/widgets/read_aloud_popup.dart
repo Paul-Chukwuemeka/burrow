@@ -67,7 +67,7 @@ class _PopupPage extends StatelessWidget {
   final Future<List<ReadAloudVoice>> Function(String id) onDownloadVoice;
 
   static const double _maxWidth = 480;
-  static const double _margin = 12;
+  static const double _margin = 40;
 
   @override
   Widget build(BuildContext context) {
@@ -140,6 +140,8 @@ class _PopupBody extends StatefulWidget {
 }
 
 class _PopupBodyState extends State<_PopupBody> {
+  static const maxSystemVoices = 10;
+
   late ReadAloudEngineKind _engine = widget.settings.readAloudEngine;
   late String? _voice = widget.settings.readAloudVoice;
   late List<ReadAloudVoice> _voices = widget.voices;
@@ -172,7 +174,10 @@ class _PopupBodyState extends State<_PopupBody> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final voices = _voices.where((voice) => voice.engine == _engine).toList();
+    final matching = _voices.where((voice) => voice.engine == _engine);
+    final voices = _engine == ReadAloudEngineKind.system
+        ? matching.take(maxSystemVoices).toList()
+        : matching.toList();
 
     return Semantics(
       label: 'Read aloud options',
