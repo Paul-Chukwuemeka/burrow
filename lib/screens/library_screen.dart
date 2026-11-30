@@ -2079,7 +2079,7 @@ class _LibraryScreenState extends State<LibraryScreen>
   ) {
     return switch (_tab) {
       LibraryTab.books => _libraryContent(context, books, recent, filtered),
-      LibraryTab.authors => _authorsContent(context),
+      LibraryTab.authors => _authorsContent(),
       LibraryTab.collections => _collectionsContent(context),
     };
   }
@@ -2171,7 +2171,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     ];
   }
 
-  List<Widget> _authorsContent(BuildContext context) {
+  List<Widget> _authorsContent() {
     final authors = widget.library.uniqueAuthors;
     if (authors.isEmpty) {
       return [
@@ -2186,18 +2186,6 @@ class _LibraryScreenState extends State<LibraryScreen>
       ];
     }
     return [
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-        sliver: SliverToBoxAdapter(
-          child: Text(
-            'Authors · ${authors.length}',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.2,
-            ),
-          ),
-        ),
-      ),
       SliverPadding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
         sliver: SliverList.builder(
