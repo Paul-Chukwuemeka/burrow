@@ -39,6 +39,15 @@ abstract final class BurrowComponents {
   /// Format badges and progress-bar ends.
   static const double badge = Burrow.shapeXs;
 
+  /// Author initials avatar. Flutter has no cookie border, so the six-sided
+  /// M3E cookie is approximated with a rounded star.
+  static const OutlinedBorder authorAvatarShape = StarBorder(
+    points: 6,
+    innerRadiusRatio: 0.75,
+    pointRounding: 0.5,
+    valleyRounding: 0.5,
+  );
+
   /// Tonal container behind empty and error illustrations.
   static const double illustration = Burrow.shapeXl;
 }

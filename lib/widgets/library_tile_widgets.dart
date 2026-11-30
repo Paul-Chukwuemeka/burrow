@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../db/database.dart' as db;
 import '../services/library_service.dart';
+import '../theme/component_tokens.dart';
 import 'book_card.dart';
 
 class AuthorTile extends StatelessWidget {
@@ -15,27 +16,40 @@ class AuthorTile extends StatelessWidget {
   final int bookCount;
   final VoidCallback onTap;
 
-  Color _avatarColor(ColorScheme scheme) {
-    final h = name.hashCode;
-    final hue = (h % 360).abs().toDouble();
-    return HSLColor.fromAHSL(1, hue, 0.35, 0.55).toColor();
+  ({Color container, Color ink}) _avatarColors(ColorScheme scheme) {
+    final palette = <({Color container, Color ink})>[
+      (container: scheme.primaryContainer, ink: scheme.onPrimaryContainer),
+      (container: scheme.secondaryContainer, ink: scheme.onSecondaryContainer),
+      (container: scheme.tertiaryContainer, ink: scheme.onTertiaryContainer),
+      (container: scheme.primaryFixed, ink: scheme.onPrimaryFixed),
+      (container: scheme.secondaryFixed, ink: scheme.onSecondaryFixed),
+      (container: scheme.tertiaryFixed, ink: scheme.onTertiaryFixed),
+    ];
+    return palette[name.hashCode % palette.length];
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final avatar = _avatarColors(scheme);
     return PressableScale(
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-        leading: CircleAvatar(
-          radius: 24,
-          backgroundColor: _avatarColor(scheme),
-          child: Text(
-            name.isNotEmpty ? name[0].toUpperCase() : '?',
-            style: TextStyle(
-              color: scheme.onPrimary,
-              fontWeight: FontWeight.w700,
-              fontSize: 18,
+        leading: Container(
+          width: 48,
+          height: 48,
+          decoration: ShapeDecoration(
+            color: avatar.container,
+            shape: BurrowComponents.authorAvatarShape,
+          ),
+          child: Center(
+            child: Text(
+              name.isNotEmpty ? name[0].toUpperCase() : '?',
+              style: TextStyle(
+                color: avatar.ink,
+                fontWeight: FontWeight.w700,
+                fontSize: 18,
+              ),
             ),
           ),
         ),
