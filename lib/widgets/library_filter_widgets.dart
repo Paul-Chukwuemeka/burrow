@@ -63,59 +63,6 @@ class SearchField extends StatelessWidget {
   }
 }
 
-class FilterIconButton extends StatelessWidget {
-  const FilterIconButton({required this.activeCount, required this.onTap});
-
-  final int activeCount;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      button: true,
-      label: 'Filters${activeCount > 0 ? ' ($activeCount active)' : ''}',
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
-          children: [
-            IconButton(
-              icon: Icon(
-                Icons.filter_list,
-                color: activeCount > 0 ? scheme.primary : scheme.onSurface,
-              ),
-              onPressed: onTap,
-            ),
-            if (activeCount > 0)
-              Positioned(
-                top: 4,
-                right: 4,
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: scheme.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    '$activeCount',
-                    style: TextStyle(
-                      color: scheme.onPrimary,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      height: 1,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class FilterSheet extends StatefulWidget {
   const FilterSheet({
     required this.statusFilter,
