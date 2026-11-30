@@ -1989,9 +1989,12 @@ class _LibraryScreenState extends State<LibraryScreen>
                   if (_searchOpen) _buildSearchOverlay(context),
                 ],
               ),
-              floatingActionButton:
-                  !_selection.isSelecting && _tab == LibraryTab.books
-                  ? _buildFab(context)
+              floatingActionButton: !_selection.isSelecting
+                  ? switch (_tab) {
+                      LibraryTab.books => _buildFab(context),
+                      LibraryTab.collections => _buildCollectionsFab(context),
+                      LibraryTab.authors => null,
+                    }
                   : null,
             );
 
@@ -2067,6 +2070,7 @@ class _LibraryScreenState extends State<LibraryScreen>
       _query = '';
       _searchController.clear();
       _searchOpen = false;
+      _fabOpen = false;
       _previewBookId = null;
     });
   }
@@ -2080,7 +2084,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     return switch (_tab) {
       LibraryTab.books => _libraryContent(context, books, recent, filtered),
       LibraryTab.authors => _authorsContent(),
-      LibraryTab.collections => _collectionsContent(context),
+      LibraryTab.collections => _collectionsContent(),
     };
   }
 
@@ -2207,7 +2211,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     ];
   }
 
-  List<Widget> _collectionsContent(BuildContext context) {
+  List<Widget> _collectionsContent() {
     final collections = widget.library.collections;
     final activeBooks = widget.library.activeBooks;
     final readingCount = activeBooks
@@ -2218,29 +2222,6 @@ class _LibraryScreenState extends State<LibraryScreen>
     final hasSmartGroups =
         readingCount > 0 || finishedCount > 0 || newCount > 0;
     return [
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-        sliver: SliverToBoxAdapter(
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Collections',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.add_rounded),
-                onPressed: _showCreateCollectionSheet,
-                tooltip: 'Create collection',
-              ),
-            ],
-          ),
-        ),
-      ),
       if (hasSmartGroups)
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -2279,7 +2260,8 @@ class _LibraryScreenState extends State<LibraryScreen>
               child: EmptyTabState(
                 icon: Icons.collections_bookmark_outlined,
                 message: 'No collections yet',
-                detail: 'Tap + to create one and organize your books',
+                detail:
+                    'Use the button below to create one and organize your books',
               ),
             ),
           ),
@@ -2928,6 +2910,18 @@ class _LibraryScreenState extends State<LibraryScreen>
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildCollectionsFab(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return FloatingActionButton(
+      onPressed: _showCreateCollectionSheet,
+      tooltip: 'Create collection',
+      backgroundColor: scheme.primaryContainer,
+      foregroundColor: scheme.onPrimaryContainer,
+      shape: RoundedRectangleBorder(borderRadius: Burrow.r(Burrow.shapeLg)),
+      child: const Icon(Icons.add_rounded, size: 28),
     );
   }
 

@@ -35,6 +35,13 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('Collections'));
     await t.pumpAndSettle();
+    expect(
+      find.ancestor(
+        of: find.byTooltip('Create collection'),
+        matching: find.byType(FloatingActionButton),
+      ),
+      findsOneWidget,
+    );
     await t.tap(find.byTooltip('Create collection'));
     await t.pumpAndSettle();
 
