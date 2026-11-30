@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../db/database.dart' as db;
@@ -10,11 +12,15 @@ class AuthorTile extends StatelessWidget {
     required this.name,
     required this.bookCount,
     required this.onTap,
+    this.coverPath,
   });
 
   final String name;
   final int bookCount;
   final VoidCallback onTap;
+
+  /// Cover of the alphabetically first book with a real image, when any.
+  final String? coverPath;
 
   ({Color container, Color ink}) _avatarColors(ColorScheme scheme) {
     final palette = <({Color container, Color ink})>[
@@ -28,6 +34,13 @@ class AuthorTile extends StatelessWidget {
     return palette[name.hashCode % palette.length];
   }
 
+  Widget _authorInitial(Color ink) => Center(
+    child: Text(
+      name.isNotEmpty ? name[0].toUpperCase() : '?',
+      style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 18),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -38,20 +51,23 @@ class AuthorTile extends StatelessWidget {
         leading: Container(
           width: 48,
           height: 48,
+          clipBehavior: Clip.antiAlias,
           decoration: ShapeDecoration(
             color: avatar.container,
             shape: BurrowComponents.authorAvatarShape,
           ),
-          child: Center(
-            child: Text(
-              name.isNotEmpty ? name[0].toUpperCase() : '?',
-              style: TextStyle(
-                color: avatar.ink,
-                fontWeight: FontWeight.w700,
-                fontSize: 18,
-              ),
-            ),
-          ),
+          child: coverPath != null && coverPath!.isNotEmpty
+              ? Image.file(
+                  File(coverPath!),
+                  width: 48,
+                  height: 48,
+                  fit: BoxFit.cover,
+                  gaplessPlayback: true,
+                  cacheWidth: 96,
+                  cacheHeight: 96,
+                  errorBuilder: (_, _, _) => _authorInitial(avatar.ink),
+                )
+              : _authorInitial(avatar.ink),
         ),
         title: Text(
           name,

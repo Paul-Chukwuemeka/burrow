@@ -2200,6 +2200,7 @@ class _LibraryScreenState extends State<LibraryScreen>
             return AuthorTile(
               name: author,
               bookCount: count,
+              coverPath: widget.library.coverPathForAuthor(author),
               onTap: () => _openAuthorScreen(author),
             );
           },
@@ -2641,12 +2642,10 @@ class _LibraryScreenState extends State<LibraryScreen>
     final q = _query.trim().toLowerCase();
     final searchResults = q.isEmpty
         ? <Book>[]
-        : widget.library.activeBooks
-              .where((b) {
-                return b.displayTitle.toLowerCase().contains(q) ||
-                    b.author.toLowerCase().contains(q);
-              })
-              .toList();
+        : widget.library.activeBooks.where((b) {
+            return b.displayTitle.toLowerCase().contains(q) ||
+                b.author.toLowerCase().contains(q);
+          }).toList();
 
     return Positioned.fill(
       child: GestureDetector(

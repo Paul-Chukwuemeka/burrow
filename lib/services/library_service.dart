@@ -1808,6 +1808,23 @@ class LibraryService extends ChangeNotifier {
     return activeBooks.where((b) => _authorKey(b.author) == key).toList();
   }
 
+  /// Returns the cover path of the alphabetically first book by [author]
+  /// whose cover file still exists, or null when none has one.
+  String? coverPathForAuthor(String author) {
+    final books = List<Book>.from(booksByAuthor(author))
+      ..sort(
+        (a, b) => a.displayTitle.toLowerCase().compareTo(
+          b.displayTitle.toLowerCase(),
+        ),
+      );
+    for (final book in books) {
+      final path = book.coverPath;
+      if (path == null || path.isEmpty) continue;
+      if (File(path).existsSync()) return path;
+    }
+    return null;
+  }
+
   /// Returns the number of books by a specific author.
   int authorBookCount(String author) => booksByAuthor(author).length;
 
