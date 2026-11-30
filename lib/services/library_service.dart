@@ -1787,19 +1787,25 @@ class LibraryService extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   /// Returns a sorted list of unique author names from active books.
+  ///
+  /// Metadata sources disagree on name order, so `King, Stephen` and
+  /// `Stephen King` are one author. The stored metadata is left untouched.
   List<String> get uniqueAuthors {
-    final authors = <String>{};
+    final byKey = <String, String>{};
     for (final b in activeBooks) {
-      if (b.author.isNotEmpty) authors.add(b.author);
+      final raw = b.author.trim();
+      if (raw.isEmpty) continue;
+      byKey.putIfAbsent(_authorKey(raw), () => _displayAuthor(raw));
     }
-    final sorted = authors.toList()..sort();
+    final sorted = byKey.values.toList()..sort();
     return sorted;
   }
 
-  /// Returns active books by a specific author (case-insensitive match).
+  /// Returns active books by a specific author. Matches the same normalized
+  /// key used by [uniqueAuthors], so both name orders stay together.
   List<Book> booksByAuthor(String author) {
-    final lower = author.toLowerCase();
-    return activeBooks.where((b) => b.author.toLowerCase() == lower).toList();
+    final key = _authorKey(author);
+    return activeBooks.where((b) => _authorKey(b.author) == key).toList();
   }
 
   /// Returns the number of books by a specific author.
@@ -1954,3 +1960,27 @@ class LibraryService extends ChangeNotifier {
     return _db!.getPerBookStats(books);
   }
 }
+
+/// Puts a `Last, First` author into natural order for display.
+///
+/// A comma list whose first part has a space is treated as several authors,
+/// because the metadata API joins multiple authors with `, `.
+String _displayAuthor(String value) {
+  final collapsed = value.trim().replaceAll(RegExp(r'\s+'), ' ');
+  final parts = collapsed
+      .split(',')
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty)
+      .toList();
+  if (parts.length < 2 || parts.first.contains(' ')) return collapsed;
+
+  final surname = parts.first;
+  final given = parts.skip(1).toList();
+  if (given.length > 1) {
+    final suffix = given.removeLast();
+    return '${given.join(' ')} $surname $suffix';
+  }
+  return '${given.first} $surname';
+}
+
+String _authorKey(String value) => _displayAuthor(value).toLowerCase();

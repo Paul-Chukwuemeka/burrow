@@ -168,6 +168,44 @@ void main() {
     });
   });
 
+  group('Author helpers', () {
+    test('uniqueAuthors merges comma and natural name orders', () {
+      library.debugAddAll([
+        makeBook(id: 'b1', author: 'King, Stephen'),
+        makeBook(id: 'b2', author: 'Stephen King'),
+        makeBook(id: 'b3', author: 'Christopher Paolini'),
+      ]);
+
+      expect(library.uniqueAuthors, ['Christopher Paolini', 'Stephen King']);
+    });
+
+    test('booksByAuthor includes both name orders', () {
+      library.debugAddAll([
+        makeBook(id: 'b1', author: 'King, Stephen'),
+        makeBook(id: 'b2', author: 'Stephen King'),
+        makeBook(id: 'b3', author: 'Christopher Paolini'),
+      ]);
+
+      expect(
+        library.booksByAuthor('Stephen King').map((b) => b.id),
+        containsAll(['b1', 'b2']),
+      );
+      expect(library.authorBookCount('Stephen King'), 2);
+    });
+
+    test('uniqueAuthors keeps a comma list of several authors intact', () {
+      library.debugAddAll([makeBook(id: 'b1', author: 'Author A, Author B')]);
+
+      expect(library.uniqueAuthors, ['Author A, Author B']);
+    });
+
+    test('uniqueAuthors moves a suffix to the end of a name', () {
+      library.debugAddAll([makeBook(id: 'b1', author: 'King, Stephen, Jr.')]);
+
+      expect(library.uniqueAuthors, ['Stephen King Jr.']);
+    });
+  });
+
   group('deleteBookWithFile', () {
     late AppDatabase db;
 
