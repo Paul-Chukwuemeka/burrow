@@ -25,12 +25,12 @@ import '../widgets/book_card.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/book_grid.dart';
 import '../widgets/book_supporting_pane.dart';
+import '../widgets/library_control_group.dart';
 import '../widgets/library_filter_widgets.dart';
 import '../widgets/library_header.dart';
 import '../widgets/library_sheet_widgets.dart';
 import '../widgets/library_state_widgets.dart';
 import '../widgets/library_tile_widgets.dart';
-import '../widgets/pill_chip.dart';
 import '../widgets/progressive_blur.dart';
 import '../widgets/sort_popup.dart';
 import '../widgets/toast.dart';
@@ -1844,8 +1844,6 @@ class _LibraryScreenState extends State<LibraryScreen>
                               tab: _tab,
                               showTabs: sizeClass == WindowSizeClass.compact,
                               onTabChanged: _selectTab,
-                              activeFilterCount: _activeFilterCount,
-                              onFilterTap: () => _showFilterSheet(context),
                               onStats: () => StatsScreen.show(
                                 context,
                                 library: widget.library,
@@ -2129,31 +2127,25 @@ class _LibraryScreenState extends State<LibraryScreen>
                     ),
                   ),
                 ),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    PillChip(
-                      key: _sortChipKey,
-                      label: _sortLabel,
-                      icon: _descending
-                          ? Icons.arrow_downward_rounded
-                          : Icons.arrow_upward_rounded,
-                      onTap: _showSortMenu,
-                    ),
-                    PillChip(
-                      label: _layout == LayoutMode.grid ? 'Grid' : 'List',
-                      icon: _layout == LayoutMode.grid
-                          ? Icons.grid_view_rounded
-                          : Icons.view_list_rounded,
-                      onTap: () {
-                        final next =
-                            LayoutMode.values[(_layout.index + 1) %
-                                LayoutMode.values.length];
-                        setState(() => _layout = next);
-                        widget.library.saveLibraryLayout(next.name);
-                      },
-                    ),
-                  ],
+                LibraryControlGroup(
+                  activeFilterCount: _activeFilterCount,
+                  onFilterTap: () => _showFilterSheet(context),
+                  sortLabel: _sortLabel,
+                  sortIcon: _descending
+                      ? Icons.arrow_downward_rounded
+                      : Icons.arrow_upward_rounded,
+                  sortChipKey: _sortChipKey,
+                  onSortTap: _showSortMenu,
+                  layoutLabel: _layout == LayoutMode.grid ? 'Grid' : 'List',
+                  layoutIcon: _layout == LayoutMode.grid
+                      ? Icons.grid_view_rounded
+                      : Icons.view_list_rounded,
+                  onLayoutTap: () {
+                    final next = LayoutMode
+                        .values[(_layout.index + 1) % LayoutMode.values.length];
+                    setState(() => _layout = next);
+                    widget.library.saveLibraryLayout(next.name);
+                  },
                 ),
               ],
             ),
