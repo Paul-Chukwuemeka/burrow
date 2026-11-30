@@ -50,4 +50,36 @@ abstract final class BurrowComponents {
 
   /// Tonal container behind empty and error illustrations.
   static const double illustration = Burrow.shapeXl;
+
+  // Library control group: sort, layout and filter segments in the toolbar.
+
+  /// Height of one control segment.
+  static const double libraryControlHeight = 48;
+
+  /// Gap between segments in the group.
+  static const double libraryControlGap = 4;
+
+  /// Inset before the icon and after the label inside a segment.
+  static const double libraryControlPadding = 16;
+
+  /// Leading glyph size in a segment.
+  static const double libraryControlIconSize = 18;
+
+  /// Space between the glyph and the label.
+  static const double libraryControlLabelGap = 8;
+
+  /// Minimum width of the icon-only filter segment.
+  static const double libraryControlIconOnlyWidth = 56;
+
+  /// Corner radius where two segments meet.
+  static const double libraryControlTight = 6;
+
+  /// Corner radius on the outer end of the leading and trailing segments.
+  static const double libraryControlPill = 26;
+
+  /// Corner radius used by every segment when the group wraps.
+  static const double libraryControlWrapped = 12;
+
+  /// Corner radius an active segment uses on the side facing the group.
+  static const double libraryControlActive = 12;
 }
