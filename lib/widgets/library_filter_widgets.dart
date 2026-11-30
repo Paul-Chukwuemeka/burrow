@@ -83,7 +83,7 @@ class FilterIconButton extends StatelessWidget {
           children: [
             IconButton(
               icon: Icon(
-                Icons.tune,
+                Icons.filter_list,
                 color: activeCount > 0 ? scheme.primary : scheme.onSurface,
               ),
               onPressed: onTap,
