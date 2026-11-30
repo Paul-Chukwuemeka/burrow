@@ -1802,13 +1802,6 @@ class _LibraryScreenState extends State<LibraryScreen>
         ? widget.library.mostRecent
         : null;
     final hasLibrary = allBooks.isNotEmpty;
-    final filtered =
-        books.length != allBooks.length ||
-        _query.isNotEmpty ||
-        _formatFilters.isNotEmpty ||
-        _statusFilter != _ReadingStatus.all ||
-        _genreFilter != null ||
-        _seriesFilter != null;
 
     return DefaultTabController(
       length: 3,
@@ -1844,8 +1837,6 @@ class _LibraryScreenState extends State<LibraryScreen>
                               tab: _tab,
                               showTabs: sizeClass == WindowSizeClass.compact,
                               onTabChanged: _selectTab,
-                              activeFilterCount: _activeFilterCount,
-                              onFilterTap: () => _showFilterSheet(context),
                               onStats: () => StatsScreen.show(
                                 context,
                                 library: widget.library,
@@ -1917,7 +1908,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                                 ),
                               ),
                             if (hasLibrary)
-                              ..._tabContent(context, books, recent, filtered),
+                              ..._tabContent(context, books, recent),
                             if (!hasLibrary)
                               SliverFillRemaining(
                                 hasScrollBody: false,
@@ -2079,10 +2070,9 @@ class _LibraryScreenState extends State<LibraryScreen>
     BuildContext context,
     List<Book> books,
     Book? recent,
-    bool filtered,
   ) {
     return switch (_tab) {
-      LibraryTab.books => _libraryContent(context, books, recent, filtered),
+      LibraryTab.books => _libraryContent(context, books, recent),
       LibraryTab.authors => _authorsContent(),
       LibraryTab.collections => _collectionsContent(),
     };
@@ -2092,7 +2082,6 @@ class _LibraryScreenState extends State<LibraryScreen>
     BuildContext context,
     List<Book> books,
     Book? recent,
-    bool filtered,
   ) {
     return [
       if (recent != null)
@@ -2109,51 +2098,37 @@ class _LibraryScreenState extends State<LibraryScreen>
         const SliverFillRemaining(hasScrollBody: false, child: NoResults())
       else ...[
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+          padding: const EdgeInsets.all(20),
           sliver: SliverToBoxAdapter(
             child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
+              alignment: WrapAlignment.end,
               crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
+              spacing: 4,
               runSpacing: 8,
               children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    filtered
-                        ? '${books.length} found'
-                        : 'All books · ${books.length}',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
+                PillChip(
+                  key: _sortChipKey,
+                  label: _sortLabel,
+                  icon: _descending
+                      ? Icons.arrow_downward_rounded
+                      : Icons.arrow_upward_rounded,
+                  onTap: _showSortMenu,
                 ),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    PillChip(
-                      key: _sortChipKey,
-                      label: _sortLabel,
-                      icon: _descending
-                          ? Icons.arrow_downward_rounded
-                          : Icons.arrow_upward_rounded,
-                      onTap: _showSortMenu,
-                    ),
-                    PillChip(
-                      label: _layout == LayoutMode.grid ? 'Grid' : 'List',
-                      icon: _layout == LayoutMode.grid
-                          ? Icons.grid_view_rounded
-                          : Icons.view_list_rounded,
-                      onTap: () {
-                        final next =
-                            LayoutMode.values[(_layout.index + 1) %
-                                LayoutMode.values.length];
-                        setState(() => _layout = next);
-                        widget.library.saveLibraryLayout(next.name);
-                      },
-                    ),
-                  ],
+                PillChip(
+                  label: _layout == LayoutMode.grid ? 'Grid' : 'List',
+                  icon: _layout == LayoutMode.grid
+                      ? Icons.grid_view_rounded
+                      : Icons.view_list_rounded,
+                  onTap: () {
+                    final next = LayoutMode
+                        .values[(_layout.index + 1) % LayoutMode.values.length];
+                    setState(() => _layout = next);
+                    widget.library.saveLibraryLayout(next.name);
+                  },
+                ),
+                FilterIconButton(
+                  activeCount: _activeFilterCount,
+                  onTap: () => _showFilterSheet(context),
                 ),
               ],
             ),
