@@ -6,9 +6,13 @@ import '../theme/motion.dart';
 const double _pillLabelMinWidth = 48;
 const double _pillLabelMaxWidth = 288;
 
-TextStyle _pillLabelStyle(Color foreground) => TextStyle(
-  fontWeight: FontWeight.w700,
-  fontSize: 13,
+TextStyle _pillLabelStyle(
+  Color foreground, {
+  double fontSize = 13,
+  FontWeight weight = FontWeight.w700,
+}) => TextStyle(
+  fontWeight: weight,
+  fontSize: fontSize,
   letterSpacing: 0.15,
   color: foreground,
 );
@@ -16,22 +20,29 @@ TextStyle _pillLabelStyle(Color foreground) => TextStyle(
 /// Measures a chip label with the inherited font, text scaler and ellipsis
 /// the rendered chip uses. Shared with connected control groups so their
 /// faces keep the same width as a standalone chip.
-double measurePillLabelWidth(BuildContext context, String label) {
+double measurePillLabelWidth(
+  BuildContext context,
+  String label, {
+  double fontSize = 13,
+  FontWeight weight = FontWeight.w700,
+  double minWidth = _pillLabelMinWidth,
+  double maxWidth = _pillLabelMaxWidth,
+}) {
   final painter = TextPainter(
     text: TextSpan(
       // A bare TextStyle measures in the default font, which differs from
       // the app font on device and under-reports the label width.
-      style: DefaultTextStyle.of(
-        context,
-      ).style.merge(_pillLabelStyle(Colors.black)),
+      style: DefaultTextStyle.of(context).style.merge(
+        _pillLabelStyle(Colors.black, fontSize: fontSize, weight: weight),
+      ),
       text: label,
     ),
     textScaler: MediaQuery.textScalerOf(context),
     textDirection: Directionality.of(context),
     maxLines: 1,
     ellipsis: '\u2026',
-  )..layout(maxWidth: _pillLabelMaxWidth);
-  return painter.width.clamp(_pillLabelMinWidth, _pillLabelMaxWidth).toDouble();
+  )..layout(maxWidth: maxWidth);
+  return painter.width.clamp(minWidth, maxWidth).toDouble();
 }
 
 /// A compact filter chip built as an M3-style custom surface.
