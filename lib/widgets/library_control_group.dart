@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 
+import '../theme/burrow_tokens.dart';
 import '../theme/component_tokens.dart';
+import '../theme/expressive_buttons.dart';
 import '../theme/touch_target.dart';
 import 'pill_chip.dart';
 
 /// The three list controls shown on the Books tab: filters, sort and layout.
 ///
-/// They share one pill surface so the relationship between them is visible
-/// and the group keeps a single footprint in the content header. The filter
-/// segment leads with an icon only, matching the compact control style, while
-/// sort and layout keep a glyph and a label like their standalone chip form.
+/// One tonal capsule holds three different actions, so they read as a single
+/// toolbar rather than three floating buttons. The filter is an icon-only
+/// action that turns primary-tonal while filters are applied, sort stays quiet
+/// as a secondary action, and the layout control carries a secondary-tonal
+/// fill because it always names the active view mode.
 class LibraryControlGroup extends StatelessWidget {
   const LibraryControlGroup({
     super.key,
@@ -30,7 +33,7 @@ class LibraryControlGroup extends StatelessWidget {
   final String sortLabel;
   final IconData sortIcon;
 
-  /// Anchor for the sort popup, kept so the menu opens under its segment.
+  /// Anchor for the sort popup, kept so the menu opens under its control.
   final Key? sortChipKey;
   final VoidCallback onSortTap;
 
@@ -38,10 +41,12 @@ class LibraryControlGroup extends StatelessWidget {
   final IconData layoutIcon;
   final VoidCallback onLayoutTap;
 
-  static const double _slot = 18;
-  static const double _gap = 4;
-  static const double _filterWidth = 52;
-  static const double _dividerWidth = 1;
+  static const double _filterSize = kMinTouchTarget;
+  static const double _iconSize = ExpressiveButtons.iconSize;
+  static const double _iconGap = 6;
+  static const double _segmentPadding = 12;
+  static const double _controlGap = 4;
+  static const double _containerPadding = 6;
 
   @override
   Widget build(BuildContext context) {
@@ -50,53 +55,62 @@ class LibraryControlGroup extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        // The two labels are measured with the inherited text scaler. When
-        // accessibility text is large, cap them to the space left after the
-        // fixed segments so the whole group stays on one line.
-        final sortLabelWidth = measurePillLabelWidth(context, sortLabel);
-        final layoutLabelWidth = measurePillLabelWidth(context, layoutLabel);
+        // Labels follow the inherited text scaler. Cap them to the room left
+        // after the fixed parts when accessibility text is large, so all
+        // three controls stay on one comfortable row.
+        final sortTextWidth = _toolbarLabelWidth(context, sortLabel);
+        final layoutTextWidth = _toolbarLabelWidth(context, layoutLabel);
         final fixedWidth =
-            _filterWidth + 2 * _dividerWidth + 2 * (_slot + _gap);
+            _filterSize +
+            2 * _controlGap +
+            2 * _containerPadding +
+            2 * (2 * _segmentPadding + _iconSize + _iconGap);
         final available = constraints.maxWidth - fixedWidth;
-        final measured = sortLabelWidth + layoutLabelWidth;
+        final measured = sortTextWidth + layoutTextWidth;
         final factor = (available < measured && measured > 0)
             ? (available / measured).clamp(0.0, 1.0)
             : 1.0;
-        final sortWidth = sortLabelWidth * factor;
-        final layoutWidth = layoutLabelWidth * factor;
 
         return Semantics(
           container: true,
           child: Material(
-            color: scheme.surfaceContainerHighest,
+            color: scheme.surfaceContainerHigh,
             shape: BurrowComponents.chipShape,
             clipBehavior: Clip.antiAlias,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _filterSegment(context, scheme, filtersActive),
-                const _SegmentDivider(),
-                _labelledSegment(
-                  context: context,
-                  scheme: scheme,
-                  segmentKey: sortChipKey,
-                  label: sortLabel,
-                  labelWidth: sortWidth,
-                  icon: sortIcon,
-                  onTap: onSortTap,
-                  semanticsLabel: 'Sort by $sortLabel',
-                ),
-                const _SegmentDivider(),
-                _labelledSegment(
-                  context: context,
-                  scheme: scheme,
-                  label: layoutLabel,
-                  labelWidth: layoutWidth,
-                  icon: layoutIcon,
-                  onTap: onLayoutTap,
-                  semanticsLabel: '$layoutLabel view',
-                ),
-              ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: _containerPadding,
+                vertical: 2,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  _filterControl(scheme, filtersActive),
+                  const SizedBox(width: _controlGap),
+                  _labelledControl(
+                    context: context,
+                    scheme: scheme,
+                    controlKey: sortChipKey,
+                    label: sortLabel,
+                    labelWidth: sortTextWidth * factor,
+                    icon: sortIcon,
+                    onTap: onSortTap,
+                    semanticsLabel: 'Sort by $sortLabel',
+                  ),
+                  const SizedBox(width: _controlGap),
+                  _labelledControl(
+                    context: context,
+                    scheme: scheme,
+                    label: layoutLabel,
+                    labelWidth: layoutTextWidth * factor,
+                    icon: layoutIcon,
+                    onTap: onLayoutTap,
+                    semanticsLabel: '$layoutLabel view',
+                    selected: true,
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -104,122 +118,97 @@ class LibraryControlGroup extends StatelessWidget {
     );
   }
 
-  Widget _filterSegment(BuildContext context, ColorScheme scheme, bool active) {
-    final foreground = active
-        ? scheme.onPrimaryContainer
-        : scheme.onSurfaceVariant;
-    return Semantics(
-      button: true,
-      label: 'Filters${active ? ' ($activeFilterCount active)' : ''}',
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: active ? scheme.primaryContainer : Colors.transparent,
-        ),
-        child: withMinTouchTarget(
-          SizedBox(
-            width: _filterWidth,
-            child: InkWell(
-              onTap: onFilterTap,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Icon(Icons.tune_rounded, size: 20, color: foreground),
-                  if (active)
-                    Positioned(
-                      right: 6,
-                      top: 6,
-                      child: Container(
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          color: scheme.primary,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Text(
-                          '$activeFilterCount',
-                          style: TextStyle(
-                            color: scheme.onPrimary,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            height: 1,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
+  /// Toolbar labels reserve less width than standalone chips: their leading
+  /// icons already identify the action, and this keeps the group compact
+  /// without shrinking the touch targets.
+  double _toolbarLabelWidth(BuildContext context, String label) =>
+      measurePillLabelWidth(
+        context,
+        label,
+        fontSize: BurrowType.labelLarge,
+        weight: FontWeight.w600,
+        minWidth: 32,
+        maxWidth: 120,
+      );
+
+  Widget _filterControl(ColorScheme scheme, bool active) {
+    return IconButton(
+      onPressed: onFilterTap,
+      tooltip: active ? 'Filters ($activeFilterCount active)' : 'Filters',
+      isSelected: active,
+      icon: Badge(
+        label: active ? Text('$activeFilterCount') : null,
+        isLabelVisible: active,
+        backgroundColor: scheme.primary,
+        textColor: scheme.onPrimary,
+        textStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700),
+        child: const Icon(Icons.tune_rounded, size: _iconSize),
+      ),
+      style: IconButton.styleFrom(
+        minimumSize: const Size(_filterSize, _filterSize),
+        maximumSize: const Size(_filterSize, _filterSize),
+        padding: EdgeInsets.zero,
+        backgroundColor: active ? scheme.primaryContainer : Colors.transparent,
+        foregroundColor: active
+            ? scheme.onPrimaryContainer
+            : scheme.onSurfaceVariant,
       ),
     );
   }
 
-  Widget _labelledSegment({
+  Widget _labelledControl({
     required BuildContext context,
     required ColorScheme scheme,
-    Key? segmentKey,
+    Key? controlKey,
     required String label,
     required double labelWidth,
     required IconData icon,
     required VoidCallback onTap,
     required String semanticsLabel,
+    bool selected = false,
   }) {
-    final foreground = scheme.onSurfaceVariant;
-    final width = _slot + _gap + labelWidth;
+    final background = selected
+        ? scheme.secondaryContainer
+        : Colors.transparent;
+    final foreground = selected
+        ? scheme.onSecondaryContainer
+        : scheme.onSurfaceVariant;
+
     return Semantics(
-      key: segmentKey,
+      key: controlKey,
       button: true,
       label: semanticsLabel,
-      child: withMinTouchTarget(
-        SizedBox(
-          width: width,
-          child: InkWell(
-            onTap: onTap,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                SizedBox(
-                  width: _slot,
-                  child: Icon(icon, size: 16, color: foreground),
-                ),
-                SizedBox(
-                  width: labelWidth,
-                  child: Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 13,
-                      letterSpacing: 0.15,
-                      color: foreground,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+      onTap: onTap,
+      excludeSemantics: true,
+      child: TextButton(
+        onPressed: onTap,
+        style: TextButton.styleFrom(
+          minimumSize: const Size(0, kMinTouchTarget),
+          padding: const EdgeInsets.symmetric(horizontal: _segmentPadding),
+          backgroundColor: background,
+          foregroundColor: foreground,
+          textStyle: const TextStyle(
+            fontSize: BurrowType.labelLarge,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.1,
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _SegmentDivider extends StatelessWidget {
-  const _SegmentDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: 1,
-      height: kMinTouchTarget,
-      child: Center(
-        child: Container(
-          width: 1,
-          height: 20,
-          color: scheme.outlineVariant.withValues(alpha: 0.6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Icon(icon, size: _iconSize),
+            const SizedBox(width: _iconGap),
+            SizedBox(
+              width: labelWidth,
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
         ),
       ),
     );
