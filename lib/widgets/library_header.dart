@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../models/library_enums.dart';
 import '../theme/motion.dart';
+import 'library_filter_widgets.dart';
 
 class BurrowHeader extends StatelessWidget {
   const BurrowHeader({
     super.key,
     required this.tab,
     required this.onTabChanged,
+    this.activeFilterCount = 0,
+    this.onFilterTap,
     this.onStats,
     this.onRemoveAllMissing,
     this.missingCount = 0,
@@ -20,6 +23,8 @@ class BurrowHeader extends StatelessWidget {
 
   final LibraryTab tab;
   final ValueChanged<LibraryTab> onTabChanged;
+  final int activeFilterCount;
+  final VoidCallback? onFilterTap;
   final VoidCallback? onStats;
   final VoidCallback? onRemoveAllMissing;
   final int missingCount;
@@ -53,6 +58,10 @@ class BurrowHeader extends StatelessWidget {
             onPressed: onSearch,
             tooltip: 'Search',
           ),
+        // Book filters only affect the Books list, so they are hidden on
+        // Authors and Collections where opening the sheet does nothing.
+        if (onFilterTap != null && tab == LibraryTab.books)
+          FilterIconButton(activeCount: activeFilterCount, onTap: onFilterTap!),
         if (onStats != null)
           IconButton(
             icon: Icon(Icons.bar_chart_rounded, color: scheme.onSurface),
