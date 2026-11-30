@@ -3,48 +3,6 @@ import 'package:flutter/material.dart';
 import '../theme/component_tokens.dart';
 import '../theme/motion.dart';
 
-const double _pillLabelMinWidth = 48;
-const double _pillLabelMaxWidth = 288;
-
-TextStyle _pillLabelStyle(
-  Color foreground, {
-  double fontSize = 13,
-  FontWeight weight = FontWeight.w700,
-}) => TextStyle(
-  fontWeight: weight,
-  fontSize: fontSize,
-  letterSpacing: 0.15,
-  color: foreground,
-);
-
-/// Measures a chip label with the inherited font, text scaler and ellipsis
-/// the rendered chip uses. Shared with connected control groups so their
-/// faces keep the same width as a standalone chip.
-double measurePillLabelWidth(
-  BuildContext context,
-  String label, {
-  double fontSize = 13,
-  FontWeight weight = FontWeight.w700,
-  double minWidth = _pillLabelMinWidth,
-  double maxWidth = _pillLabelMaxWidth,
-}) {
-  final painter = TextPainter(
-    text: TextSpan(
-      // A bare TextStyle measures in the default font, which differs from
-      // the app font on device and under-reports the label width.
-      style: DefaultTextStyle.of(context).style.merge(
-        _pillLabelStyle(Colors.black, fontSize: fontSize, weight: weight),
-      ),
-      text: label,
-    ),
-    textScaler: MediaQuery.textScalerOf(context),
-    textDirection: Directionality.of(context),
-    maxLines: 1,
-    ellipsis: '\u2026',
-  )..layout(maxWidth: maxWidth);
-  return painter.width.clamp(minWidth, maxWidth).toDouble();
-}
-
 /// A compact filter chip built as an M3-style custom surface.
 ///
 /// The native chip sizes its label intrinsically and cannot distribute a check
@@ -73,6 +31,8 @@ class PillChip extends StatelessWidget {
 
   static const double _slot = 18;
   static const double _gap = 4;
+  static const double _minLabelWidth = 48;
+  static const double _maxLabelWidth = 288;
 
   @override
   Widget build(BuildContext context) {
@@ -133,13 +93,29 @@ class PillChip extends StatelessWidget {
     );
   }
 
-  double _labelWidth(BuildContext context) =>
-      measurePillLabelWidth(context, label);
+  double _labelWidth(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(
+        // Measure with the same inherited style the rendered Text uses.
+        // A bare TextStyle measures in the default font, which differs from
+        // the app font on device and under-reports the label width.
+        style: DefaultTextStyle.of(
+          context,
+        ).style.merge(_labelStyle(Colors.black)),
+        text: label,
+      ),
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: Directionality.of(context),
+      maxLines: 1,
+      ellipsis: '\u2026',
+    )..layout(maxWidth: _maxLabelWidth);
+    return painter.width.clamp(_minLabelWidth, _maxLabelWidth).toDouble();
+  }
 
   Widget _label(Color foreground) => ConstrainedBox(
     constraints: const BoxConstraints(
-      minWidth: _pillLabelMinWidth,
-      maxWidth: _pillLabelMaxWidth,
+      minWidth: _minLabelWidth,
+      maxWidth: _maxLabelWidth,
     ),
     child: Text(
       label,
@@ -150,5 +126,10 @@ class PillChip extends StatelessWidget {
     ),
   );
 
-  TextStyle _labelStyle(Color foreground) => _pillLabelStyle(foreground);
+  TextStyle _labelStyle(Color foreground) => TextStyle(
+    fontWeight: FontWeight.w700,
+    fontSize: 13,
+    letterSpacing: 0.15,
+    color: foreground,
+  );
 }
