@@ -59,6 +59,13 @@ because they live in screen state rather than in the layout widgets. Widget
 tests in `test/library_adaptive_test.dart` pin this behaviour at 360, 700,
 900, and 1400dp.
 
+The release matrix in `test/release_matrix_test.dart` checks nine form
+factors at DPR 1.0: 360x800 phone, 412x948 foldable cover, 206x915 split
+screen (all compact); 800x1280 tablet portrait, 700x900 medium tablet,
+800x400 short landscape (all medium); and 1280x800 tablet landscape,
+884x1104 foldable inner, and 1200x900 desktop (all expanded). Each case
+asserts no render overflow and the expected navigation widget.
+
 ## Not covered yet
 
 - Onboarding remains a centered, single-column flow at every width. It is a

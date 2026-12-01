@@ -31,6 +31,17 @@ flutter test test/release_matrix_test.dart
 flutter test test/release_matrix_test.dart --update-goldens
 ```
 
+The matrix in `test/release_matrix_test.dart` renders the library at nine
+widths. Sizes are logical pixels at DPR 1.0, so foldable physical pixels are
+halved: 1768x2208 becomes 884x1104 inner, and 832x2268 becomes 412x948 cover.
+The split-screen case is 206dp, half of a 412dp phone pane. Each case asserts
+the window size class and that the right navigation widget is present.
+
+Goldens cover the compact library (light and dark), the medium library at
+800x1280, the expanded library with its supporting pane open at 1200x900, and
+the compact library at 200 percent text. Goldens are captured on Linux, so
+they must be compared on Linux.
+
 ## Full regression
 
 ```bash
