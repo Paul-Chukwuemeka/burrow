@@ -46,3 +46,9 @@ const double kSupportingPaneMinWidth = 1100;
 
 /// Width of the supporting book pane on expanded windows.
 const double kSupportingPaneWidth = 340;
+
+/// Width of the collapsed library navigation rail.
+const double kRailWidth = 64;
+
+/// Width of the extended library navigation rail.
+const double kExtendedRailWidth = 232;

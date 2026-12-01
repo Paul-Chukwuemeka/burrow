@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/breakpoints.dart';
+
 /// Library actions pinned to the bottom of the navigation rail. They mirror
 /// the compact header menu so archive, missing cleanup and settings stay
 /// reachable without leaving the sidebar.
@@ -46,7 +48,7 @@ class LibraryRailActions extends StatelessWidget {
 
     if (actions.isEmpty) return const SizedBox.shrink();
     return SizedBox(
-      width: extended ? 256 : 72,
+      width: extended ? kExtendedRailWidth : kRailWidth,
       child: Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Column(mainAxisSize: MainAxisSize.min, children: actions),

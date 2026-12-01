@@ -82,5 +82,9 @@ ThemeData burrowTheme(
       ),
     ),
     dividerTheme: DividerThemeData(color: scheme.outlineVariant),
+    navigationRailTheme: const NavigationRailThemeData(
+      minWidth: kRailWidth,
+      minExtendedWidth: kExtendedRailWidth,
+    ),
   );
 }
