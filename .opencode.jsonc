@@ -1,0 +1,15 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // ScreenBench: local multi-screen UI workbench for AI agents.
+  // The MCP server starts the visual workbench at http://localhost:4310/#project
+  // and exposes design tokens, screen read/write, and click-to-annotate feedback.
+  "mcp": {
+    "servers": {
+      "screenbench": {
+        "type": "local",
+        "command": ["screenbench", "mcp", "--dir", "./design"],
+        "cwd": ".",
+      }
+    }
+  }
+}
