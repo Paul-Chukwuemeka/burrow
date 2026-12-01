@@ -41,6 +41,7 @@ class BurrowHeader extends StatelessWidget {
       title: Text(
         'burrow',
         style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+          fontFamily: 'Fraunces',
           fontWeight: FontWeight.w800,
           letterSpacing: -0.5,
           color: scheme.onSurface,
