@@ -1,0 +1,134 @@
+<!-- title: 03 · Caption options -->
+<header class="appbar">
+  <div class="appbar-left"><button class="icon-btn"><i data-icon="chevron-left"></i></button></div>
+  <div class="appbar-title is-left">Caption options</div>
+  <div class="appbar-right"><span class="tag">Grid</span></div>
+</header>
+
+<main class="page" style="--gap:14px">
+  <div class="stack" style="--gap:4px">
+    <span class="t-label t-muted">Library grid · three ways</span>
+    <h1 class="t-title">Make the shelf readable</h1>
+    <p class="t-caption">All three options remove the NEW and format badges from the art. The difference is where the name lives.</p>
+  </div>
+
+  <section class="option-panel">
+    <div class="option-head">
+      <div>
+        <div class="option-title">A · Under the cover</div>
+        <div class="t-caption">Title, author, then format and progress.</div>
+      </div>
+      <span class="recommend"><i data-icon="check"></i>Recommended</span>
+    </div>
+    <div class="option-grid">
+      <div class="book-card">
+        <div class="book-cover cover-epub-a">
+          <div class="cover-art">
+            <span class="cover-kicker"><i data-icon="book"></i></span>
+            <span class="cover-rule"></span>
+            <div class="cover-title">THE SUMMER I TURNED PRETTY</div>
+          </div>
+          <div class="book-progress"><i style="width:42%"></i></div>
+        </div>
+        <div class="book-caption">
+          <div class="book-title">The Summer I Turned Pretty</div>
+          <div class="book-author">Jenny Han</div>
+          <div class="book-meta"><span>EPUB</span><span class="dot"></span><span class="is-accent">42%</span></div>
+        </div>
+      </div>
+      <div class="book-card">
+        <div class="book-cover cover-page">
+          <div class="page-sheet">
+            <div class="page-mark"><span>Product brief</span><span class="page-icon"><i data-icon="list"></i></span></div>
+            <div class="page-heading">Quantum Wallet 3.0</div>
+            <span class="page-bar is-dark" style="--w:90%"></span>
+            <span class="page-bar" style="--w:76%"></span>
+            <span class="page-bar" style="--w:84%"></span>
+          </div>
+        </div>
+        <div class="book-caption">
+          <div class="book-title">quantum wallet new version overview</div>
+          <div class="book-author"></div>
+          <div class="book-meta"><span>PDF</span><span class="dot"></span><span>2.1 MB</span></div>
+        </div>
+      </div>
+    </div>
+    <p class="option-note">The cover stays untouched and every card keeps the same rhythm. Two lines are reserved for the title, so rows never jump when a name is long.</p>
+  </section>
+
+  <section class="option-panel">
+    <div class="option-head">
+      <div>
+        <div class="option-title">B · On the cover</div>
+        <div class="t-caption">A gradient scrim keeps the text readable.</div>
+      </div>
+    </div>
+    <div class="overlay-book cover-epub-a">
+      <div class="cover-art">
+        <span class="art-orb is-one"></span>
+        <span class="art-orb is-two"></span>
+        <span class="cover-kicker"><i data-icon="book"></i></span>
+        <span class="cover-rule"></span>
+      </div>
+      <div class="overlay-caption">
+        <div class="overlay-title">The Summer I Turned Pretty</div>
+        <div class="overlay-author">Jenny Han · EPUB · 42%</div>
+      </div>
+    </div>
+    <p class="option-note">Saves vertical space, but covers lose their lower third and pale art needs a heavier scrim. Not recommended for a library of white PDF pages.</p>
+  </section>
+
+  <section class="option-panel">
+    <div class="option-head">
+      <div>
+        <div class="option-title">C · Title only</div>
+        <div class="t-caption">The smallest caption that still identifies the book.</div>
+      </div>
+    </div>
+    <div class="option-grid">
+      <div class="book-card">
+        <div class="book-cover cover-epub-b">
+          <div class="cover-art">
+            <span class="cover-kicker"><i data-icon="book"></i></span>
+            <div class="cover-title">IT'S NOT SUMMER WITHOUT YOU</div>
+          </div>
+        </div>
+        <div class="book-caption">
+          <div class="book-title">It's Not Summer Without You</div>
+          <div class="book-meta"><span>EPUB</span><span class="dot"></span><span>Unread</span></div>
+        </div>
+      </div>
+      <div class="book-card">
+        <div class="book-cover cover-clay">
+          <div class="cover-art">
+            <span class="cover-kicker"><i data-icon="camera"></i></span>
+            <div class="cover-title">downloadfile</div>
+          </div>
+        </div>
+        <div class="book-caption">
+          <div class="book-title">downloadfile</div>
+          <div class="book-meta"><span>PDF</span><span class="dot"></span><span>1.5 KB</span></div>
+        </div>
+      </div>
+    </div>
+    <p class="option-note">Tighter, but the author disappears. With 323 scanned documents, the author line is often the only signal that two similar files are different books.</p>
+  </section>
+
+  <div class="option-panel">
+    <div class="option-title" style="margin-bottom:10px">What changes</div>
+    <div class="list">
+      <div class="list-item" style="padding:10px 0">
+        <div class="list-main"><span class="list-title">No NEW badge</span><span class="list-sub">Unread is a state, not a label on every cover</span></div>
+        <i data-icon="check" class="t-accent"></i>
+      </div>
+      <div class="list-item" style="padding:10px 0">
+        <div class="list-main"><span class="list-title">No format badge on the art</span><span class="list-sub">Format moves into the caption meta line</span></div>
+        <i data-icon="check" class="t-accent"></i>
+      </div>
+      <div class="list-item" style="padding:10px 0">
+        <div class="list-main"><span class="list-title">Two-line title, one-line author</span><span class="list-sub">Long names ellipsize instead of pushing the row</span></div>
+        <i data-icon="check" class="t-accent"></i>
+      </div>
+    </div>
+  </div>
+</main>

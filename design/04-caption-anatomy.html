@@ -1,0 +1,127 @@
+<!-- title: 04 · Caption anatomy -->
+<header class="appbar">
+  <div class="appbar-left"><button class="icon-btn"><i data-icon="chevron-left"></i></button></div>
+  <div class="appbar-title is-left">Caption anatomy</div>
+  <div class="appbar-right"><span class="tag">Spec</span></div>
+</header>
+
+<div class="anatomy-wrap">
+  <div class="anatomy-hero">
+    <div class="book-card anatomy-card">
+      <div class="book-cover cover-epub-a">
+        <div class="cover-art">
+          <span class="cover-kicker"><i data-icon="book"></i></span>
+          <span class="cover-rule"></span>
+          <div class="cover-title">THE SUMMER I TURNED PRETTY</div>
+          <div class="cover-author">Jenny Han</div>
+        </div>
+        <div class="book-progress"><i style="width:42%"></i></div>
+      </div>
+      <div class="book-caption">
+        <div class="book-title">The Summer I Turned Pretty</div>
+        <div class="book-author">Jenny Han</div>
+        <div class="book-meta"><span>EPUB</span><span class="dot"></span><span class="is-accent">42%</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stack" style="--gap:4px;margin-bottom:12px">
+    <span class="t-label t-muted">The card, measured</span>
+    <p class="t-caption">Built for three columns on a wide phone and two columns on a narrow one. The caption grows with the system text scale.</p>
+  </div>
+
+  <div class="spec-table">
+    <div class="spec-row"><span class="spec-num">1</span><span class="spec-label">Cover</span><span class="spec-value">2:3 · 8px radius</span></div>
+    <div class="spec-row"><span class="spec-num">2</span><span class="spec-label">Cover to caption</span><span class="spec-value">7px</span></div>
+    <div class="spec-row"><span class="spec-num">3</span><span class="spec-label">Title</span><span class="spec-value">12.5 / 700 · 2 lines</span></div>
+    <div class="spec-row"><span class="spec-num">4</span><span class="spec-label">Author</span><span class="spec-value">11 / 450 · muted</span></div>
+    <div class="spec-row"><span class="spec-num">5</span><span class="spec-label">Meta</span><span class="spec-value">11 / 600 · caps</span></div>
+    <div class="spec-row"><span class="spec-num">6</span><span class="spec-label">Progress</span><span class="spec-value">3px · white on art</span></div>
+    <div class="spec-row"><span class="spec-num">7</span><span class="spec-label">Minimum caption</span><span class="spec-value">63px</span></div>
+  </div>
+
+  <div class="stack" style="--gap:4px;margin:20px 0 12px">
+    <span class="t-label t-muted">Edge states</span>
+    <p class="t-caption">Long names, missing authors, white PDF pages, and finished books all keep their place.</p>
+  </div>
+
+  <div class="state-grid">
+    <div class="state-card">
+      <div class="state-label">Long title</div>
+      <div class="book-cover cover-page">
+        <div class="page-sheet">
+          <div class="page-mark"><span>Worksheet</span><span class="page-icon"><i data-icon="list"></i></span></div>
+          <div class="page-heading">A Lot of Marvel Characters for One Story</div>
+          <span class="page-bar is-dark" style="--w:88%"></span>
+          <span class="page-bar" style="--w:74%"></span>
+        </div>
+      </div>
+      <div class="book-caption">
+        <div class="book-title">A Lot of Marvel Characters for One Story</div>
+        <div class="book-author"></div>
+        <div class="book-meta"><span>PDF</span><span class="dot"></span><span>2.8 MB</span></div>
+      </div>
+    </div>
+
+    <div class="state-card">
+      <div class="state-label">No author</div>
+      <div class="book-cover cover-clay">
+        <div class="cover-art">
+          <span class="cover-kicker"><i data-icon="camera"></i></span>
+          <div class="cover-title">downloadfile</div>
+        </div>
+      </div>
+      <div class="book-caption">
+        <div class="book-title">downloadfile</div>
+        <div class="book-author"></div>
+        <div class="book-meta"><span>PDF</span><span class="dot"></span><span>1.5 KB</span></div>
+      </div>
+    </div>
+
+    <div class="state-card">
+      <div class="state-label">White page</div>
+      <div class="book-cover cover-page">
+        <div class="page-sheet">
+          <div class="page-mark"><span>Product brief</span><span class="page-icon"><i data-icon="list"></i></span></div>
+          <div class="page-heading">Quantum Wallet 3.0</div>
+          <span class="page-bar is-dark" style="--w:92%"></span>
+          <span class="page-bar" style="--w:80%"></span>
+          <span class="page-bar" style="--w:64%"></span>
+          <div class="page-quote">The page edge is the card edge.</div>
+        </div>
+      </div>
+      <div class="book-caption">
+        <div class="book-title">quantum wallet new version overview</div>
+        <div class="book-author"></div>
+        <div class="book-meta"><span>PDF</span><span class="dot"></span><span>2.1 MB</span></div>
+      </div>
+    </div>
+
+    <div class="state-card">
+      <div class="state-label">Finished</div>
+      <div class="book-cover cover-epub-c">
+        <div class="cover-art">
+          <span class="cover-kicker"><i data-icon="book"></i></span>
+          <div class="cover-title">P.S. I STILL LOVE YOU</div>
+        </div>
+        <div class="finished-pill">Finished</div>
+      </div>
+      <div class="book-caption">
+        <div class="book-title">P.S. I Still Love You</div>
+        <div class="book-author">Jenny Han</div>
+        <div class="book-meta"><span>EPUB</span><span class="dot"></span><span class="is-finished">Finished</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="stack" style="--gap:4px;margin:22px 0 0">
+    <span class="t-label t-muted">Color roles</span>
+    <p class="t-caption">The caption only uses ink, muted, and accent. Format color lives in the cover, not the label.</p>
+    <div class="swatches">
+      <div class="swatch"><div class="swatch-chip" style="background:var(--surface);border:1px solid var(--line)"></div><div class="swatch-name">Surface</div><div class="swatch-hex">#FFFFFF</div></div>
+      <div class="swatch"><div class="swatch-chip" style="background:var(--ink)"></div><div class="swatch-name">Ink</div><div class="swatch-hex">#1A1D1A</div></div>
+      <div class="swatch"><div class="swatch-chip" style="background:var(--accent)"></div><div class="swatch-name">Accent</div><div class="swatch-hex">#2E6E4E</div></div>
+      <div class="swatch"><div class="swatch-chip" style="background:var(--muted)"></div><div class="swatch-name">Muted</div><div class="swatch-hex">#5E675F</div></div>
+    </div>
+  </div>
+</div>
