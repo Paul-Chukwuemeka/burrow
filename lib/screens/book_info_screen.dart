@@ -530,7 +530,7 @@ class _BookInfoScreenState extends State<BookInfoScreen> {
                       return;
                     }
                     if (!context.mounted) return;
-                    await Navigator.of(context).push(
+                    await Navigator.of(context, rootNavigator: true).push(
                       MaterialPageRoute<void>(
                         builder: (_) => ReaderScreen(
                           book: book,

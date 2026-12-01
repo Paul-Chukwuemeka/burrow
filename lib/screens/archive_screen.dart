@@ -25,9 +25,7 @@ class ArchiveScreen extends StatefulWidget {
     required LibraryService library,
   }) {
     return Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ArchiveScreen(library: library),
-      ),
+      MaterialPageRoute<void>(builder: (_) => ArchiveScreen(library: library)),
     );
   }
 
@@ -147,7 +145,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
     }
     if (!mounted) return;
     try {
-      await Navigator.of(context).push(
+      await Navigator.of(context, rootNavigator: true).push(
         MaterialPageRoute<void>(
           builder: (_) => ReaderScreen(book: book, library: widget.library),
         ),

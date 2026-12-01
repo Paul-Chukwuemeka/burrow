@@ -10,7 +10,7 @@ import 'package:pdfrx/pdfrx.dart';
 import 'db/database.dart';
 import 'models/book.dart';
 import 'models/reader_settings.dart';
-import 'screens/library_screen.dart';
+import 'screens/app_shell.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/reader_screen.dart';
 import 'screens/splash_screen.dart';
@@ -182,9 +182,9 @@ class _BurrowAppState extends State<BurrowApp> {
     Book? openBook,
   ) {
     library.markOnboardingComplete();
-    Navigator.of(context).pushReplacement(
+    Navigator.of(context, rootNavigator: true).pushReplacement(
       MaterialPageRoute(
-        builder: (_) => LibraryScreen(
+        builder: (_) => AppShell(
           library: library,
           autoScanOnOpen: widget.autoScanOnOpen,
           onReturnToOnboarding: (ctx) => _showOnboarding(ctx),
@@ -193,7 +193,7 @@ class _BurrowAppState extends State<BurrowApp> {
     );
     if (openBook != null) {
       // Pick-file flow: land directly in the chosen book.
-      Navigator.of(context).push(
+      Navigator.of(context, rootNavigator: true).push(
         MaterialPageRoute<void>(
           builder: (_) => ReaderScreen(book: openBook, library: library),
         ),
@@ -205,7 +205,7 @@ class _BurrowAppState extends State<BurrowApp> {
   void _showOnboarding(BuildContext context) {
     final library = _library;
     if (library == null || !context.mounted) return;
-    Navigator.of(context).pushReplacement(
+    Navigator.of(context, rootNavigator: true).pushReplacement(
       MaterialPageRoute(
         builder: (_) => OnboardingScreen(
           library: library,
@@ -250,7 +250,7 @@ class _BurrowAppState extends State<BurrowApp> {
       }
 
       if (library.onboardingComplete) {
-        return LibraryScreen(
+        return AppShell(
           library: library,
           autoScanOnOpen: widget.autoScanOnOpen,
           openOnLaunch: _launchResumeCandidate(library),

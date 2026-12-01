@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../controllers/book_selection.dart';
+import '../controllers/library_tab_controller.dart';
 import '../db/database.dart' as db;
 import '../models/book.dart';
 import '../models/library_enums.dart';
@@ -28,7 +29,7 @@ import '../widgets/book_supporting_pane.dart';
 import '../widgets/library_control_button.dart';
 import '../widgets/library_filter_widgets.dart';
 import '../widgets/library_header.dart';
-import '../widgets/library_rail_actions.dart';
+import '../widgets/library_rail.dart';
 import '../widgets/library_sheet_widgets.dart';
 import '../widgets/library_state_widgets.dart';
 import '../widgets/library_tile_widgets.dart';
@@ -66,6 +67,9 @@ class LibraryScreen extends StatefulWidget {
     this.autoScanOnOpen = false,
     this.openOnLaunch,
     this.onReturnToOnboarding,
+    this.tabController,
+    this.sizeClassOverride,
+    this.showRail = true,
   });
 
   final LibraryService library;
@@ -93,6 +97,18 @@ class LibraryScreen extends StatefulWidget {
 
   /// Used by the temporary onboarding-test block to restart the flow.
   final void Function(BuildContext)? onReturnToOnboarding;
+
+  /// Tab selection shared with the persistent sidebar. When null the screen
+  /// owns its tab, as it does in standalone widget tests.
+  final LibraryTabController? tabController;
+
+  /// Window width class from the shell. The screen's own constraints exclude
+  /// the sidebar, so they cannot describe the window on their own.
+  final WindowSizeClass? sizeClassOverride;
+
+  /// Whether this screen renders its own sidebar. The app shell passes false
+  /// and draws the rail around the whole navigation stack.
+  final bool showRail;
 
   /// Auto-scan on open runs at most once per app session.
   static bool _autoScanRan = false;
@@ -195,6 +211,8 @@ class _LibraryScreenState extends State<LibraryScreen>
   @override
   void initState() {
     super.initState();
+    _tab = widget.tabController?.tab ?? _tab;
+    widget.tabController?.addListener(_onExternalTab);
     _selection.addListener(_onSelectionChanged);
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -237,6 +255,7 @@ class _LibraryScreenState extends State<LibraryScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.tabController?.removeListener(_onExternalTab);
     widget.library.removeListener(_onLibraryChanged);
     _selection.removeListener(_onSelectionChanged);
     _selection.dispose();
@@ -567,7 +586,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     final book = widget.openOnLaunch;
     if (book == null || _launchHandled) return;
     _launchHandled = true;
-    await Navigator.of(context).push(
+    await Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         builder: (_) => ReaderScreen(book: book, library: widget.library),
       ),
@@ -587,7 +606,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     }
     if (!mounted) return;
     try {
-      await Navigator.of(context).push(
+      await Navigator.of(context, rootNavigator: true).push(
         MaterialPageRoute<void>(
           builder: (_) => ReaderScreen(
             book: book,
@@ -1821,7 +1840,9 @@ class _LibraryScreenState extends State<LibraryScreen>
         },
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final sizeClass = windowSizeClassOf(constraints.maxWidth);
+            final sizeClass =
+                widget.sizeClassOverride ??
+                windowSizeClassOf(constraints.maxWidth);
             final workspace = Scaffold(
               body: Stack(
                 children: [
@@ -1991,74 +2012,58 @@ class _LibraryScreenState extends State<LibraryScreen>
                   : null,
             );
 
-            if (sizeClass == WindowSizeClass.compact) return workspace;
-
             final preview = _previewBook;
             final showPane =
                 sizeClass == WindowSizeClass.expanded &&
-                constraints.maxWidth >= kSupportingPaneMinWidth &&
+                MediaQuery.sizeOf(context).width >= kSupportingPaneMinWidth &&
                 preview != null;
+
+            final pane = <Widget>[
+              if (preview != null && showPane) ...[
+                const VerticalDivider(width: 1, thickness: 1),
+                SizedBox(
+                  width: kSupportingPaneWidth,
+                  child: BookSupportingPane(
+                    book: preview,
+                    onRead: () => _openBook(preview),
+                    onDetails: () => _pushBookInfo(preview),
+                    onClose: _closePreview,
+                  ),
+                ),
+              ],
+            ];
+
+            if (!widget.showRail) {
+              if (pane.isEmpty) return workspace;
+              return Row(
+                children: [
+                  Expanded(child: workspace),
+                  ...pane,
+                ],
+              );
+            }
+
+            if (sizeClass == WindowSizeClass.compact) return workspace;
 
             return Scaffold(
               body: Row(
                 children: [
                   SafeArea(
-                    child: NavigationRail(
-                      selectedIndex: _tab.index,
-                      onDestinationSelected: (i) =>
-                          _selectTab(LibraryTab.values[i]),
+                    child: LibraryRail(
                       extended: sizeClass == WindowSizeClass.expanded,
-                      labelType: sizeClass == WindowSizeClass.expanded
-                          ? NavigationRailLabelType.none
-                          : NavigationRailLabelType.all,
-                      leading: const SizedBox(height: 12),
-                      trailingAtBottom: true,
-                      trailing: LibraryRailActions(
-                        extended: sizeClass == WindowSizeClass.expanded,
-                        archiveCount: widget.library.archivedBooks.length,
-                        missingCount: widget.library.missingActiveIds.length,
-                        onArchive: _openArchive,
-                        onRemoveAllMissing: _removeAllMissing,
-                        onSettings: () => SettingsScreen.show(
-                          context,
-                          library: widget.library,
-                        ),
-                      ),
-                      destinations: const [
-                        NavigationRailDestination(
-                          icon: Icon(Icons.menu_book_outlined),
-                          selectedIcon: Icon(Icons.menu_book_rounded),
-                          label: Text('Books'),
-                        ),
-                        NavigationRailDestination(
-                          icon: Icon(Icons.people_outline_rounded),
-                          selectedIcon: Icon(Icons.people_rounded),
-                          label: Text('Authors'),
-                        ),
-                        NavigationRailDestination(
-                          icon: Icon(Icons.collections_bookmark_outlined),
-                          selectedIcon: Icon(
-                            Icons.collections_bookmark_rounded,
-                          ),
-                          label: Text('Collections'),
-                        ),
-                      ],
+                      selectedTab: _tab,
+                      onTabSelected: _selectTab,
+                      archiveCount: widget.library.archivedBooks.length,
+                      missingCount: widget.library.missingActiveIds.length,
+                      onArchive: _openArchive,
+                      onRemoveAllMissing: _removeAllMissing,
+                      onSettings: () =>
+                          SettingsScreen.show(context, library: widget.library),
                     ),
                   ),
                   const VerticalDivider(width: 1, thickness: 1),
                   Expanded(child: workspace),
-                  if (showPane) ...[
-                    const VerticalDivider(width: 1, thickness: 1),
-                    SizedBox(
-                      width: kSupportingPaneWidth,
-                      child: BookSupportingPane(
-                        book: preview,
-                        onRead: () => _openBook(preview),
-                        onDetails: () => _pushBookInfo(preview),
-                        onClose: _closePreview,
-                      ),
-                    ),
-                  ],
+                  ...pane,
                 ],
               ),
             );
@@ -2069,6 +2074,17 @@ class _LibraryScreenState extends State<LibraryScreen>
   }
 
   void _selectTab(LibraryTab tab) {
+    if (_tab != tab) _applyTab(tab);
+    widget.tabController?.select(tab);
+  }
+
+  void _onExternalTab() {
+    final controller = widget.tabController;
+    if (!mounted || controller == null || controller.tab == _tab) return;
+    _applyTab(controller.tab);
+  }
+
+  void _applyTab(LibraryTab tab) {
     if (_selection.isSelecting) _selection.clear();
     setState(() {
       _tab = tab;
