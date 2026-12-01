@@ -1980,7 +1980,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                   if (_searchOpen) _buildSearchOverlay(context),
                 ],
               ),
-              floatingActionButton: !_selection.isSelecting
+              floatingActionButton: !_selection.isSelecting && !_searchOpen
                   ? switch (_tab) {
                       LibraryTab.books => _buildFab(context),
                       LibraryTab.collections => _buildCollectionsFab(context),
@@ -2702,50 +2702,81 @@ class _LibraryScreenState extends State<LibraryScreen>
                     child: searchResults.isEmpty
                         ? Center(
                             child: Text(
-                              q.isEmpty ? 'Type to search' : 'No results found',
+                              q.isEmpty
+                                  ? 'Search by title or author'
+                                  : 'No matches for “${_query.trim()}”',
                               style: TextStyle(
                                 color: scheme.onSurfaceVariant,
                                 fontSize: 16,
                               ),
+                              textAlign: TextAlign.center,
                             ),
                           )
-                        : ListView.builder(
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            itemCount: searchResults.length,
-                            itemBuilder: (context, i) {
-                              final book = searchResults[i];
-                              return ListTile(
-                                leading: SizedBox(
-                                  width: 36,
-                                  height: 54,
-                                  child: BookCover(
-                                    book: book,
-                                    borderRadius: 4,
-                                    spine: false,
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  12,
+                                  20,
+                                  4,
+                                ),
+                                child: Text(
+                                  searchResults.length == 1
+                                      ? '1 result'
+                                      : '${searchResults.length} results',
+                                  style: TextStyle(
+                                    fontSize: BurrowType.bodySmall,
+                                    fontWeight: FontWeight.w600,
+                                    color: scheme.onSurfaceVariant,
                                   ),
                                 ),
-                                title: Text(
-                                  book.displayTitle,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                subtitle: book.author.isEmpty
-                                    ? null
-                                    : Text(
-                                        book.author,
-                                        maxLines: 1,
+                              ),
+                              Expanded(
+                                child: ListView.builder(
+                                  padding: const EdgeInsets.only(
+                                    top: 4,
+                                    bottom: 16,
+                                  ),
+                                  itemCount: searchResults.length,
+                                  itemBuilder: (context, i) {
+                                    final book = searchResults[i];
+                                    return ListTile(
+                                      leading: SizedBox(
+                                        width: 36,
+                                        height: 54,
+                                        child: BookCover(
+                                          book: book,
+                                          borderRadius: 4,
+                                          spine: false,
+                                        ),
+                                      ),
+                                      title: Text(
+                                        book.displayTitle,
+                                        maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                       ),
-                                onTap: () {
-                                  setState(() {
-                                    _searchOpen = false;
-                                    _query = '';
-                                    _searchController.clear();
-                                  });
-                                  _openBookInfo(book);
-                                },
-                              );
-                            },
+                                      subtitle: book.author.isEmpty
+                                          ? null
+                                          : Text(
+                                              book.author,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                      onTap: () {
+                                        setState(() {
+                                          _searchOpen = false;
+                                          _query = '';
+                                          _searchController.clear();
+                                        });
+                                        _openBookInfo(book);
+                                      },
+                                    );
+                                  },
+                                ),
+                              ),
+                            ],
                           ),
                   ),
                 ),
