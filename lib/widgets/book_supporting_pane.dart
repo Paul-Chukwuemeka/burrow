@@ -140,7 +140,9 @@ class BookSupportingPane extends StatelessWidget {
               FilledButton.icon(
                 onPressed: onRead,
                 icon: const Icon(Icons.menu_book_rounded),
-                label: Text(book.isStarted ? 'Continue reading' : 'Read'),
+                label: Text(
+                  book.hasProgress ? 'Continue reading' : 'Start reading',
+                ),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(

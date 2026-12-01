@@ -209,9 +209,12 @@ class Book {
     return ArchiveTier.none;
   }
 
-  /// Pretty-printed progress, e.g. "42%" or "New".
+  /// Whether the reader has moved past the first page.
+  bool get hasProgress => progress > 0;
+
+  /// Pretty-printed progress, e.g. "42%", "Finished", or "Not started".
   String get progressLabel {
-    if (!isStarted) return 'New';
+    if (!hasProgress) return 'Not started';
     if (isFinished) return 'Finished';
     return '${(progress * 100).round()}%';
   }
@@ -221,13 +224,13 @@ class Book {
   /// Unstarted books say "Not started" (never a bare "0%"); started books
   /// announce "42 percent read"; finished books announce "Finished".
   String get progressSemantics {
-    if (!isStarted) return 'Not started';
+    if (!hasProgress) return 'Not started';
     if (isFinished) return 'Finished';
     final pct = (progress * 100).round();
     return '$pct percent read';
   }
 
-  /// Whether a progress bar should be drawn. Bars only appear once reading
-  /// has begun; "New" books show no bar at all rather than an empty one.
-  bool get showProgress => isStarted;
+  /// Whether a progress bar should be drawn. Bars only appear after the
+  /// first page has been turned, never for a zero-progress book.
+  bool get showProgress => hasProgress;
 }

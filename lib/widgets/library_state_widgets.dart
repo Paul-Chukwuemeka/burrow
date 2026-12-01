@@ -344,7 +344,9 @@ class ContinueCard extends StatelessWidget {
     final onCard = scheme.onPrimaryContainer;
     return Semantics(
       button: true,
-      label: 'Continue reading ${book.displayTitle}. ${book.progressSemantics}',
+      label:
+          '${book.hasProgress ? 'Continue reading' : 'Start reading'} '
+          '${book.displayTitle}. ${book.progressSemantics}',
       excludeSemantics: true,
       child: PressableScale(
         child: DecoratedBox(
@@ -408,12 +410,21 @@ class ContinueCard extends StatelessWidget {
                               ),
                             ),
                           const SizedBox(height: 10),
-                          BurrowLinearProgressIndicator(
-                            value: book.progress.clamp(0, 1),
-                            height: 10,
-                            trackColor: onCard.withValues(alpha: 0.22),
-                            color: onCard,
-                          ),
+                          if (book.showProgress)
+                            BurrowLinearProgressIndicator(
+                              value: book.progress.clamp(0, 1),
+                              height: 10,
+                              trackColor: onCard.withValues(alpha: 0.22),
+                              color: onCard,
+                            )
+                          else
+                            Text(
+                              'Not started',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: onCard.withValues(alpha: 0.75),
+                                  ),
+                            ),
                           const SizedBox(height: 8),
                           Align(
                             alignment: Alignment.centerRight,

@@ -541,7 +541,7 @@ class _BookInfoScreenState extends State<BookInfoScreen> {
                     );
                   },
                   icon: const Icon(Icons.menu_book_outlined, size: 20),
-                  label: Text(book.isStarted ? 'Continue' : 'Read'),
+                  label: Text(book.hasProgress ? 'Continue' : 'Start reading'),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(
                       ExpressiveButtons.mediumHeight,
