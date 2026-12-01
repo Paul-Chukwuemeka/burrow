@@ -28,6 +28,7 @@ import '../widgets/book_supporting_pane.dart';
 import '../widgets/library_control_button.dart';
 import '../widgets/library_filter_widgets.dart';
 import '../widgets/library_header.dart';
+import '../widgets/library_rail_actions.dart';
 import '../widgets/library_sheet_widgets.dart';
 import '../widgets/library_state_widgets.dart';
 import '../widgets/library_tile_widgets.dart';
@@ -1836,6 +1837,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                             BurrowHeader(
                               tab: _tab,
                               showTabs: sizeClass == WindowSizeClass.compact,
+                              showMenu: sizeClass == WindowSizeClass.compact,
                               onTabChanged: _selectTab,
                               onStats: () => StatsScreen.show(
                                 context,
@@ -2010,6 +2012,18 @@ class _LibraryScreenState extends State<LibraryScreen>
                           ? NavigationRailLabelType.none
                           : NavigationRailLabelType.all,
                       leading: const SizedBox(height: 12),
+                      trailingAtBottom: true,
+                      trailing: LibraryRailActions(
+                        extended: sizeClass == WindowSizeClass.expanded,
+                        archiveCount: widget.library.archivedBooks.length,
+                        missingCount: widget.library.missingActiveIds.length,
+                        onArchive: _openArchive,
+                        onRemoveAllMissing: _removeAllMissing,
+                        onSettings: () => SettingsScreen.show(
+                          context,
+                          library: widget.library,
+                        ),
+                      ),
                       destinations: const [
                         NavigationRailDestination(
                           icon: Icon(Icons.menu_book_outlined),

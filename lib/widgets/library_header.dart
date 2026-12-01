@@ -16,6 +16,7 @@ class BurrowHeader extends StatelessWidget {
     this.onArchive,
     this.archiveCount = 0,
     this.showTabs = true,
+    this.showMenu = true,
   });
 
   final LibraryTab tab;
@@ -32,6 +33,10 @@ class BurrowHeader extends StatelessWidget {
   /// rail layouts turn this off and put the destinations in a navigation
   /// rail instead.
   final bool showTabs;
+
+  /// Whether the overflow menu is shown. Adaptive layouts move these actions
+  /// to the bottom of the navigation rail instead.
+  final bool showMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -60,9 +65,10 @@ class BurrowHeader extends StatelessWidget {
             onPressed: onStats,
             tooltip: 'Reading stats',
           ),
-        if (onArchive != null ||
-            onRemoveAllMissing != null ||
-            onSettings != null)
+        if (showMenu &&
+            (onArchive != null ||
+                onRemoveAllMissing != null ||
+                onSettings != null))
           PopupMenuButton<String>(
             icon: Icon(Icons.more_vert_rounded, color: scheme.onSurface),
             tooltip: 'More options',
@@ -84,17 +90,12 @@ class BurrowHeader extends StatelessWidget {
                     ),
                   ),
                 ),
-              if (onRemoveAllMissing != null)
+              if (onRemoveAllMissing != null && missingCount > 0)
                 PopupMenuItem(
                   value: 'remove-missing',
-                  enabled: missingCount > 0,
                   child: ListTile(
                     leading: const Icon(Icons.delete_sweep_outlined),
-                    title: Text(
-                      missingCount > 0
-                          ? 'Remove all missing ($missingCount)'
-                          : 'Remove all missing',
-                    ),
+                    title: Text('Remove all missing ($missingCount)'),
                   ),
                 ),
               if (onSettings != null)
