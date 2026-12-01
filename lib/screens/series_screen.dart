@@ -565,7 +565,10 @@ class _SeriesScreenState extends State<SeriesScreen> {
         final width = constraints.maxWidth - kBookGridPadding * 2;
         return GridView.builder(
           padding: const EdgeInsets.all(kBookGridPadding),
-          gridDelegate: bookGridDelegate(width),
+          gridDelegate: bookGridDelegate(
+            width,
+            textScaler: MediaQuery.textScalerOf(context),
+          ),
           itemCount: books.length,
           itemBuilder: (context, i) {
             final book = books[i];

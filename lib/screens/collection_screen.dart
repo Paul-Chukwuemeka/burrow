@@ -465,7 +465,10 @@ class _CollectionScreenState extends State<CollectionScreen> {
         final width = constraints.maxWidth - kBookGridPadding * 2;
         return GridView.builder(
           padding: const EdgeInsets.all(kBookGridPadding),
-          gridDelegate: bookGridDelegate(width),
+          gridDelegate: bookGridDelegate(
+            width,
+            textScaler: MediaQuery.textScalerOf(context),
+          ),
           itemCount: books.length,
           itemBuilder: (context, i) {
             final book = books[i];
@@ -513,7 +516,10 @@ class _CollectionScreenState extends State<CollectionScreen> {
                   ),
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: bookGridDelegate(width),
+                  gridDelegate: bookGridDelegate(
+                    width,
+                    textScaler: MediaQuery.textScalerOf(context),
+                  ),
                   itemCount: group.books.length,
                   itemBuilder: (context, i) {
                     final book = group.books[i];
@@ -645,7 +651,10 @@ class _CollectionScreenState extends State<CollectionScreen> {
         final width = constraints.maxWidth - kBookGridPadding * 2;
         return GridView.builder(
           padding: const EdgeInsets.all(kBookGridPadding),
-          gridDelegate: bookGridDelegate(width),
+          gridDelegate: bookGridDelegate(
+            width,
+            textScaler: MediaQuery.textScalerOf(context),
+          ),
           itemCount: itemCount,
           itemBuilder: (context, i) {
             if (i < folders.length) {
@@ -892,7 +901,10 @@ class _SeriesBooksScreenState extends State<_SeriesBooksScreen> {
                       final width = constraints.maxWidth - kBookGridPadding * 2;
                       return GridView.builder(
                         padding: const EdgeInsets.all(kBookGridPadding),
-                        gridDelegate: bookGridDelegate(width),
+                        gridDelegate: bookGridDelegate(
+                          width,
+                          textScaler: MediaQuery.textScalerOf(context),
+                        ),
                         itemCount: books.length,
                         itemBuilder: (context, i) {
                           final book = books[i];

@@ -2519,7 +2519,10 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   Widget _bookGrid(double width, List<Book> books) {
     return SliverGrid.builder(
-      gridDelegate: bookGridDelegate(width),
+      gridDelegate: bookGridDelegate(
+        width,
+        textScaler: MediaQuery.textScalerOf(context),
+      ),
       itemCount: books.length,
       itemBuilder: (context, i) {
         final book = books[i];

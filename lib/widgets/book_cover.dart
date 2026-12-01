@@ -31,6 +31,10 @@ class BookCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.16)
+        : Colors.black.withValues(alpha: 0.16);
     Widget content = Stack(
       fit: StackFit.expand,
       children: [
@@ -59,7 +63,7 @@ class BookCover extends StatelessWidget {
         DecoratedBox(
           decoration: ShapeDecoration(
             shape: RoundedSuperellipseBorder(
-              side: BorderSide(color: Colors.black.withValues(alpha: 0.08)),
+              side: BorderSide(color: borderColor),
               borderRadius: BorderRadius.circular(borderRadius),
             ),
           ),

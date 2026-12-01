@@ -5,6 +5,7 @@ import '../models/book.dart';
 import '../theme/burrow_tokens.dart';
 import '../utils/book_title.dart';
 import 'book_cover.dart';
+import 'book_grid.dart';
 import 'linear_progress_indicator.dart';
 
 /// Grid card for a single book. Mirrors the library screen's `_BookTile`.
@@ -30,38 +31,34 @@ class BookCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return MergeSemantics(
       child: Semantics(
         button: true,
         label:
-            '${book.displayTitle}${book.author.isEmpty ? '' : ' by ${book.author}'}. ${book.progressSemantics}',
+            '${book.displayTitle}${book.author.isEmpty ? '' : ' by ${book.author}'}. '
+            '${book.format.name.toUpperCase()}. ${book.progressSemantics}',
         hint: 'Double tap to read; long press for options',
         excludeSemantics: true,
         child: PressableScale(
-          child: DecoratedBox(
-            decoration: BoxDecoration(borderRadius: Burrow.r(Burrow.shapeMd)),
-            child: Material(
-              color: scheme.surfaceContainerHighest,
-              shape: RoundedSuperellipseBorder(
-                borderRadius: Burrow.r(Burrow.shapeMd),
-              ),
-              clipBehavior: Clip.hardEdge,
-              child: InkWell(
-                onTap: onTap,
-                onLongPress: onLongPress,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: _CoverArea(
-                        book: book,
-                        selected: selected,
-                        subtitle: subtitle,
-                      ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: onTap,
+              onLongPress: onLongPress,
+              borderRadius: Burrow.r(Burrow.shapeMd),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AspectRatio(
+                    aspectRatio: Burrow.coverAspectRatio,
+                    child: _CoverArea(
+                      book: book,
+                      selected: selected,
+                      subtitle: subtitle,
                     ),
-                  ],
-                ),
+                  ),
+                  _BookCaption(book: book),
+                ],
               ),
             ),
           ),
@@ -191,6 +188,69 @@ class BookListCard extends StatelessWidget {
 // Private helpers
 // ---------------------------------------------------------------------------
 
+class _BookCaption extends StatelessWidget {
+  const _BookCaption({required this.book});
+
+  final Book book;
+
+  String get _meta {
+    final format = book.format.name.toUpperCase();
+    if (book.isFinished) return '$format · Finished';
+    if (book.progress > 0) return '$format · ${(book.progress * 100).round()}%';
+    return format;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 7, left: 1, right: 1),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            book.displayTitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: kBookCardTitleSize,
+              height: 1.28,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.01,
+              color: scheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            book.author.isEmpty ? ' ' : book.author,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: kBookCardMetaSize,
+              height: 1.36,
+              fontWeight: FontWeight.w400,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            _meta,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: kBookCardMetaSize,
+              height: 1.3,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.05,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _CoverArea extends StatelessWidget {
   const _CoverArea({
     required this.book,
@@ -208,7 +268,6 @@ class _CoverArea extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final started = book.showProgress;
-    final (badgeBg, badgeFg) = Burrow.formatTonal(scheme, book.format);
 
     return Stack(
       fit: StackFit.expand,
@@ -256,54 +315,6 @@ class _CoverArea extends StatelessWidget {
               ),
             ),
           ),
-        Positioned(
-          top: 6,
-          right: 6,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (!book.isStarted)
-                Container(
-                  margin: const EdgeInsets.only(right: 4),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: scheme.primary.withValues(alpha: 0.9),
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  child: Text(
-                    'NEW',
-                    style: TextStyle(
-                      color: scheme.onPrimary,
-                      fontSize: 8,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.8,
-                      height: 1,
-                    ),
-                  ),
-                ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                decoration: BoxDecoration(
-                  color: badgeBg.withValues(alpha: 0.95),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-                child: Text(
-                  book.format.name.toUpperCase(),
-                  style: TextStyle(
-                    color: badgeFg,
-                    fontSize: 8,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
-                    height: 1,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
         if (subtitle != null || book.isFinished)
           Positioned(
             left: 8,
