@@ -149,13 +149,24 @@ Widget _progressCircle(
               // Positioned.fill makes the ring take the full size. Without it
               // the indicator falls back to its 36dp minimum.
               Positioned.fill(
-                child: CircularProgressIndicator(
-                  key: const Key('onboarding-progress-arc'),
-                  value: animated,
-                  strokeWidth: strokeWidth,
-                  strokeCap: StrokeCap.round,
-                  color: palette.accent,
-                  backgroundColor: palette.track,
+                child: CustomPaint(
+                  foregroundPainter: _ExpressiveArcPainter(
+                    progress: animated,
+                    strokeWidth: strokeWidth,
+                    color: palette.accent,
+                    track: palette.track,
+                  ),
+                  child: Opacity(
+                    opacity: 0,
+                    child: CircularProgressIndicator(
+                      key: const Key('onboarding-progress-arc'),
+                      value: animated,
+                      strokeWidth: strokeWidth,
+                      strokeCap: StrokeCap.round,
+                      color: palette.accent,
+                      backgroundColor: palette.track,
+                    ),
+                  ),
                 ),
               ),
               // The check lands once the arc closes and the caller confirms the
@@ -177,6 +188,73 @@ Widget _progressCircle(
   );
 }
 
+/// A gently undulating arc gives the onboarding progress an expressive shape.
+class _ExpressiveArcPainter extends CustomPainter {
+  const _ExpressiveArcPainter({
+    required this.progress,
+    required this.strokeWidth,
+    required this.color,
+    required this.track,
+  });
+  final double progress;
+  final double strokeWidth;
+  final Color color;
+  final Color track;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final amplitude = size.shortestSide * 0.035;
+    final radius = size.shortestSide / 2 - strokeWidth / 2 - amplitude;
+    final trackPaint = Paint()
+      ..color = track
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round;
+    if (progress < 1) {
+      final gap = strokeWidth / radius;
+      final start = -math.pi / 2 + 2 * math.pi * progress + gap;
+      final sweep = math.max(0.0, 2 * math.pi * (1 - progress) - 2 * gap);
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        start,
+        sweep,
+        false,
+        trackPaint,
+      );
+    }
+    if (progress <= 0) return;
+    final path = Path();
+    final steps = (progress * 180).ceil();
+    for (var i = 0; i <= steps; i++) {
+      final angle = -math.pi / 2 + 2 * math.pi * progress * i / steps;
+      final wave = amplitude * math.sin((angle + math.pi / 2) * 8);
+      final point =
+          center + Offset(math.cos(angle), math.sin(angle)) * (radius + wave);
+      if (i == 0) {
+        path.moveTo(point.dx, point.dy);
+      } else {
+        path.lineTo(point.dx, point.dy);
+      }
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ExpressiveArcPainter oldDelegate) =>
+      progress != oldDelegate.progress ||
+      strokeWidth != oldDelegate.strokeWidth ||
+      color != oldDelegate.color ||
+      track != oldDelegate.track;
+}
+
 /// Fills the circle and pops a check into its centre when the arc completes.
 Widget _completionCheck(BuildContext context, double ringSize) {
   final palette = OnboardingPalette.of(context);
@@ -193,10 +271,7 @@ Widget _completionCheck(BuildContext context, double ringSize) {
       // Overlap the stroke's inner edge so the fill and ring read as one disc.
       width: ringSize - 12,
       height: ringSize - 12,
-      decoration: BoxDecoration(
-        color: palette.accent,
-        shape: BoxShape.circle,
-      ),
+      decoration: BoxDecoration(color: palette.accent, shape: BoxShape.circle),
       child: Icon(
         Icons.check_rounded,
         size: ringSize * 0.39,

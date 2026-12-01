@@ -314,7 +314,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final viewportHeight = MediaQuery.sizeOf(context).height;
     if (i == 0 || viewportHeight < 560) return const SizedBox.shrink();
     final compact = viewportHeight < 700;
-    final ringSize = compact ? 104.0 : 144.0;
+    final ringSize = compact ? 120.0 : 168.0;
     return buildStage(
       context,
       progress: _stepProgress(i),
