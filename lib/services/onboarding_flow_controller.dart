@@ -168,7 +168,8 @@ class OnboardingFlowController extends ChangeNotifier {
     added = addedResult.length;
     failed = failedResult;
     notifyListeners();
-    return addedResult.isEmpty ? null : addedResult.first;
+    if (addedResult.isNotEmpty) return addedResult.first;
+    return paths.length == 1 ? library.findExistingBook(paths.single) : null;
   }
 
   // ---- Internal helpers --------------------------------------------------

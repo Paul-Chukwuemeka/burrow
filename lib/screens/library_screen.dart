@@ -828,7 +828,14 @@ class _LibraryScreenState extends State<LibraryScreen>
       onError: (_) => errors.add('Could not open file'),
     );
     if (!mounted) return;
-    if (openFirst && added.isNotEmpty) await _openBook(added.first);
+    if (openFirst) {
+      final toOpen = added.isNotEmpty
+          ? added.first
+          : paths.length == 1
+          ? widget.library.findExistingBook(paths.single)
+          : null;
+      if (toOpen != null) await _openBook(toOpen);
+    }
     if (paths.length > 1) {
       final msg = StringBuffer(
         'Added ${added.length} book${added.length == 1 ? '' : 's'}',

@@ -525,6 +525,24 @@ class LibraryService extends ChangeNotifier {
 
   bool containsPath(String path) => _books.any((b) => b.path == path);
 
+  /// Finds the library entry for [path], either by exact path or by content.
+  ///
+  /// Used after an import reports no new book so the caller can open the copy
+  /// that already exists instead of leaving the tap with no visible result.
+  Book? findExistingBook(String path) {
+    final byPath = _books.where((b) => b.path == path).firstOrNull;
+    if (byPath != null) return byPath;
+    int? size;
+    try {
+      final stat = FileStat.statSync(path);
+      if (stat.type != FileSystemEntityType.notFound &&
+          stat.type != FileSystemEntityType.directory) {
+        size = stat.size;
+      }
+    } catch (_) {}
+    return _findContentDuplicate(path, size);
+  }
+
   Book? bookById(String id) => _books.where((b) => b.id == id).firstOrNull;
 
   /// Moves [ids] into the archive, returning how many books changed. Files,
