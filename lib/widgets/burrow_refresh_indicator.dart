@@ -45,12 +45,19 @@ class _BurrowRefreshIndicatorState extends State<BurrowRefreshIndicator> {
   /// Side length of the loading indicator inside its container.
   static const double _indicatorSize = 40;
 
-  bool get _showIndicator =>
-      _status != null && _status != RefreshIndicatorStatus.canceled;
+  bool get _showIndicator => _status != null;
 
   void _onStatusChange(RefreshIndicatorStatus? status) {
-    if (status == _status) return;
-    setState(() => _status = status);
+    // RefreshIndicator does not emit a null status when it finally tears down;
+    // it stops at done or canceled. Treat both as the end of the pull so the
+    // indicator can fade out instead of spinning forever.
+    final next = switch (status) {
+      RefreshIndicatorStatus.done ||
+      RefreshIndicatorStatus.canceled => null,
+      _ => status,
+    };
+    if (next == _status) return;
+    setState(() => _status = next);
   }
 
   @override
