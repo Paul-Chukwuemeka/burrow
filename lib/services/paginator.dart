@@ -73,7 +73,8 @@ class ChapterPaginationDriver {
        _minBudget = textScaler.scale(style.fontSize ?? 16) * 1.4,
        _tp = TextPainter(textDirection: direction, textScaler: textScaler),
        _style = style,
-       _maxWidth = maxWidth;
+       _maxWidth = maxWidth,
+       _textScaler = textScaler;
 
   static const double _slack = 6.0;
 
@@ -88,6 +89,7 @@ class ChapterPaginationDriver {
   final TextStyle _style;
   final double _maxWidth;
   final double _maxHeight;
+  final TextScaler _textScaler;
   final double _firstBudget;
   final double _restBudget;
   final double _minBudget;
@@ -134,7 +136,7 @@ class ChapterPaginationDriver {
   int _blankRunStart = 0;
 
   List<TextPage> get pages => _pages;
-  bool get isDone => _done || _text.isEmpty;
+  bool get isDone => _done;
 
   /// Produce up to [count] more pages. Deterministic: page boundaries do not
   /// depend on how the work is chunked.
@@ -180,7 +182,9 @@ class ChapterPaginationDriver {
       }
       if (_pending.isEmpty) {
         _done = true;
-        return null;
+        // Empty and whitespace-only chapters still own one page. Without it,
+        // pageIndexFor returns -1 and flat page indexes point at a neighbour.
+        return _pages.isEmpty ? const TextPage(0, 0) : null;
       }
 
       final budget = math.max(
@@ -199,9 +203,9 @@ class ChapterPaginationDriver {
 
       final start = _pending.first.start;
       var end = _pending[last].end;
-      debugPageLineHeights.add(
-        [for (var j = 0; j <= last; j++) _pending[j].height],
-      );
+      debugPageLineHeights.add([
+        for (var j = 0; j <= last; j++) _pending[j].height,
+      ]);
       _pending.removeRange(0, last + 1);
 
       // Trailing whitespace belongs to no page; leaving it out avoids a
@@ -271,21 +275,29 @@ class ChapterPaginationDriver {
     final metrics = _tp.computeLineMetrics();
     if (metrics.isEmpty) return const [];
 
-    // Start offset of each line, probed at the line's vertical midpoint.
+    final length = end - start;
+
+    // Logical start offset of each line, in reading order. Probing the visual
+    // left edge is wrong for right-to-left runs: there it returns the run's
+    // logical end, so characters at the start of a line can be dropped.
     final starts = <int>[];
-    for (final m in metrics) {
-      final top = m.baseline - m.ascent;
-      final bottom = m.baseline + m.descent;
-      final y = ((top + bottom) / 2)
-          .clamp(0.0, math.max(0.0, _tp.height - 0.001))
-          .toDouble();
-      starts.add(_tp.getPositionForOffset(Offset(0, y)).offset);
+    var cursor = 0;
+    for (var i = 0; i < metrics.length; i++) {
+      if (cursor >= length) {
+        starts.add(length);
+        continue;
+      }
+      final boundary = _tp.getLineBoundary(TextPosition(offset: cursor));
+      final lineStart = boundary.start < cursor ? cursor : boundary.start;
+      starts.add(lineStart);
+      cursor = boundary.end > cursor
+          ? math.min(boundary.end, length)
+          : cursor + 1;
     }
     for (var i = 1; i < starts.length; i++) {
       if (starts[i] < starts[i - 1]) starts[i] = starts[i - 1];
     }
 
-    final length = end - start;
     final lines = <_Line>[];
     for (var i = 0; i < metrics.length; i++) {
       final localStart = starts[i];
@@ -439,6 +451,7 @@ class ChapterPaginationDriver {
     final probe = TextPainter(
       text: TextSpan(text: 'X', style: style),
       textDirection: TextDirection.ltr,
+      textScaler: _textScaler,
     )..layout();
     final metrics = probe.computeLineMetrics();
     final height = metrics.isNotEmpty
@@ -465,9 +478,9 @@ class ChapterPaginationDriver {
   }
 
   Paginator toPaginator() => Paginator._(
-        List.unmodifiable(_pages),
-        List.unmodifiable(debugPageLineHeights),
-      );
+    List.unmodifiable(_pages),
+    List.unmodifiable(debugPageLineHeights),
+  );
 
   void dispose() => _tp.dispose();
 }
@@ -508,10 +521,6 @@ class Paginator {
     ReaderSettings? settings,
     ReaderTheme? theme,
   }) {
-    if (text.isEmpty) {
-      return Paginator._(const [TextPage(0, 0)]);
-    }
-
     // One-shot pagination is just the incremental driver run to completion.
     // Sharing one implementation guarantees identical page boundaries.
     final driver = ChapterPaginationDriver(
