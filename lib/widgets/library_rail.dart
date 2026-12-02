@@ -29,40 +29,45 @@ class LibraryRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return NavigationRail(
-      selectedIndex: selectedTab.index,
-      onDestinationSelected: (i) => onTabSelected(LibraryTab.values[i]),
-      extended: extended,
-      labelType: extended
-          ? NavigationRailLabelType.none
-          : NavigationRailLabelType.all,
-      leading: const SizedBox(height: 12),
-      trailingAtBottom: true,
-      trailing: LibraryRailActions(
+    return Padding(
+      // The extended rail's destination rows have no side padding of their
+      // own, so the selected pill would sit flush against the window edge.
+      padding: EdgeInsetsDirectional.only(start: extended ? 8 : 0),
+      child: NavigationRail(
+        selectedIndex: selectedTab.index,
+        onDestinationSelected: (i) => onTabSelected(LibraryTab.values[i]),
         extended: extended,
-        archiveCount: archiveCount,
-        missingCount: missingCount,
-        onArchive: onArchive,
-        onRemoveAllMissing: onRemoveAllMissing,
-        onSettings: onSettings,
+        labelType: extended
+            ? NavigationRailLabelType.none
+            : NavigationRailLabelType.all,
+        leading: const SizedBox(height: 12),
+        trailingAtBottom: true,
+        trailing: LibraryRailActions(
+          extended: extended,
+          archiveCount: archiveCount,
+          missingCount: missingCount,
+          onArchive: onArchive,
+          onRemoveAllMissing: onRemoveAllMissing,
+          onSettings: onSettings,
+        ),
+        destinations: const [
+          NavigationRailDestination(
+            icon: Icon(Icons.menu_book_outlined),
+            selectedIcon: Icon(Icons.menu_book_rounded),
+            label: Text('Books'),
+          ),
+          NavigationRailDestination(
+            icon: Icon(Icons.people_outline_rounded),
+            selectedIcon: Icon(Icons.people_rounded),
+            label: Text('Authors'),
+          ),
+          NavigationRailDestination(
+            icon: Icon(Icons.collections_bookmark_outlined),
+            selectedIcon: Icon(Icons.collections_bookmark_rounded),
+            label: Text('Collections'),
+          ),
+        ],
       ),
-      destinations: const [
-        NavigationRailDestination(
-          icon: Icon(Icons.menu_book_outlined),
-          selectedIcon: Icon(Icons.menu_book_rounded),
-          label: Text('Books'),
-        ),
-        NavigationRailDestination(
-          icon: Icon(Icons.people_outline_rounded),
-          selectedIcon: Icon(Icons.people_rounded),
-          label: Text('Authors'),
-        ),
-        NavigationRailDestination(
-          icon: Icon(Icons.collections_bookmark_outlined),
-          selectedIcon: Icon(Icons.collections_bookmark_rounded),
-          label: Text('Collections'),
-        ),
-      ],
     );
   }
 }
