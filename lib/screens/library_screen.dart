@@ -26,6 +26,7 @@ import '../widgets/book_card.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/book_grid.dart';
 import '../widgets/book_supporting_pane.dart';
+import '../widgets/burrow_refresh_indicator.dart';
 import '../widgets/library_control_button.dart';
 import '../widgets/library_filter_widgets.dart';
 import '../widgets/library_header.dart';
@@ -694,7 +695,7 @@ class _LibraryScreenState extends State<LibraryScreen>
   /// Wraps the list in pull-to-refresh only for a full device scan.
   Widget _refreshable(Widget child) {
     if (widget.library.settings.scanMode != ScanMode.device) return child;
-    return RefreshIndicator(onRefresh: _onRefresh, child: child);
+    return BurrowRefreshIndicator(onRefresh: _onRefresh, child: child);
   }
 
   /// Auto-scan on the first open of the session: pick up new files without
