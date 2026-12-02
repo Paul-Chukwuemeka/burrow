@@ -68,7 +68,6 @@ class LibraryScreen extends StatefulWidget {
     this.openOnLaunch,
     this.onReturnToOnboarding,
     this.tabController,
-    this.sizeClassOverride,
     this.showRail = true,
   });
 
@@ -101,10 +100,6 @@ class LibraryScreen extends StatefulWidget {
   /// Tab selection shared with the persistent sidebar. When null the screen
   /// owns its tab, as it does in standalone widget tests.
   final LibraryTabController? tabController;
-
-  /// Window width class from the shell. The screen's own constraints exclude
-  /// the sidebar, so they cannot describe the window on their own.
-  final WindowSizeClass? sizeClassOverride;
 
   /// Whether this screen renders its own sidebar. The app shell passes false
   /// and draws the rail around the whole navigation stack.
@@ -1840,9 +1835,11 @@ class _LibraryScreenState extends State<LibraryScreen>
         },
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final sizeClass =
-                widget.sizeClassOverride ??
-                windowSizeClassOf(constraints.maxWidth);
+            // Read the window class from the ambient MediaQuery, not from this
+            // builder's constraints: inside the shell the constraints exclude
+            // the rail, and a value captured when the route was created would
+            // go stale when a foldable changes size.
+            final sizeClass = windowSizeClass(context);
             final workspace = Scaffold(
               body: Stack(
                 children: [

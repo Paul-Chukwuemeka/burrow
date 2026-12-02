@@ -101,7 +101,6 @@ class _AppShellState extends State<AppShell> {
                     openOnLaunch: widget.openOnLaunch,
                     onReturnToOnboarding: widget.onReturnToOnboarding,
                     tabController: _tabs,
-                    sizeClassOverride: sizeClass,
                     showRail: false,
                   ),
                 ),
