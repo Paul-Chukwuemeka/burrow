@@ -48,7 +48,7 @@ const double kSupportingPaneMinWidth = 1100;
 const double kSupportingPaneWidth = 340;
 
 /// Width of the collapsed library navigation rail.
-const double kRailWidth = 64;
+const double kRailWidth = 51.2;
 
 /// Width of the extended library navigation rail.
-const double kExtendedRailWidth = 232;
+const double kExtendedRailWidth = 185.6;
