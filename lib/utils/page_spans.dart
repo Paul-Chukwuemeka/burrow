@@ -245,12 +245,14 @@ List<InlineSpan> buildPageSpans({
     );
     if (match != null) {
       final isCurrent = match == currentMatch;
+      // Pagination measures the unstyled runs and never sees search matches,
+      // so highlight styling must stay metric-neutral. Colour and background
+      // change appearance without changing glyph advances or line breaks.
       segStyle = segStyle.copyWith(
         backgroundColor: theme.accent.withValues(
           alpha: isCurrent ? 0.35 : 0.15,
         ),
         color: isCurrent ? theme.accent : null,
-        fontWeight: isCurrent ? FontWeight.w700 : null,
       );
     }
     for (final highlight in highlightSlices) {
