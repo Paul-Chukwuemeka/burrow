@@ -73,7 +73,8 @@ class ChapterPaginationDriver {
        _minBudget = textScaler.scale(style.fontSize ?? 16) * 1.4,
        _tp = TextPainter(textDirection: direction, textScaler: textScaler),
        _style = style,
-       _maxWidth = maxWidth;
+       _maxWidth = maxWidth,
+       _textScaler = textScaler;
 
   static const double _slack = 6.0;
 
@@ -88,6 +89,7 @@ class ChapterPaginationDriver {
   final TextStyle _style;
   final double _maxWidth;
   final double _maxHeight;
+  final TextScaler _textScaler;
   final double _firstBudget;
   final double _restBudget;
   final double _minBudget;
@@ -449,6 +451,7 @@ class ChapterPaginationDriver {
     final probe = TextPainter(
       text: TextSpan(text: 'X', style: style),
       textDirection: TextDirection.ltr,
+      textScaler: _textScaler,
     )..layout();
     final metrics = probe.computeLineMetrics();
     final height = metrics.isNotEmpty
