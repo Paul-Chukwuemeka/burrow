@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../models/book.dart';
+import '../utils/file_fingerprint.dart';
 import 'library_service.dart';
 
 /// Shared book-import pipeline used by the library screen and the onboarding
@@ -130,6 +131,17 @@ abstract final class BookImporter {
     final stem = p.basenameWithoutExtension(path);
     final ext = p.extension(path);
     var target = p.join(dir, '$stem$ext');
+    // Re-picking the same file stages another cache copy under a new path.
+    // Reuse the permanent copy when its bytes match so the library can skip
+    // it as a duplicate and app storage does not grow a " (1)" twin.
+    if (File(target).existsSync()) {
+      final existing = File(target).lengthSync();
+      if (existing == stat.size &&
+          fileFingerprint(target, size: existing) ==
+              fileFingerprint(path, size: stat.size)) {
+        return target;
+      }
+    }
     var n = 1;
     while (File(target).existsSync()) {
       target = p.join(dir, '$stem ($n)$ext');

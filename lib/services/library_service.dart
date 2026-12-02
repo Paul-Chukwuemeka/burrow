@@ -20,6 +20,7 @@ import '../models/document.dart';
 import '../utils/book_title.dart';
 import '../utils/comic_series.dart';
 import '../utils/cover_prep.dart';
+import '../utils/file_fingerprint.dart';
 import 'epub/epub_cache.dart';
 import 'epub/epub_engine_factory.dart';
 import 'missing_matcher.dart';
@@ -594,10 +595,60 @@ class LibraryService extends ChangeNotifier {
     return importFileFast(path);
   }
 
+  /// Returns an existing book whose bytes match [path], or null.
+  ///
+  /// Only books whose recorded size matches are fingerprinted, so a typical
+  /// import reads no more than a few small samples from the candidate files.
+  Book? _findContentDuplicate(String path, int? size) {
+    if (size == null || size == 0) return null;
+    final candidates = [
+      for (final book in _books)
+        if (book.fileSize == size && !_missingIds.contains(book.id)) book,
+    ];
+    if (candidates.isEmpty) return null;
+    final incoming = fileFingerprint(path, size: size);
+    if (incoming == null) return null;
+    for (final book in candidates) {
+      if (fileFingerprint(book.path, size: size) == incoming) return book;
+    }
+    return null;
+  }
+
+  /// Batch counterpart of [_findContentDuplicate]: also catches duplicates
+  /// within the same scan, where the first copy is not yet in [_books].
+  /// [batchPathsBySize] and [fingerprints] memoise work across the loop.
+  bool _isBatchContentDuplicate(
+    String path,
+    int? size, {
+    required Map<int, List<String>> batchPathsBySize,
+    required Map<String, String?> fingerprints,
+  }) {
+    if (size == null || size == 0) return false;
+    final others = <String>[
+      for (final book in _books)
+        if (book.fileSize == size && !_missingIds.contains(book.id))
+          book.path,
+      ...?batchPathsBySize[size],
+    ];
+    (batchPathsBySize[size] ??= <String>[]).add(path);
+    if (others.isEmpty) return false;
+    final incoming = fingerprints[path] ??= fileFingerprint(path, size: size);
+    if (incoming == null) return false;
+    for (final other in others) {
+      final otherFingerprint =
+          fingerprints[other] ??= fileFingerprint(other, size: size);
+      if (otherFingerprint != null && otherFingerprint == incoming) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /// Fast import: creates a book with minimal metadata (from filename only).
-  /// Returns the new book, or null if it was already in the library.
-  /// The book is added to the library immediately, and metadata extraction
-  /// is queued for background processing.
+  /// Returns the new book, the existing book holding the same content, or
+  /// null when the path itself is already in the library. The book is added
+  /// to the library immediately, and metadata extraction is queued for
+  /// background processing.
   Future<Book?> importFileFast(String path) async {
     // Guard: reject duplicates by path or pending import status.
     if (_pendingImports.contains(path)) return null;
@@ -642,6 +693,12 @@ class LibraryService extends ChangeNotifier {
           return relinked;
         }
       }
+
+      // Same bytes under a different path: another app (share sheet, file
+      // picker) staged a copy of a book the library already holds. Return the
+      // existing entry instead of importing a visible duplicate.
+      final contentDuplicate = _findContentDuplicate(path, probe?.size);
+      if (contentDuplicate != null) return contentDuplicate;
 
       final title = _titleFromFilename(path);
 
@@ -695,6 +752,8 @@ class LibraryService extends ChangeNotifier {
     final batch = <Book>[];
     final pendingPaths = <String>{};
     final seen = <String>{};
+    final batchPathsBySize = <int, List<String>>{};
+    final fingerprints = <String, String?>{};
 
     final pathList = paths.toList();
     final total = pathList.length;
@@ -738,6 +797,14 @@ class LibraryService extends ChangeNotifier {
           // Safe to relink immediately: _books is only appended below.
           if (hitId != null) {
             await relinkToPath(hitId, path);
+            continue;
+          }
+          if (_isBatchContentDuplicate(
+            path,
+            sz,
+            batchPathsBySize: batchPathsBySize,
+            fingerprints: fingerprints,
+          )) {
             continue;
           }
           batch.add(
