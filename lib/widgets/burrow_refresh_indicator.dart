@@ -40,7 +40,10 @@ class _BurrowRefreshIndicatorState extends State<BurrowRefreshIndicator> {
   RefreshIndicatorStatus? _status;
 
   /// Gap between the top of the scroll area and the indicator container.
-  static const double _topOffset = 12;
+  ///
+  /// The container is [_indicatorSize] plus 20 dp of padding. This offset is
+  /// the base 12 dp plus another 20% of the container height (12 dp).
+  static const double _topOffset = 24;
 
   /// Side length of the loading indicator inside its container.
   static const double _indicatorSize = 40;
