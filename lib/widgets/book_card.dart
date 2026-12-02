@@ -194,16 +194,26 @@ class _BookCaption extends StatelessWidget {
 
   final Book book;
 
-  String get _meta {
-    final format = book.format.name.toUpperCase();
-    if (book.isFinished) return '$format · Finished';
-    if (book.progress > 0) return '$format · ${(book.progress * 100).round()}%';
-    return format;
+  String get _formatLabel => book.format.name.toUpperCase();
+
+  String? get _trailingLabel {
+    // A finished card already shows a "Finished" badge over the cover.
+    if (book.isFinished) return null;
+    if (book.progress > 0) return '${(book.progress * 100).round()}%';
+    return null;
   }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final metaStyle = TextStyle(
+      fontSize: kBookCardMetaSize,
+      height: 1.3,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0.05,
+      color: scheme.onSurfaceVariant,
+    );
+    final trailing = _trailingLabel;
     return Padding(
       padding: const EdgeInsets.only(top: 7, left: 1, right: 1),
       child: Column(
@@ -234,17 +244,21 @@ class _BookCaption extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 3),
-          Text(
-            _meta,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: kBookCardMetaSize,
-              height: 1.3,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.05,
-              color: scheme.onSurfaceVariant,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _formatLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: metaStyle,
+                ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: 6),
+                Text(trailing, maxLines: 1, style: metaStyle),
+              ],
+            ],
           ),
         ],
       ),
