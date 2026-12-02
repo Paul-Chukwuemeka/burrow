@@ -382,67 +382,70 @@ class ContinueCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 16),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            book.displayTitle,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleLarge
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  color: onCard,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 165),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  book.displayTitle,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.titleLarge
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                        color: onCard,
+                                      ),
                                 ),
-                          ),
-                          if (book.author.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: Text(
-                                book.author,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(
-                                      color: onCard.withValues(alpha: 0.75),
+                                if (book.author.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 2),
+                                    child: Text(
+                                      book.author,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: onCard.withValues(
+                                              alpha: 0.75,
+                                            ),
+                                          ),
                                     ),
-                              ),
-                            ),
-                          const SizedBox(height: 10),
-                          if (book.showProgress)
-                            BurrowLinearProgressIndicator(
-                              value: book.progress.clamp(0, 1),
-                              height: 10,
-                              trackColor: onCard.withValues(alpha: 0.22),
-                              color: onCard,
-                            )
-                          else
-                            Text(
-                              'Not started',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: onCard.withValues(alpha: 0.75),
                                   ),
+                              ],
                             ),
-                          const SizedBox(height: 8),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: onCard.withValues(alpha: 0.14),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.play_arrow_rounded,
-                                size: 22,
-                                color: onCard,
-                              ),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: book.showProgress
+                                  ? BurrowLinearProgressIndicator(
+                                      value: book.progress.clamp(0, 1),
+                                      height: 10,
+                                      trackColor: onCard.withValues(
+                                        alpha: 0.22,
+                                      ),
+                                      color: onCard,
+                                    )
+                                  : Text(
+                                      'Not started',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: onCard.withValues(
+                                              alpha: 0.75,
+                                            ),
+                                          ),
+                                    ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ],
