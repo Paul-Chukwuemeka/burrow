@@ -134,7 +134,7 @@ class ChapterPaginationDriver {
   int _blankRunStart = 0;
 
   List<TextPage> get pages => _pages;
-  bool get isDone => _done || _text.isEmpty;
+  bool get isDone => _done;
 
   /// Produce up to [count] more pages. Deterministic: page boundaries do not
   /// depend on how the work is chunked.
@@ -180,7 +180,9 @@ class ChapterPaginationDriver {
       }
       if (_pending.isEmpty) {
         _done = true;
-        return null;
+        // Empty and whitespace-only chapters still own one page. Without it,
+        // pageIndexFor returns -1 and flat page indexes point at a neighbour.
+        return _pages.isEmpty ? const TextPage(0, 0) : null;
       }
 
       final budget = math.max(
@@ -516,10 +518,6 @@ class Paginator {
     ReaderSettings? settings,
     ReaderTheme? theme,
   }) {
-    if (text.isEmpty) {
-      return Paginator._(const [TextPage(0, 0)]);
-    }
-
     // One-shot pagination is just the incremental driver run to completion.
     // Sharing one implementation guarantees identical page boundaries.
     final driver = ChapterPaginationDriver(
