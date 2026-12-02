@@ -316,32 +316,17 @@ class _BookInfoScreenState extends State<BookInfoScreen> {
                                       .split(',')
                                       .map((s) => s.trim())
                                       .where((s) => s.isNotEmpty))
-                                withMinTouchTarget(
-                                  InkWell(
-                                    onTap: () => Navigator.of(context).push(
-                                      MaterialPageRoute<void>(
-                                        builder: (_) => GenreScreen(
-                                          genre: g,
-                                          library: widget.library,
+                                FilledButton.tonal(
+                                  onPressed: () =>
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute<void>(
+                                          builder: (_) => GenreScreen(
+                                            genre: g,
+                                            library: widget.library,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    borderRadius: Burrow.r(
-                                      BurrowComponents.chip,
-                                    ),
-                                    child: Chip(
-                                      label: Text(g),
-                                      backgroundColor: scheme.tertiaryContainer,
-                                      labelStyle: TextStyle(
-                                        color: scheme.onTertiaryContainer,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                      materialTapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                      visualDensity: VisualDensity.compact,
-                                    ),
-                                  ),
+                                  child: Text(g),
                                 ),
                             ],
                           ),
