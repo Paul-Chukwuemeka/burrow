@@ -2129,34 +2129,36 @@ class _LibraryScreenState extends State<LibraryScreen>
             ),
           ),
         ),
-      if (books.isEmpty)
-        const SliverFillRemaining(hasScrollBody: false, child: NoResults())
-      else ...[
-        SliverPadding(
-          padding: const EdgeInsets.all(20),
-          sliver: SliverToBoxAdapter(
-            child: LibraryControlGroup(
-              sortKey: _sortChipKey,
-              sortLabel: _sortLabel,
-              sortIcon: _descending
-                  ? Icons.arrow_downward_rounded
-                  : Icons.arrow_upward_rounded,
-              onSort: _showSortMenu,
-              layoutLabel: _layout == LayoutMode.grid ? 'Grid' : 'List',
-              layoutIcon: _layout == LayoutMode.grid
-                  ? Icons.grid_view_rounded
-                  : Icons.format_list_bulleted_rounded,
-              onLayout: () {
-                final next = LayoutMode
-                    .values[(_layout.index + 1) % LayoutMode.values.length];
-                setState(() => _layout = next);
-                widget.library.saveLibraryLayout(next.name);
-              },
-              filterActiveCount: _activeFilterCount,
-              onFilter: () => _showFilterSheet(context),
-            ),
+      // The controls stay available even when nothing matches, so the user
+      // can change the sort or clear the filters that caused the empty state.
+      SliverPadding(
+        padding: const EdgeInsets.all(20),
+        sliver: SliverToBoxAdapter(
+          child: LibraryControlGroup(
+            sortKey: _sortChipKey,
+            sortLabel: _sortLabel,
+            sortIcon: _descending
+                ? Icons.arrow_downward_rounded
+                : Icons.arrow_upward_rounded,
+            onSort: _showSortMenu,
+            layoutLabel: _layout == LayoutMode.grid ? 'Grid' : 'List',
+            layoutIcon: _layout == LayoutMode.grid
+                ? Icons.grid_view_rounded
+                : Icons.format_list_bulleted_rounded,
+            onLayout: () {
+              final next = LayoutMode
+                  .values[(_layout.index + 1) % LayoutMode.values.length];
+              setState(() => _layout = next);
+              widget.library.saveLibraryLayout(next.name);
+            },
+            filterActiveCount: _activeFilterCount,
+            onFilter: () => _showFilterSheet(context),
           ),
         ),
+      ),
+      if (books.isEmpty)
+        const SliverFillRemaining(hasScrollBody: false, child: NoResults())
+      else
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           sliver: _layout == LayoutMode.grid
@@ -2166,7 +2168,6 @@ class _LibraryScreenState extends State<LibraryScreen>
                 )
               : _bookList(books),
         ),
-      ],
       const SliverPadding(
         padding: EdgeInsets.only(bottom: Burrow.fabClearance),
       ),
