@@ -384,9 +384,7 @@ class ContinueCard extends StatelessWidget {
                     Expanded(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(minHeight: 165),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        child: Stack(
                           children: [
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -421,8 +419,10 @@ class ContinueCard extends StatelessWidget {
                                   ),
                               ],
                             ),
-                            Padding(
-                              padding: const EdgeInsets.only(top: 10),
+                            Positioned(
+                              bottom: 33,
+                              left: 0,
+                              right: 0,
                               child: book.showProgress
                                   ? BurrowLinearProgressIndicator(
                                       value: book.progress.clamp(0, 1),
