@@ -100,6 +100,10 @@ class BookListCard extends StatelessWidget {
     );
 
     final formatLabel = book.format.name.toUpperCase();
+    // The card surface is surfaceContainerHighest, so a track of the same
+    // colour is invisible. outlineVariant follows the theme in light, dark
+    // and OLED, keeping the unfilled part of the bar visible in every mode.
+    final trackColor = scheme.outlineVariant;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -173,7 +177,7 @@ class BookListCard extends StatelessWidget {
                                   right: 0,
                                   child: BurrowLinearProgressIndicator(
                                     value: book.progress,
-                                    trackColor: scheme.surfaceContainerHighest,
+                                    trackColor: trackColor,
                                     color: scheme.primary,
                                     height: 8,
                                     waveAmplitude: 0,
