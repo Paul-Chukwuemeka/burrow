@@ -140,37 +140,47 @@ class BookListCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              book.displayTitle,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: titleStyle,
-                            ),
-                            const SizedBox(height: 2),
-                            if (book.author.isNotEmpty)
-                              Text(
-                                book.author,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: metaStyle,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 132),
+                          child: Stack(
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    book.displayTitle,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: titleStyle,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  if (book.author.isNotEmpty)
+                                    Text(
+                                      book.author,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: metaStyle,
+                                    ),
+                                  const SizedBox(height: 3),
+                                  Text(formatLabel, style: metaStyle),
+                                ],
                               ),
-                            const SizedBox(height: 3),
-                            Text(formatLabel, style: metaStyle),
-                            if (book.showProgress) ...[
-                              const SizedBox(height: 6),
-                              BurrowLinearProgressIndicator(
-                                value: book.progress,
-                                trackColor: scheme.surfaceContainerHighest,
-                                color: scheme.primary,
-                                height: 8,
-                                waveAmplitude: 0,
-                              ),
+                              if (book.showProgress)
+                                Positioned(
+                                  bottom: 26,
+                                  left: 0,
+                                  right: 0,
+                                  child: BurrowLinearProgressIndicator(
+                                    value: book.progress,
+                                    trackColor: scheme.surfaceContainerHighest,
+                                    color: scheme.primary,
+                                    height: 8,
+                                    waveAmplitude: 0,
+                                  ),
+                                ),
                             ],
-                          ],
+                          ),
                         ),
                       ),
                     ],
