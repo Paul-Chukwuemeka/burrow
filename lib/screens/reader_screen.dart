@@ -46,6 +46,7 @@ import '../services/paginator.dart';
 import '../services/read_aloud_platform.dart';
 import '../utils/comic_issues.dart';
 import '../utils/book_title.dart';
+import '../utils/display_cutout.dart';
 import '../utils/highlight_locator.dart';
 import '../utils/open_trace.dart';
 import '../utils/page_spans.dart';
@@ -2329,19 +2330,24 @@ class ReaderScreenState extends State<ReaderScreen>
       data: Theme.of(context).copyWith(colorScheme: readerColorScheme(theme)),
       child: Scaffold(
         backgroundColor: theme.background,
-        body: Focus(
-          autofocus: true,
-          onKeyEvent: _handleKeyEvent,
-          child: Stack(
-            children: [
-              body,
-              if (_showReadAloudCard) _buildReadAloudCardOverlay(theme),
-              if (widget.heroTag != null)
-                Hero(
-                  tag: widget.heroTag!,
-                  child: _CoverIntroOverlay(book: _book),
-                ),
-            ],
+        // The reader runs immersive and draws edge to edge. Keep every kind
+        // of content (text, PDF, comic, chrome) out from under camera holes.
+        body: Padding(
+          padding: displayCutoutInsets(MediaQuery.of(context)),
+          child: Focus(
+            autofocus: true,
+            onKeyEvent: _handleKeyEvent,
+            child: Stack(
+              children: [
+                body,
+                if (_showReadAloudCard) _buildReadAloudCardOverlay(theme),
+                if (widget.heroTag != null)
+                  Hero(
+                    tag: widget.heroTag!,
+                    child: _CoverIntroOverlay(book: _book),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -4419,8 +4425,7 @@ class _PageContentState extends State<_PageContent> {
                           style: widget.style,
                           children: _buildPageText(
                             context,
-                            MediaQuery.sizeOf(context).width -
-                                widget.horizontalMargin * 2,
+                            constraints.maxWidth,
                           ),
                         ),
                       ),
