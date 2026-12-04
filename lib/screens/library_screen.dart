@@ -705,6 +705,9 @@ class _LibraryScreenState extends State<LibraryScreen>
   Future<void> _autoScanOnOpen() async {
     if (!widget.autoScanOnOpen) return;
     if (LibraryScreen._autoScanRan) return;
+    // A scan handed off from onboarding already covers this open; starting a
+    // second walk would race it and report zero new books.
+    if (widget.library.isScanning) return;
     LibraryScreen._autoScanRan = true;
 
     switch (widget.library.settings.scanMode) {
@@ -730,7 +733,10 @@ class _LibraryScreenState extends State<LibraryScreen>
   Set<String> _knownPaths() => widget.library.books.map((b) => b.path).toSet();
 
   Future<void> _runScan(Future<List<String>> Function() scan) async {
-    if (_busy) return; // One scan at a time; a second press is a no-op.
+    // One scan at a time; a second press is a no-op. A background scan from
+    // onboarding also counts: running both walks races the import and the
+    // slower one reports "Added 0 books".
+    if (_busy || widget.library.isScanning) return;
     setState(() {
       _busy = true;
       _fabOpen = false;
@@ -766,9 +772,9 @@ class _LibraryScreenState extends State<LibraryScreen>
       // Deletions since the last scan move books out of view.
       await widget.library.reconcileMissingFiles();
       if (!mounted) return;
-      if (paths.isEmpty) {
-        // Nothing new was found: hide the status banner instead of
-        // showing a "no new books" result.
+      if (paths.isEmpty || (added.isEmpty && failed == 0)) {
+        // Nothing new was found or imported: hide the status banner instead
+        // of showing a misleading "Added 0 books" result.
         setState(() {
           _activeStatus = null;
           _statusResult = null;
