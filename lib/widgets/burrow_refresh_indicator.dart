@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/motion.dart';
+import 'm3_loading_indicator.dart';
 
 /// Pull-to-refresh that shows the Material 3 loading indicator.
 ///
@@ -39,10 +40,10 @@ class BurrowRefreshIndicator extends StatefulWidget {
 class _BurrowRefreshIndicatorState extends State<BurrowRefreshIndicator> {
   RefreshIndicatorStatus? _status;
 
-  /// Gap between the top of the scroll area and the indicator container.
+  /// Gap between the top of the scroll area and the indicator.
   ///
-  /// The container is [_indicatorSize] plus 20 dp of padding. This offset is
-  /// the base 12 dp plus another 20% of the container height (12 dp).
+  /// The original placement was 12 dp. This adds 20% of the former 60 dp
+  /// padded container height (12 dp) so the shape sits lower in the pull.
   static const double _topOffset = 24;
 
   /// Side length of the loading indicator inside its container.
@@ -55,8 +56,7 @@ class _BurrowRefreshIndicatorState extends State<BurrowRefreshIndicator> {
     // it stops at done or canceled. Treat both as the end of the pull so the
     // indicator can fade out instead of spinning forever.
     final next = switch (status) {
-      RefreshIndicatorStatus.done ||
-      RefreshIndicatorStatus.canceled => null,
+      RefreshIndicatorStatus.done || RefreshIndicatorStatus.canceled => null,
       _ => status,
     };
     if (next == _status) return;
@@ -96,27 +96,11 @@ class _BurrowRefreshIndicatorState extends State<BurrowRefreshIndicator> {
                   ),
                 ),
                 child: _showIndicator
-                    ? Material(
+                    ? M3LoadingIndicator(
                         key: const ValueKey('m3-refresh-indicator'),
-                        elevation: 2,
-                        color: scheme.surfaceContainerHigh,
-                        shape: const CircleBorder(),
-                        clipBehavior: Clip.antiAlias,
-                        child: Padding(
-                          padding: const EdgeInsets.all(10),
-                          child: SizedBox(
-                            width: _indicatorSize,
-                            height: _indicatorSize,
-                            child: CircularProgressIndicator(
-                              // Opts into the 2024 M3 loading indicator. The
-                              // flag is deprecated but is still the only
-                              // public switch until it becomes the default.
-                              // ignore: deprecated_member_use
-                              year2023: false,
-                              semanticsLabel: label,
-                            ),
-                          ),
-                        ),
+                        size: _indicatorSize,
+                        color: scheme.primary,
+                        semanticsLabel: label,
                       )
                     : const SizedBox.shrink(),
               ),
