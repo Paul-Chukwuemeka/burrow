@@ -42,11 +42,12 @@ class _BurrowRefreshIndicatorState extends State<BurrowRefreshIndicator> {
 
   /// Gap between the top of the scroll area and the indicator.
   ///
-  /// The original placement was 12 dp. This adds 20% of the former 60 dp
-  /// padded container height (12 dp) so the shape sits lower in the pull.
-  static const double _topOffset = 24;
+  /// The previous placement was 24 dp. This adds 30% of the former 60 dp
+  /// contained footprint (18 dp) so the shape clears the status bar and sits
+  /// in the header.
+  static const double _topOffset = 42;
 
-  /// Side length of the loading indicator inside its container.
+  /// Side length of the loading indicator.
   static const double _indicatorSize = 40;
 
   bool get _showIndicator => _status != null;
