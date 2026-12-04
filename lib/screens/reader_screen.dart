@@ -1036,8 +1036,10 @@ class ReaderScreenState extends State<ReaderScreen>
 
   int get _flatPageCount => _flatTotal;
 
-  Size _contentViewport(Size screen) =>
-      Size(screen.width - _settings.horizontalMargin * 2, screen.height - 56);
+  Size _contentViewport(Size screen, EdgeInsets cutout) => Size(
+    screen.width - cutout.horizontal - _settings.horizontalMargin * 2,
+    screen.height - cutout.vertical - 56,
+  );
 
   // ---------------------------------------------------------------------------
   // Repagination (settings change or rotation), keeping position stable
@@ -1725,6 +1727,7 @@ class ReaderScreenState extends State<ReaderScreen>
         key: const Key('reader-search-overlay'),
         color: theme.background,
         child: SafeArea(
+          minimum: displayCutoutInsets(MediaQuery.of(context)),
           child: Column(
             children: [
               // Search input row.
@@ -2330,24 +2333,22 @@ class ReaderScreenState extends State<ReaderScreen>
       data: Theme.of(context).copyWith(colorScheme: readerColorScheme(theme)),
       child: Scaffold(
         backgroundColor: theme.background,
-        // The reader runs immersive and draws edge to edge. Keep every kind
-        // of content (text, PDF, comic, chrome) out from under camera holes.
-        body: Padding(
-          padding: displayCutoutInsets(MediaQuery.of(context)),
-          child: Focus(
-            autofocus: true,
-            onKeyEvent: _handleKeyEvent,
-            child: Stack(
-              children: [
-                body,
-                if (_showReadAloudCard) _buildReadAloudCardOverlay(theme),
-                if (widget.heroTag != null)
-                  Hero(
-                    tag: widget.heroTag!,
-                    child: _CoverIntroOverlay(book: _book),
-                  ),
-              ],
-            ),
+        // The reader runs immersive and draws edge to edge. Page viewers are
+        // inset away from camera holes, while the chrome paints behind them
+        // so its bars still reach the screen edge.
+        body: Focus(
+          autofocus: true,
+          onKeyEvent: _handleKeyEvent,
+          child: Stack(
+            children: [
+              body,
+              if (_showReadAloudCard) _buildReadAloudCardOverlay(theme),
+              if (widget.heroTag != null)
+                Hero(
+                  tag: widget.heroTag!,
+                  child: _CoverIntroOverlay(book: _book),
+                ),
+            ],
           ),
         ),
       ),
@@ -2362,12 +2363,16 @@ class ReaderScreenState extends State<ReaderScreen>
   /// Pins the player to the bottom left of the reader. When chrome is open the
   /// pill sits above the bottom chrome bar so it never covers those controls.
   Widget _buildReadAloudCardOverlay(ReaderTheme theme) {
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final cutout = displayCutoutInsets(MediaQuery.of(context));
+    final bottomInset = math.max(
+      MediaQuery.paddingOf(context).bottom,
+      cutout.bottom,
+    );
     return AnimatedPositioned(
       duration: motionDuration(context, const Duration(milliseconds: 180)),
       curve: Curves.easeOut,
       bottom: bottomInset + (_chromeVisible ? kBottomChromeBarHeight : 8),
-      left: 0,
+      left: cutout.left,
       child: ReadAloudCard(
         theme: theme,
         playing: _readAloud.isPlaying,
@@ -2578,7 +2583,12 @@ class ReaderScreenState extends State<ReaderScreen>
 
     return Stack(
       children: [
-        Positioned.fill(child: viewer),
+        Positioned.fill(
+          child: Padding(
+            padding: displayCutoutInsets(MediaQuery.of(context)),
+            child: viewer,
+          ),
+        ),
         if (_pdfCtrl.pdfLoading)
           Positioned.fill(
             child: Container(
@@ -2696,83 +2706,91 @@ class ReaderScreenState extends State<ReaderScreen>
     // one-finger drags pan the zoomed page and two-finger pinches reach the
     // InteractiveViewer instead of flipping to the next page.
     final zoomed = _anyComicTransformZoomed();
+    final cutout = displayCutoutInsets(MediaQuery.of(context));
     return Stack(
       children: [
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapUp: (details) {
-            if (_zoomMode) return; // let InteractiveViewer handle taps
-            final w = context.size?.width ?? MediaQuery.sizeOf(context).width;
-            final dx = details.localPosition.dx;
-            if (dx < w * 0.3) {
-              _flip(-1);
-            } else if (dx > w * 0.7) {
-              _flip(1);
-            } else {
-              setState(() => _chromeVisible = !_chromeVisible);
-            }
-          },
-          onDoubleTapDown: (_) => _toggleZoomMode(),
-          child: PageView.builder(
-            reverse: rtl,
-            controller: _comicCtrl.comicPageController!,
-            physics: zoomed ? const NeverScrollableScrollPhysics() : null,
-            // Warm the adjacent pages during flips: combined with the
-            // decode-ahead window they render without a decode stall.
-            allowImplicitScrolling: true,
-            itemCount: _comicCtrl.comicPageCount,
-            onPageChanged: (i) {
-              _comicCtrl.notePageChanged(i);
-              _updateIssuePopup(userDriven: true);
-              widget.library.savePosition(
-                id: _book.id,
-                chapter: i,
-                offset: 0,
-                progress: _comicCtrl.comicPageCount == 0
-                    ? 0
-                    : (i + 1) / _comicCtrl.comicPageCount,
-              );
-              if (_comicCtrl.isLazy) _prefetchComicPages(i);
-              _comicDecodeAhead?.advance(i);
-              if (_comicCtrl.comicPreviewVisible) _scrollToPreviewPage(i);
-            },
-            itemBuilder: (context, i) {
-              final meta = _comicCtrl.pageMetaAt(i);
-              final bounds = meta == null
-                  ? null
-                  : comicPageDecodeBounds(
-                      fit: _comicCtrl.boxFit,
-                      viewport: MediaQuery.sizeOf(context),
-                      devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-                      intrinsic: (meta.intrinsicWidth, meta.intrinsicHeight),
-                    );
-              final page = _comicCtrl.isLazy
-                  ? _LazyComicPageWidget(
-                      provider: _comicCtrl.comicPageProvider!,
-                      pageIndex: i,
-                      fit: _comicCtrl.boxFit,
-                      bounds: bounds,
-                    )
-                  : ComicImage(
-                      bytes: _comicCtrl.comicPages[i],
-                      fit: _comicCtrl.boxFit,
-                      provider: bounds == null
-                          ? null
-                          : comicPageImageProvider(
-                              _comicCtrl.comicPages[i],
-                              bounds,
-                            ),
-                    );
-              if (_zoomMode) {
-                return InteractiveViewer(
-                  transformationController: _comicTransformationController,
-                  minScale: 1.0,
-                  maxScale: _zoomMax,
-                  child: Center(child: page),
-                );
+        Padding(
+          padding: cutout,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (details) {
+              if (_zoomMode) return; // let InteractiveViewer handle taps
+              final w =
+                  (context.size?.width ?? MediaQuery.sizeOf(context).width) -
+                  cutout.horizontal;
+              final dx = details.localPosition.dx;
+              if (dx < w * 0.3) {
+                _flip(-1);
+              } else if (dx > w * 0.7) {
+                _flip(1);
+              } else {
+                setState(() => _chromeVisible = !_chromeVisible);
               }
-              return Center(child: page);
             },
+            onDoubleTapDown: (_) => _toggleZoomMode(),
+            child: PageView.builder(
+              reverse: rtl,
+              controller: _comicCtrl.comicPageController!,
+              physics: zoomed ? const NeverScrollableScrollPhysics() : null,
+              // Warm the adjacent pages during flips: combined with the
+              // decode-ahead window they render without a decode stall.
+              allowImplicitScrolling: true,
+              itemCount: _comicCtrl.comicPageCount,
+              onPageChanged: (i) {
+                _comicCtrl.notePageChanged(i);
+                _updateIssuePopup(userDriven: true);
+                widget.library.savePosition(
+                  id: _book.id,
+                  chapter: i,
+                  offset: 0,
+                  progress: _comicCtrl.comicPageCount == 0
+                      ? 0
+                      : (i + 1) / _comicCtrl.comicPageCount,
+                );
+                if (_comicCtrl.isLazy) _prefetchComicPages(i);
+                _comicDecodeAhead?.advance(i);
+                if (_comicCtrl.comicPreviewVisible) _scrollToPreviewPage(i);
+              },
+              itemBuilder: (context, i) {
+                final meta = _comicCtrl.pageMetaAt(i);
+                final bounds = meta == null
+                    ? null
+                    : comicPageDecodeBounds(
+                        fit: _comicCtrl.boxFit,
+                        viewport: MediaQuery.sizeOf(context),
+                        devicePixelRatio: MediaQuery.devicePixelRatioOf(
+                          context,
+                        ),
+                        intrinsic: (meta.intrinsicWidth, meta.intrinsicHeight),
+                      );
+                final page = _comicCtrl.isLazy
+                    ? _LazyComicPageWidget(
+                        provider: _comicCtrl.comicPageProvider!,
+                        pageIndex: i,
+                        fit: _comicCtrl.boxFit,
+                        bounds: bounds,
+                      )
+                    : ComicImage(
+                        bytes: _comicCtrl.comicPages[i],
+                        fit: _comicCtrl.boxFit,
+                        provider: bounds == null
+                            ? null
+                            : comicPageImageProvider(
+                                _comicCtrl.comicPages[i],
+                                bounds,
+                              ),
+                      );
+                if (_zoomMode) {
+                  return InteractiveViewer(
+                    transformationController: _comicTransformationController,
+                    minScale: 1.0,
+                    maxScale: _zoomMax,
+                    child: Center(child: page),
+                  );
+                }
+                return Center(child: page);
+              },
+            ),
           ),
         ),
         IgnorePointer(
@@ -2807,6 +2825,7 @@ class ReaderScreenState extends State<ReaderScreen>
   Widget _buildComicVertical(ReaderTheme theme) {
     _comicCtrl.comicVerticalScrollController ??= ScrollController();
     final controller = _comicCtrl.comicVerticalScrollController!;
+    final cutout = displayCutoutInsets(MediaQuery.of(context));
     if (!_comicCtrl.comicVerticalListenerAttached) {
       _comicCtrl.comicVerticalListenerAttached = true;
       controller.addListener(() {
@@ -2814,7 +2833,7 @@ class ReaderScreenState extends State<ReaderScreen>
         final count = _comicCtrl.comicPageCount;
         if (count == 0) return;
         final newIndex = _comicCtrl.nearestPageIndex(
-          MediaQuery.paddingOf(context).top,
+          math.max(MediaQuery.paddingOf(context).top, cutout.top),
         );
         if (newIndex != _comicCtrl.comicPage) {
           _comicCtrl.notePageChanged(newIndex);
@@ -2831,41 +2850,44 @@ class ReaderScreenState extends State<ReaderScreen>
     }
     return Stack(
       children: [
-        GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onDoubleTapDown: (_) => _toggleZoomMode(),
-          child: ListView.builder(
-            controller: controller,
-            padding: EdgeInsets.zero,
-            itemCount: _comicCtrl.comicPageCount,
-            // While a page is zoomed in, the list must not compete for the
-            // drag: drags pan the zoomed page instead of scrolling pages.
-            physics: _anyComicTransformZoomed()
-                ? const NeverScrollableScrollPhysics()
-                : null,
-            itemBuilder: (context, i) {
-              final transform = _comicCtrl.verticalTransformer(i);
-              _listenComicTransform(transform);
-              return InteractiveViewer(
-                key: _comicCtrl.verticalPageKey(i),
-                transformationController: _zoomMode ? transform : null,
-                minScale: 1.0,
-                maxScale: _zoomMode ? _zoomMax : 1.0,
-                scaleEnabled: _zoomMode,
-                child: Center(
-                  child: _comicCtrl.isLazy
-                      ? _LazyComicPageWidget(
-                          provider: _comicCtrl.comicPageProvider!,
-                          pageIndex: i,
-                          fit: _comicCtrl.boxFit,
-                        )
-                      : ComicImage(
-                          bytes: _comicCtrl.comicPages[i],
-                          fit: _comicCtrl.boxFit,
-                        ),
-                ),
-              );
-            },
+        Padding(
+          padding: cutout,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onDoubleTapDown: (_) => _toggleZoomMode(),
+            child: ListView.builder(
+              controller: controller,
+              padding: EdgeInsets.zero,
+              itemCount: _comicCtrl.comicPageCount,
+              // While a page is zoomed in, the list must not compete for the
+              // drag: drags pan the zoomed page instead of scrolling pages.
+              physics: _anyComicTransformZoomed()
+                  ? const NeverScrollableScrollPhysics()
+                  : null,
+              itemBuilder: (context, i) {
+                final transform = _comicCtrl.verticalTransformer(i);
+                _listenComicTransform(transform);
+                return InteractiveViewer(
+                  key: _comicCtrl.verticalPageKey(i),
+                  transformationController: _zoomMode ? transform : null,
+                  minScale: 1.0,
+                  maxScale: _zoomMode ? _zoomMax : 1.0,
+                  scaleEnabled: _zoomMode,
+                  child: Center(
+                    child: _comicCtrl.isLazy
+                        ? _LazyComicPageWidget(
+                            provider: _comicCtrl.comicPageProvider!,
+                            pageIndex: i,
+                            fit: _comicCtrl.boxFit,
+                          )
+                        : ComicImage(
+                            bytes: _comicCtrl.comicPages[i],
+                            fit: _comicCtrl.boxFit,
+                          ),
+                  ),
+                );
+              },
+            ),
           ),
         ),
         IgnorePointer(
@@ -3007,7 +3029,8 @@ class ReaderScreenState extends State<ReaderScreen>
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final viewport = _contentViewport(constraints.biggest);
+        final cutout = displayCutoutInsets(MediaQuery.of(context));
+        final viewport = _contentViewport(constraints.biggest, cutout);
         final style = _settings.textStyle(context);
         const scaler = TextScaler.noScaling;
         final signature = _signatureFor(viewport, style, scaler);
@@ -3043,155 +3066,159 @@ class ReaderScreenState extends State<ReaderScreen>
         final itemCount = _flatPageCount;
         return Stack(
           children: [
-            PageView.builder(
-              controller: controller,
-              itemCount: itemCount,
-              // While a word selection is live, a drag belongs to the
-              // selection handles, not to page swiping. Programmatic flips
-              // (`_flip` / `animateToPage`) still work under this physics.
-              physics: _selection.isActive
-                  ? const NeverScrollableScrollPhysics()
-                  : null,
-              onPageChanged: (i) {
-                // Slider and volume-key flips also land here; the tap paths
-                // dismiss the toolbar explicitly, so do it for every page
-                // change. The selection itself persists.
-                _dismissSelectionToolbar();
-                final programmatic = _programmaticTarget == i;
-                _programmaticTarget = null;
-                setState(() => _flatPage = i);
-                final ref = _refAt(i);
-                // Record user-driven page changes even while a background pass
-                // is running, or the pass would re-anchor back to the page the
-                // reader was on before they navigated.
-                if (!programmatic && ref != null) {
-                  final c = ref.$1;
-                  // A swipe can land on a chapter the background pass has not
-                  // laid out yet; lay it out so the page shows text, not a
-                  // placeholder.
-                  _ensureChapterReady(c);
-                  _onPositionChanged(c, _paginators[c].pages[ref.$2].start);
-                }
-                _bookmarkCtrl.checkBookmarkState();
-              },
-              itemBuilder: (context, i) {
-                final ref = _refAt(i);
-                if (ref == null) return const SizedBox.shrink();
-                final chapter = ref.$1;
-                final page = _paginators[chapter].pages[ref.$2];
-                // Compute highlights for this page.
-                List<SearchResult>? highlights;
-                if (_searchCtrl.searchOpen &&
-                    _searchCtrl.bookSearch != null &&
-                    _searchCtrl.searchResults.isNotEmpty) {
-                  highlights = _searchCtrl.bookSearch!.matchesForPage(
-                    chapter,
-                    page.start,
-                    page.end,
-                  );
-                }
-                // Render with the style this chapter's paginator was laid out
-                // at, so page boundaries always match their text: during lazy
-                // repagination the reader's chapter is new while the rest is
-                // still old. Refresh only the color, which never affects
-                // layout but must re-apply instantly on a theme change.
-                final chapterStyle = chapter < _chapterStyles.length
-                    ? _chapterStyles[chapter]
-                    : style;
-                final renderStyle = chapterStyle.copyWith(
-                  color: _settings.colors.text,
-                );
-                // Selection handles render only on the page the reader is on,
-                // so their keys stay unique across the PageView's window.
-                final pageFlatStart = _charsBefore[chapter] + page.start;
-                final pageFlatEnd = _charsBefore[chapter] + page.end;
-                final selStart = _selection.start;
-                final selEnd = _selection.end;
-                final showStart =
-                    i == _flatPage &&
-                    selStart != null &&
-                    selStart >= pageFlatStart &&
-                    selStart < pageFlatEnd;
-                // Only a selection that covers the previous page's final
-                // character can continue across the boundary; it waits at the
-                // top of this page. A selection ending mid-page is complete.
-                int? previousPageFlatEnd;
-                if (i > 0) {
-                  final prev = _refAt(i - 1);
-                  if (prev != null) {
-                    previousPageFlatEnd =
-                        _charsBefore[prev.$1] +
-                        _paginators[prev.$1].pages[prev.$2].end;
+            Padding(
+              padding: cutout,
+              child: PageView.builder(
+                controller: controller,
+                itemCount: itemCount,
+                // While a word selection is live, a drag belongs to the
+                // selection handles, not to page swiping. Programmatic flips
+                // (`_flip` / `animateToPage`) still work under this physics.
+                physics: _selection.isActive
+                    ? const NeverScrollableScrollPhysics()
+                    : null,
+                onPageChanged: (i) {
+                  // Slider and volume-key flips also land here; the tap paths
+                  // dismiss the toolbar explicitly, so do it for every page
+                  // change. The selection itself persists.
+                  _dismissSelectionToolbar();
+                  final programmatic = _programmaticTarget == i;
+                  _programmaticTarget = null;
+                  setState(() => _flatPage = i);
+                  final ref = _refAt(i);
+                  // Record user-driven page changes even while a background pass
+                  // is running, or the pass would re-anchor back to the page the
+                  // reader was on before they navigated.
+                  if (!programmatic && ref != null) {
+                    final c = ref.$1;
+                    // A swipe can land on a chapter the background pass has not
+                    // laid out yet; lay it out so the page shows text, not a
+                    // placeholder.
+                    _ensureChapterReady(c);
+                    _onPositionChanged(c, _paginators[c].pages[ref.$2].start);
                   }
-                }
-                final showEnd = showsSelectionEndHandle(
-                  isCurrentPage: i == _flatPage,
-                  selectionEnd: selEnd,
-                  pageFlatStart: pageFlatStart,
-                  pageFlatEnd: pageFlatEnd,
-                  previousPageFlatEnd: previousPageFlatEnd,
-                  isLastPage: i == itemCount - 1,
-                );
-                return _PageContent(
-                  text: _doc!.chapters[chapter].body,
-                  runs: _doc!.chapters[chapter].runs,
-                  images: _doc!.chapters[chapter].images,
-                  links: _doc!.chapters[chapter].links,
-                  chapterStartFlat: _charsBefore[chapter],
-                  selectionStart: _selection.start,
-                  selectionEnd: _selection.end,
-                  onWordSelected: (start, end) =>
-                      _selection.beginWord(start, end),
-                  onSelectionDragged: _selection.dragToOffset,
-                  onSelectionMissed: _clearSelection,
-                  onSelectionSettled: _showSelectionToolbarAt,
-                  onHandleDragged: (isStart, offset) => isStart
-                      ? _selection.setStart(offset)
-                      : _selection.setEnd(offset),
-                  showStartHandle: showStart,
-                  showEndHandle: showEnd,
-                  onTapLink: (target) {
-                    _clearSelection();
-                    _jumpToChapter(target);
-                  },
-                  onTapHighlight: (offset) => _openHighlightAt(chapter, offset),
-                  page: page,
-                  style: renderStyle,
-                  theme: theme,
-                  settings: _settings,
-                  onTapPrev: () {
-                    _dismissSelectionToolbar();
-                    _flip(-1);
-                  },
-                  onTapNext: () {
-                    _dismissSelectionToolbar();
-                    _flip(1);
-                  },
-                  onTapCenter: () {
-                    if (_selection.isActive) {
-                      _clearSelection();
-                    } else {
-                      setState(() => _chromeVisible = !_chromeVisible);
+                  _bookmarkCtrl.checkBookmarkState();
+                },
+                itemBuilder: (context, i) {
+                  final ref = _refAt(i);
+                  if (ref == null) return const SizedBox.shrink();
+                  final chapter = ref.$1;
+                  final page = _paginators[chapter].pages[ref.$2];
+                  // Compute highlights for this page.
+                  List<SearchResult>? highlights;
+                  if (_searchCtrl.searchOpen &&
+                      _searchCtrl.bookSearch != null &&
+                      _searchCtrl.searchResults.isNotEmpty) {
+                    highlights = _searchCtrl.bookSearch!.matchesForPage(
+                      chapter,
+                      page.start,
+                      page.end,
+                    );
+                  }
+                  // Render with the style this chapter's paginator was laid out
+                  // at, so page boundaries always match their text: during lazy
+                  // repagination the reader's chapter is new while the rest is
+                  // still old. Refresh only the color, which never affects
+                  // layout but must re-apply instantly on a theme change.
+                  final chapterStyle = chapter < _chapterStyles.length
+                      ? _chapterStyles[chapter]
+                      : style;
+                  final renderStyle = chapterStyle.copyWith(
+                    color: _settings.colors.text,
+                  );
+                  // Selection handles render only on the page the reader is on,
+                  // so their keys stay unique across the PageView's window.
+                  final pageFlatStart = _charsBefore[chapter] + page.start;
+                  final pageFlatEnd = _charsBefore[chapter] + page.end;
+                  final selStart = _selection.start;
+                  final selEnd = _selection.end;
+                  final showStart =
+                      i == _flatPage &&
+                      selStart != null &&
+                      selStart >= pageFlatStart &&
+                      selStart < pageFlatEnd;
+                  // Only a selection that covers the previous page's final
+                  // character can continue across the boundary; it waits at the
+                  // top of this page. A selection ending mid-page is complete.
+                  int? previousPageFlatEnd;
+                  if (i > 0) {
+                    final prev = _refAt(i - 1);
+                    if (prev != null) {
+                      previousPageFlatEnd =
+                          _charsBefore[prev.$1] +
+                          _paginators[prev.$1].pages[prev.$2].end;
                     }
-                  },
-                  highlightMatches: highlights,
-                  highlightSlices: _highlightSlicesForPage(chapter, page),
-                  spokenRange: _spokenRangeForPage(chapter, page),
-                  currentMatch:
-                      _searchCtrl.currentResultIndex >= 0 &&
-                          _searchCtrl.currentResultIndex <
-                              _searchCtrl.searchResults.length
-                      ? _searchCtrl.searchResults[_searchCtrl
-                            .currentResultIndex]
-                      : null,
-                  pageMaxHeight: _lastViewport?.height ?? double.infinity,
-                  textAlign:
-                      _settings.textJustification == TextJustification.justify
-                      ? TextAlign.justify
-                      : TextAlign.left,
-                  horizontalMargin: _settings.horizontalMargin,
-                );
-              },
+                  }
+                  final showEnd = showsSelectionEndHandle(
+                    isCurrentPage: i == _flatPage,
+                    selectionEnd: selEnd,
+                    pageFlatStart: pageFlatStart,
+                    pageFlatEnd: pageFlatEnd,
+                    previousPageFlatEnd: previousPageFlatEnd,
+                    isLastPage: i == itemCount - 1,
+                  );
+                  return _PageContent(
+                    text: _doc!.chapters[chapter].body,
+                    runs: _doc!.chapters[chapter].runs,
+                    images: _doc!.chapters[chapter].images,
+                    links: _doc!.chapters[chapter].links,
+                    chapterStartFlat: _charsBefore[chapter],
+                    selectionStart: _selection.start,
+                    selectionEnd: _selection.end,
+                    onWordSelected: (start, end) =>
+                        _selection.beginWord(start, end),
+                    onSelectionDragged: _selection.dragToOffset,
+                    onSelectionMissed: _clearSelection,
+                    onSelectionSettled: _showSelectionToolbarAt,
+                    onHandleDragged: (isStart, offset) => isStart
+                        ? _selection.setStart(offset)
+                        : _selection.setEnd(offset),
+                    showStartHandle: showStart,
+                    showEndHandle: showEnd,
+                    onTapLink: (target) {
+                      _clearSelection();
+                      _jumpToChapter(target);
+                    },
+                    onTapHighlight: (offset) =>
+                        _openHighlightAt(chapter, offset),
+                    page: page,
+                    style: renderStyle,
+                    theme: theme,
+                    settings: _settings,
+                    onTapPrev: () {
+                      _dismissSelectionToolbar();
+                      _flip(-1);
+                    },
+                    onTapNext: () {
+                      _dismissSelectionToolbar();
+                      _flip(1);
+                    },
+                    onTapCenter: () {
+                      if (_selection.isActive) {
+                        _clearSelection();
+                      } else {
+                        setState(() => _chromeVisible = !_chromeVisible);
+                      }
+                    },
+                    highlightMatches: highlights,
+                    highlightSlices: _highlightSlicesForPage(chapter, page),
+                    spokenRange: _spokenRangeForPage(chapter, page),
+                    currentMatch:
+                        _searchCtrl.currentResultIndex >= 0 &&
+                            _searchCtrl.currentResultIndex <
+                                _searchCtrl.searchResults.length
+                        ? _searchCtrl.searchResults[_searchCtrl
+                              .currentResultIndex]
+                        : null,
+                    pageMaxHeight: _lastViewport?.height ?? double.infinity,
+                    textAlign:
+                        _settings.textJustification == TextJustification.justify
+                        ? TextAlign.justify
+                        : TextAlign.left,
+                    horizontalMargin: _settings.horizontalMargin,
+                  );
+                },
+              ),
             ),
             IgnorePointer(
               ignoring: !_chromeVisible,
@@ -3507,7 +3534,9 @@ class ReaderScreenState extends State<ReaderScreen>
   GestureTapUpCallback _handleTapZones({required VoidCallback onCenter}) {
     return (details) {
       _dismissSelectionToolbar();
-      final w = MediaQuery.sizeOf(context).width;
+      final w =
+          MediaQuery.sizeOf(context).width -
+          displayCutoutInsets(MediaQuery.of(context)).horizontal;
       final dx = details.localPosition.dx;
       if (dx < w * 0.3) {
         _flip(-1);
@@ -3571,10 +3600,11 @@ class ReaderScreenState extends State<ReaderScreen>
   Widget _buildIssuePopupBanner(ReaderTheme theme) {
     final next = _nextIssue();
     if (next == null) return const SizedBox.shrink();
+    final cutout = displayCutoutInsets(MediaQuery.of(context));
     return Positioned(
-      left: 16,
-      right: 16,
-      bottom: 24,
+      left: 16 + cutout.left,
+      right: 16 + cutout.right,
+      bottom: 24 + cutout.bottom,
       child: Material(
         color: readerColorScheme(theme).surfaceContainerLow,
         borderRadius: Burrow.r(BurrowComponents.card),
@@ -3652,6 +3682,10 @@ class ReaderScreenState extends State<ReaderScreen>
     String Function(int value)? scrubberSemanticValueLabel,
   }) {
     final theme = _settings.colors;
+    // Chrome bars paint behind camera holes to keep their surface continuous
+    // to the screen edge, but their controls stay inside the safe area.
+    final cutout = displayCutoutInsets(MediaQuery.of(context));
+    final systemPadding = MediaQuery.paddingOf(context);
     // Issue navigation only exists for comics that belong to a series. The
     // order mirrors the Series screen's default "Order" sort.
     List<Book> issues = const [];
@@ -3679,7 +3713,12 @@ class ReaderScreenState extends State<ReaderScreen>
         children: [
           Container(
             color: readerColorScheme(theme).surfaceContainerLow,
-            padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+            padding: EdgeInsets.fromLTRB(
+              cutout.left,
+              math.max(systemPadding.top, cutout.top),
+              cutout.right,
+              0,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -3875,10 +3914,10 @@ class ReaderScreenState extends State<ReaderScreen>
           Container(
             color: readerColorScheme(theme).surfaceContainerLow,
             padding: EdgeInsets.fromLTRB(
-              16,
+              16 + cutout.left,
               8,
-              16,
-              MediaQuery.paddingOf(context).bottom + 8,
+              16 + cutout.right,
+              math.max(systemPadding.bottom, cutout.bottom) + 8,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
