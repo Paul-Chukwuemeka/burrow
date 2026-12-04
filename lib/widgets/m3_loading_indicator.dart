@@ -8,11 +8,11 @@ import '../theme/motion.dart';
 /// Material 3 expressive loading indicator.
 ///
 /// The 2024 M3 loading indicator morphs a filled shape through a fixed
-/// sequence: burst, scallop, pentagon, egg, star, rounded square and oval.
-/// Flutter only ships the circular arc variant, so this widget implements the
-/// shape sequence directly. Each shape is a radial profile sampled around the
-/// circle; consecutive profiles are blended with an eased radius so the
-/// outline flows instead of cross-fading.
+/// sequence. Flutter only ships the circular arc variant, so this widget
+/// implements the shape sequence directly with four representative silhouettes:
+/// burst, pentagon, rounded square and oval. Each shape is a radial profile
+/// sampled around the circle; consecutive profiles are blended with an eased
+/// radius so the outline flows instead of cross-fading.
 ///
 /// The whole shape also turns once per two morph passes, which keeps the loop
 /// seamless while the outline changes. Reduced motion freezes the indicator on
@@ -40,8 +40,12 @@ class M3LoadingIndicator extends StatefulWidget {
 
 class _M3LoadingIndicatorState extends State<M3LoadingIndicator>
     with SingleTickerProviderStateMixin {
+  /// Time each shape holds before the next morph starts.
+  static const Duration _shapeDuration = Duration(milliseconds: 600);
+
   /// Two morph passes and exactly one full turn, so the loop does not jump.
-  static const Duration _loop = Duration(milliseconds: 8400);
+  static Duration get _loop =>
+      _shapeDuration * (2 * _ShapeProfiles.sequence.length);
 
   late final AnimationController _controller;
   bool _reducedMotion = false;
@@ -102,7 +106,7 @@ class _ShapeMorphPainter extends CustomPainter {
   static const int _samples = 240;
 
   /// Shape held when the platform asks for reduced motion.
-  static const int _staticShape = 5;
+  static const int _staticShape = 2;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -174,13 +178,6 @@ abstract final class _ShapeProfiles {
     };
   }
 
-  static double Function(double angle) scallop({
-    int lobes = 10,
-    double amplitude = 0.07,
-  }) {
-    return (angle) => 1 - amplitude + amplitude * math.cos(lobes * angle);
-  }
-
   static double Function(double angle) polygon({
     required int sides,
     required double round,
@@ -211,13 +208,10 @@ abstract final class _ShapeProfiles {
     };
   }
 
-  /// The reference sequence from the M3 loading indicator guidance.
+  /// The four shapes the loader cycles through.
   static final List<double Function(double angle)> sequence = [
     burst(points: 12, inner: 0.72, sharpness: 2.0),
-    scallop(lobes: 10, amplitude: 0.09),
     polygon(sides: 5, round: 0.18, rotation: -math.pi / 2),
-    ellipse(rx: 1, ry: 0.82, rotation: 0.35),
-    burst(points: 8, inner: 0.7, sharpness: 2.2),
     polygon(sides: 4, round: 0.56, rotation: math.pi / 4),
     ellipse(rx: 0.82, ry: 1, rotation: -0.35),
   ];
