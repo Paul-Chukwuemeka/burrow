@@ -69,18 +69,6 @@ const kBottomChromeBarHeight = 80.0;
 
 /// Secondary reader commands, grouped under the single More button so the
 /// top chrome stays one calm row.
-enum _ReaderMenuAction {
-  contents,
-  bookmark,
-  readAloud,
-  enterZoom,
-  exitZoom,
-  zoomIn,
-  zoomOut,
-  comicPreview,
-  displaySettings,
-}
-
 /// Order in which the background pass should lay out chapters: the reader's
 /// chapter first, then forward to the end, then backward to the start.
 ///
@@ -3742,172 +3730,141 @@ class ReaderScreenState extends State<ReaderScreen>
     );
   }
 
-  Widget _buildReaderTopBar(ReaderTheme theme, ColorScheme scheme) => Material(
-    color: scheme.surfaceContainerLow,
-    elevation: 3,
-    shadowColor: Colors.black.withValues(alpha: 0.18),
-    shape: RoundedRectangleBorder(
-      borderRadius: Burrow.r(BurrowComponents.heroCard),
-    ),
-    clipBehavior: Clip.antiAlias,
-    child: SizedBox(
-      height: 56,
-      child: Row(
-        children: [
-          IconButton(
-            icon: Icon(Icons.arrow_back, color: theme.text),
-            tooltip: 'Back to library',
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          Expanded(
-            child: Text(
-              _book.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: theme.text,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0,
-              ),
-            ),
-          ),
-          if (_showSearch)
-            IconButton(
-              icon: Icon(Icons.search, color: theme.text),
-              tooltip: 'Search in book',
-              onPressed: _toggleSearch,
-            ),
-          if (_showReadAloud && !_showReadAloudCard)
-            IconButton(
-              icon: Icon(Icons.play_arrow, color: theme.text),
-              tooltip: 'Read aloud',
-              onPressed: _toggleReadAloud,
-            ),
-          if (_isComic)
-            IconButton(
-              icon: Icon(
-                _comicCtrl.comicPreviewVisible
-                    ? Icons.view_carousel
-                    : Icons.view_carousel_outlined,
-                color: _comicCtrl.comicPreviewVisible
-                    ? theme.accent
-                    : theme.text,
-              ),
-              tooltip: 'Comic page preview',
-              onPressed: _toggleComicPreview,
-            ),
-          PopupMenuButton<_ReaderMenuAction>(
-            tooltip: 'More reading options',
-            icon: Icon(Icons.more_horiz, color: theme.text),
-            color: scheme.surfaceContainerHigh,
-            position: PopupMenuPosition.under,
-            onSelected: _handleReaderMenuAction,
-            itemBuilder: _readerMenuItems,
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
-    ),
-  );
-
-  List<PopupMenuEntry<_ReaderMenuAction>> _readerMenuItems(
-    BuildContext context,
-  ) {
-    final theme = _settings.colors;
-    final items = <PopupMenuEntry<_ReaderMenuAction>>[];
-
-    void add(
-      _ReaderMenuAction action,
-      IconData icon,
-      String label, {
-      bool selected = false,
-    }) {
-      items.add(
-        PopupMenuItem<_ReaderMenuAction>(
-          value: action,
-          height: kMinTouchTarget,
-          child: Row(
-            children: [
-              Icon(icon, size: 20, color: selected ? theme.accent : theme.text),
-              const SizedBox(width: 12),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: theme.text),
-                ),
-              ),
-            ],
-          ),
+  Widget _buildReaderTopBar(ReaderTheme theme, ColorScheme scheme) {
+    final marked = _bookmarkCtrl.isCurrentPageBookmarked;
+    final actions = <Widget>[
+      if (_showSearch)
+        IconButton(
+          icon: Icon(Icons.search, color: theme.text),
+          tooltip: 'Search in book',
+          onPressed: _toggleSearch,
         ),
-      );
-    }
+      if (_showReadAloud && !_showReadAloudCard)
+        IconButton(
+          icon: Icon(Icons.play_arrow, color: theme.text),
+          tooltip: 'Read aloud',
+          onPressed: _toggleReadAloud,
+        ),
+      if (_isComic)
+        IconButton(
+          icon: Icon(
+            _comicCtrl.comicPreviewVisible
+                ? Icons.view_carousel
+                : Icons.view_carousel_outlined,
+            color: _comicCtrl.comicPreviewVisible ? theme.accent : theme.text,
+          ),
+          tooltip: 'Comic page preview',
+          onPressed: _toggleComicPreview,
+        ),
+      if (_showToc)
+        IconButton(
+          icon: Icon(Icons.toc, color: theme.text),
+          tooltip: 'Contents and notes',
+          onPressed: _showTocSheet,
+        ),
+      if (_showBookmark)
+        IconButton(
+          icon: Icon(
+            marked ? Icons.bookmark : Icons.bookmark_border,
+            color: marked ? theme.accent : theme.text,
+          ),
+          tooltip: marked ? 'Remove bookmark' : 'Bookmark this page',
+          onPressed: _bookmarkCtrl.toggleBookmark,
+        ),
+      ..._supportsZoom ? _zoomActions(theme) : const <Widget>[],
+      IconButton(
+        icon: Icon(Icons.tune, color: theme.text),
+        tooltip: 'Display settings',
+        onPressed: _showDisplaySettings,
+      ),
+    ];
 
-    if (_showToc) {
-      add(_ReaderMenuAction.contents, Icons.toc, 'Contents and notes');
-    }
-    if (_showBookmark) {
-      final marked = _bookmarkCtrl.isCurrentPageBookmarked;
-      add(
-        _ReaderMenuAction.bookmark,
-        marked ? Icons.bookmark : Icons.bookmark_border,
-        marked ? 'Remove bookmark' : 'Bookmark this page',
-        selected: marked,
-      );
-    }
-    if (_showReadAloud) {
-      add(
-        _ReaderMenuAction.readAloud,
-        _readAloud.isPlaying ? Icons.stop_rounded : Icons.play_arrow,
-        _readAloud.isPlaying ? 'Stop reading aloud' : 'Read aloud',
-        selected: _readAloud.isPlaying,
-      );
-    }
-    if (_supportsZoom) {
-      if (_zoomMode) {
-        add(_ReaderMenuAction.zoomOut, Icons.zoom_out, 'Zoom out');
-        add(_ReaderMenuAction.zoomIn, Icons.zoom_in, 'Zoom in');
-        add(_ReaderMenuAction.exitZoom, Icons.zoom_out_map, 'Exit zoom');
-      } else {
-        add(_ReaderMenuAction.enterZoom, Icons.zoom_in, 'Enter zoom');
-      }
-    }
-    if (_isComic) {
-      final visible = _comicCtrl.comicPreviewVisible;
-      add(
-        _ReaderMenuAction.comicPreview,
-        visible ? Icons.view_carousel : Icons.view_carousel_outlined,
-        'Comic page preview',
-        selected: visible,
-      );
-    }
-    if (items.isNotEmpty) items.add(const PopupMenuDivider());
-    add(_ReaderMenuAction.displaySettings, Icons.tune, 'Display settings');
-    return items;
+    return Material(
+      color: scheme.surfaceContainerLow,
+      elevation: 3,
+      shadowColor: Colors.black.withValues(alpha: 0.18),
+      shape: RoundedRectangleBorder(
+        borderRadius: Burrow.r(BurrowComponents.heroCard),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        height: 56,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Reserve a readable title, then let the action strip scroll only
+            // when the window cannot fit every button.
+            final actionsMax = math.max(
+              0.0,
+              constraints.maxWidth - 48 - 64 - 4,
+            );
+            return Row(
+              children: [
+                IconButton(
+                  icon: Icon(Icons.arrow_back, color: theme.text),
+                  tooltip: 'Back to library',
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+                Expanded(
+                  child: Text(
+                    _book.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: theme.text,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0,
+                    ),
+                  ),
+                ),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: actionsMax),
+                  child: IntrinsicWidth(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      reverse: true,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: actions,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+              ],
+            );
+          },
+        ),
+      ),
+    );
   }
 
-  void _handleReaderMenuAction(_ReaderMenuAction action) {
-    switch (action) {
-      case _ReaderMenuAction.contents:
-        _showTocSheet();
-      case _ReaderMenuAction.bookmark:
-        _bookmarkCtrl.toggleBookmark();
-      case _ReaderMenuAction.readAloud:
-        unawaited(_toggleReadAloud());
-      case _ReaderMenuAction.enterZoom:
-        if (!_zoomMode) _toggleZoomMode();
-      case _ReaderMenuAction.exitZoom:
-        if (_zoomMode) _toggleZoomMode();
-      case _ReaderMenuAction.zoomIn:
-        _zoomIn();
-      case _ReaderMenuAction.zoomOut:
-        _zoomOut();
-      case _ReaderMenuAction.comicPreview:
-        _toggleComicPreview();
-      case _ReaderMenuAction.displaySettings:
-        _showDisplaySettings();
+  List<Widget> _zoomActions(ReaderTheme theme) {
+    if (!_zoomMode) {
+      return [
+        IconButton(
+          icon: Icon(Icons.zoom_in, color: theme.text),
+          tooltip: 'Enter zoom',
+          onPressed: _toggleZoomMode,
+        ),
+      ];
     }
+    return [
+      IconButton(
+        icon: Icon(Icons.zoom_out, color: theme.text),
+        tooltip: 'Zoom out',
+        onPressed: _zoomOut,
+      ),
+      IconButton(
+        icon: Icon(Icons.zoom_in, color: theme.text),
+        tooltip: 'Zoom in',
+        onPressed: _zoomIn,
+      ),
+      IconButton(
+        icon: Icon(Icons.zoom_out_map, color: theme.text),
+        tooltip: 'Exit zoom',
+        onPressed: _toggleZoomMode,
+      ),
+    ];
   }
 
   void _toggleComicPreview() {
@@ -3977,18 +3934,6 @@ class ReaderScreenState extends State<ReaderScreen>
           ],
           Row(
             children: [
-              if (percentLabel != null)
-                Padding(
-                  padding: const EdgeInsets.only(left: 4, right: 8),
-                  child: Text(
-                    percentLabel,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: theme.muted,
-                    ),
-                  ),
-                ),
               Expanded(
                 child: Semantics(
                   button: true,
@@ -3999,7 +3944,6 @@ class ReaderScreenState extends State<ReaderScreen>
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           Flexible(
                             child: Text(
@@ -4033,6 +3977,18 @@ class ReaderScreenState extends State<ReaderScreen>
                   ),
                 ),
               ),
+              if (percentLabel != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 8, right: 4),
+                  child: Text(
+                    percentLabel,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: theme.muted,
+                    ),
+                  ),
+                ),
               if (inSeries) ...[
                 IconButton(
                   icon: Icon(
