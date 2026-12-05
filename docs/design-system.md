@@ -56,6 +56,8 @@ Reader fonts are a separate, product-specific choice.
 | `BookSupportingPane` | Custom | Expanded-window book inspection | Header semantics, native buttons | None |
 | `ThemePicker` cards | Custom selectors (onboarding) | Theme choice | Button role, selected state, visible label | Scale and colour, instant under reduced motion |
 | Reader theme dots | Custom selectors | Reader mood | Button role, selected state | None |
+| Reader chrome | Custom floating top and bottom panels | Navigation, search, progress, and secondary reading commands | Back, Search, and More are native buttons with tooltips and 48dp targets; the top bar keeps one row and moves contents, bookmark, read-aloud, zoom, and comic preview into a native popup menu; the bottom bar is one progress strip with a tappable page label | Opacity transition through `motionDuration`, instant under reduced motion |
+| Reader display settings | M3 bottom sheet with native `Slider`, `Switch`, dropdown, and segmented buttons | Theme, typography, brightness, and format layout | Native controls and labels; brightness lives here instead of the chrome | Theme-managed |
 | `StatusBanner` | Custom async status | Scan/import progress and failure | Text status; Retry/Dismiss are native buttons | None |
 | `BurrowToast` | Custom overlay | Transient confirmation | Live region announcement | Slide and fade, instant under reduced motion |
 | `SegmentedProgressBar` | Custom painter | Reading progress | Value exposed by surrounding card/pane labels | Paint-only, no timer |
@@ -63,6 +65,18 @@ Reader fonts are a separate, product-specific choice.
 
 Custom components are Burrow adaptations, not official Material components.
 Native Material widgets are used wherever the behaviour matches.
+
+## Reader chrome
+
+The reader chrome is two floating panels, not full-width bars. The top panel
+holds back, the book title, Search, Read aloud when available, and a single
+More button. More opens a native menu with contents, bookmark, zoom, comic
+preview, and display settings. The bottom panel holds one progress strip:
+the page or chapter label, a whole-book percentage for reflowable books, and
+the scrubber. Brightness is a control inside display settings because it is
+adjusted rarely and should not fence in the page. Both panels use the large
+card shape, stay inside the safe area, and cap at the reader measure width on
+large windows.
 
 ## Motion
 
