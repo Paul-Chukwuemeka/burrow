@@ -6,6 +6,7 @@ import '../theme/component_tokens.dart';
 
 import '../models/book.dart';
 import '../models/reader_settings.dart';
+import '../services/brightness_controller.dart';
 import '../theme/touch_target.dart';
 import '../theme/motion.dart';
 
@@ -69,7 +70,29 @@ class _ThemedSheet extends StatefulWidget {
 class _ThemedSheetState extends State<_ThemedSheet> {
   Timer? _debounce;
 
+  /// Current system brightness, used only to show a truthful slider position
+  /// while the setting is on Auto. It is never written back to the setting.
+  double? _systemLevel;
+
   ReaderSettings get settings => widget.settings;
+
+  @override
+  void initState() {
+    super.initState();
+    if (settings.brightness == null) {
+      unawaited(_refreshSystemLevel());
+    }
+  }
+
+  Future<void> _refreshSystemLevel() async {
+    final value = await BrightnessController.instance.current();
+    if (!mounted || settings.brightness != null) return;
+    setState(() {
+      _systemLevel = value.isFinite
+          ? value.clamp(kMinBrightness, 1.0).toDouble()
+          : 1.0;
+    });
+  }
 
   @override
   void dispose() {
@@ -109,17 +132,6 @@ class _ThemedSheetState extends State<_ThemedSheet> {
 
   // ── Shared sections ────────────────────────────────────────────────────────
 
-  Widget _buildHandle(ReaderTheme theme) => Center(
-    child: Container(
-      width: 36,
-      height: 4,
-      decoration: BoxDecoration(
-        color: theme.muted.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(2),
-      ),
-    ),
-  );
-
   Widget _buildThemeDots(ReaderTheme theme) => Row(
     children: [
       for (final mode in ReaderThemeMode.values)
@@ -133,6 +145,75 @@ class _ThemedSheetState extends State<_ThemedSheet> {
         ),
     ],
   );
+
+  /// Reader brightness lives here rather than in the chrome, so the page is
+  /// never fenced in by a slider that is only touched now and then.
+  Widget _buildBrightness(ReaderTheme theme) {
+    final auto = settings.brightness == null;
+    final level = (settings.brightness ?? _systemLevel ?? 1.0)
+        .clamp(kMinBrightness, 1.0)
+        .toDouble();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.brightness_6_outlined, color: theme.muted, size: 20),
+            const SizedBox(width: 12),
+            Text(
+              'Brightness',
+              style: TextStyle(
+                fontSize: BurrowType.bodyMedium,
+                color: theme.text,
+              ),
+            ),
+            const Spacer(),
+            TextButton.icon(
+              onPressed: _toggleBrightnessAuto,
+              icon: Icon(
+                auto ? Icons.brightness_auto : Icons.brightness_auto_outlined,
+                size: 20,
+              ),
+              label: Text(auto ? 'Auto' : '${(level * 100).round()}%'),
+              style: TextButton.styleFrom(
+                foregroundColor: auto ? theme.accent : theme.muted,
+                minimumSize: const Size(0, kMinTouchTarget),
+              ),
+            ),
+          ],
+        ),
+        Slider(
+          value: level,
+          min: kMinBrightness,
+          max: 1.0,
+          divisions: 19,
+          label: '${(level * 100).round()}%',
+          semanticFormatterCallback: (v) => '${(v * 100).round()}% brightness',
+          onChanged: (v) {
+            _preview(() => settings.brightness = v);
+            unawaited(BrightnessController.instance.apply(v));
+          },
+          onChangeEnd: (_) => _commit(),
+        ),
+      ],
+    );
+  }
+
+  void _toggleBrightnessAuto() {
+    if (settings.brightness != null) {
+      _update(() => settings.brightness = null);
+      unawaited(_refreshSystemLevel());
+      return;
+    }
+    BrightnessController.instance.current().then((value) {
+      if (!mounted) return;
+      final level = value.isFinite
+          ? value.clamp(kMinBrightness, 1.0).toDouble()
+          : 1.0;
+      _update(() => settings.brightness = level);
+    });
+  }
 
   Widget _buildMisc(ReaderTheme theme) => Column(
     mainAxisSize: MainAxisSize.min,
@@ -688,7 +769,14 @@ class _ThemedSheetState extends State<_ThemedSheet> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [_buildHandle(theme), const SizedBox(height: 16), panel],
+          children: [
+            const SizedBox(height: 4),
+            _buildBrightness(theme),
+            const SizedBox(height: 4),
+            Divider(height: 1, color: readerColorScheme(theme).outlineVariant),
+            const SizedBox(height: 12),
+            panel,
+          ],
         ),
       ),
     );

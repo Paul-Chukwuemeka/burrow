@@ -67,6 +67,20 @@ import '../widgets/toast.dart';
 /// sits above the bar when the chrome is open.
 const kBottomChromeBarHeight = 80.0;
 
+/// Secondary reader commands, grouped under the single More button so the
+/// top chrome stays one calm row.
+enum _ReaderMenuAction {
+  contents,
+  bookmark,
+  readAloud,
+  enterZoom,
+  exitZoom,
+  zoomIn,
+  zoomOut,
+  comicPreview,
+  displaySettings,
+}
+
 /// Order in which the background pass should lay out chapters: the reader's
 /// chapter first, then forward to the end, then backward to the start.
 ///
@@ -262,7 +276,6 @@ class ReaderScreenState extends State<ReaderScreen>
 
   // Guards the async brightness seed: a stale `current()` future must not
   // overwrite a mode toggle made while it was in flight.
-  int _brightnessSeedGen = 0;
 
   // Reading session state.
   late final ReadingSessionManager _sessionCtrl;
@@ -3499,11 +3512,6 @@ class ReaderScreenState extends State<ReaderScreen>
     return _doc!.chapters[ref.$1].title;
   }
 
-  String _progressPercent() {
-    if (_flatPageCount == 0) return '';
-    return '${_flatPage + 1} / $_flatPageCount';
-  }
-
   void _showGoToPageDialog() {
     final maxPage = _isPdf
         ? _pdfCtrl.pdfPageCount
@@ -3546,29 +3554,6 @@ class ReaderScreenState extends State<ReaderScreen>
         onCenter();
       }
     };
-  }
-
-  /// Toggles follow-system brightness. Shared by the chrome brightness icon
-  /// and the Auto/percentage label so both switch modes.
-  void _toggleBrightnessMode() {
-    if (_settings.brightness == null) {
-      final gen = ++_brightnessSeedGen;
-      BrightnessController.instance.current().then((v) {
-        if (!mounted || gen != _brightnessSeedGen) return;
-        // Clamp the raw plugin seed: values below the slider minimum (or
-        // non-finite) would trip the Slider assertion on the next build.
-        final lv = v.isFinite ? v.clamp(kMinBrightness, 1.0).toDouble() : 1.0;
-        setState(() => _settings.brightness = lv);
-        BrightnessController.instance.apply(lv);
-        _onSettingsChanged();
-      });
-    } else {
-      // Invalidate any in-flight seed so it can't resurrect manual mode.
-      _brightnessSeedGen++;
-      setState(() => _settings.brightness = null);
-      BrightnessController.instance.apply(null);
-      _onSettingsChanged();
-    }
   }
 
   /// The next issue in the current comic's series, or null. Computed on
@@ -3655,21 +3640,6 @@ class ReaderScreenState extends State<ReaderScreen>
     );
   }
 
-  static const _brightnessSteps = 19;
-
-  double _brightnessForStep(int step) =>
-      kMinBrightness + (step / _brightnessSteps) * (1 - kMinBrightness);
-
-  int _stepForBrightness(double brightness) {
-    final clamped = brightness.clamp(kMinBrightness, 1.0);
-    final step =
-        (((clamped - kMinBrightness) / (1 - kMinBrightness)) * _brightnessSteps)
-            .round();
-    if (step < 0) return 0;
-    if (step > _brightnessSteps) return _brightnessSteps;
-    return step;
-  }
-
   Widget _chrome({
     required String centerLabel,
     required int sliderMax,
@@ -3682,10 +3652,13 @@ class ReaderScreenState extends State<ReaderScreen>
     String Function(int value)? scrubberSemanticValueLabel,
   }) {
     final theme = _settings.colors;
-    // Chrome bars paint behind camera holes to keep their surface continuous
-    // to the screen edge, but their controls stay inside the safe area.
+    final scheme = readerColorScheme(theme);
+    // Chrome panels float inside the safe area, so they read as controls over
+    // the page instead of full-width bands that fence it in.
     final cutout = displayCutoutInsets(MediaQuery.of(context));
     final systemPadding = MediaQuery.paddingOf(context);
+    final leftInset = math.max(systemPadding.left, cutout.left) + 12;
+    final rightInset = math.max(systemPadding.right, cutout.right) + 12;
     // Issue navigation only exists for comics that belong to a series. The
     // order mirrors the Series screen's default "Order" sort.
     List<Book> issues = const [];
@@ -3704,316 +3677,410 @@ class ReaderScreenState extends State<ReaderScreen>
         ? issues[issuePosition + 1]
         : null;
     final issuesLabel = inSeries
-        ? ' · Issue ${issuePosition + 1} of ${issues.length}'
+        ? 'Issue ${issuePosition + 1} of ${issues.length}'
         : '';
+    // Page-based formats already name the page in the centre label; only the
+    // reflowable reader adds a separate whole-book percentage.
+    final percentLabel = (_isPdf || _isComic) ? null : scrubberBookPercent;
     return AnimatedOpacity(
       opacity: _chromeVisible ? 1 : 0,
       duration: motionDuration(context, const Duration(milliseconds: 180)),
+      curve: Curves.easeOut,
       child: Column(
         children: [
-          Container(
-            color: readerColorScheme(theme).surfaceContainerLow,
+          Padding(
             padding: EdgeInsets.fromLTRB(
-              cutout.left,
-              math.max(systemPadding.top, cutout.top),
-              cutout.right,
+              leftInset,
+              math.max(systemPadding.top, cutout.top) + 8,
+              rightInset,
               0,
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    IconButton(
-                      icon: Icon(Icons.arrow_back, color: theme.text),
-                      tooltip: 'Back to library',
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                    const Spacer(),
-                    if (_showReadAloud && !_showReadAloudCard)
-                      IconButton(
-                        icon: Icon(Icons.play_arrow, color: theme.text),
-                        tooltip: 'Read aloud',
-                        onPressed: _toggleReadAloud,
-                      ),
-                    if (_showToc)
-                      IconButton(
-                        icon: Icon(Icons.toc, color: theme.text),
-                        tooltip: 'Contents and notes',
-                        onPressed: _showTocSheet,
-                      ),
-                    if (_showSearch)
-                      IconButton(
-                        icon: Icon(Icons.search, color: theme.text),
-                        tooltip: 'Search in book',
-                        onPressed: _toggleSearch,
-                      ),
-                    if (_showBookmark)
-                      IconButton(
-                        icon: Icon(
-                          _bookmarkCtrl.isCurrentPageBookmarked
-                              ? Icons.bookmark
-                              : Icons.bookmark_border,
-                          color: _bookmarkCtrl.isCurrentPageBookmarked
-                              ? theme.accent
-                              : theme.text,
-                        ),
-                        tooltip: 'Bookmark this page',
-                        onPressed: _bookmarkCtrl.toggleBookmark,
-                      ),
-                    if (_isComic)
-                      IconButton(
-                        icon: Icon(
-                          _comicCtrl.comicPreviewVisible
-                              ? Icons.view_carousel
-                              : Icons.view_carousel_outlined,
-                          color: _comicCtrl.comicPreviewVisible
-                              ? theme.accent
-                              : theme.text,
-                        ),
-                        tooltip: 'Comic page preview',
-                        onPressed: () {
-                          setState(
-                            () => _comicCtrl.comicPreviewVisible =
-                                !_comicCtrl.comicPreviewVisible,
-                          );
-                          if (_comicCtrl.comicPreviewVisible) {
-                            WidgetsBinding.instance.addPostFrameCallback((_) {
-                              if (mounted) {
-                                _scrollToPreviewPage(_comicCtrl.comicPage);
-                              }
-                            });
-                          }
-                        },
-                      ),
-                    if (_supportsZoom) ...[
-                      if (_zoomMode)
-                        IconButton(
-                          icon: Icon(Icons.zoom_out, color: theme.text),
-                          tooltip: 'Zoom out',
-                          onPressed: _zoomLevel > _zoomMin ? _zoomOut : null,
-                        ),
-                      IconButton(
-                        icon: Icon(
-                          _zoomMode ? Icons.zoom_in : Icons.search,
-                          color: _zoomMode ? theme.accent : theme.text,
-                        ),
-                        tooltip: _zoomMode ? 'Zoom in' : 'Enter zoom',
-                        onPressed: _zoomMode ? _zoomIn : _toggleZoomMode,
-                      ),
-                    ],
-                    IconButton(
-                      icon: Icon(Icons.tune, color: theme.text),
-                      tooltip: 'Display settings',
-                      onPressed: () => SettingsSheet.show(
-                        context,
-                        settings: _settings,
-                        onChanged: _onSettingsChanged,
-                        format: _book.format,
-                        onPdfFitWidth: _isPdf
-                            ? () => _pdfCtrl.pdfController.goToPage(
-                                pageNumber: _pdfCtrl.pdfPage,
-                                anchor: PdfPageAnchor.left,
-                              )
-                            : null,
-                        onPdfFitPage: _isPdf
-                            ? () => _pdfCtrl.pdfController.goToPage(
-                                pageNumber: _pdfCtrl.pdfPage,
-                                anchor: PdfPageAnchor.center,
-                              )
-                            : null,
-                      ),
-                    ),
-                  ],
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: kReaderMeasureMaxWidth,
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: Text(
-                      _book.title,
-                      textAlign: TextAlign.left,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: theme.text),
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      withMinTouchTarget(
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: _toggleBrightnessMode,
-                          child: Icon(
-                            _settings.brightness == null
-                                ? Icons.brightness_auto
-                                : Icons.brightness_low,
-                            color: theme.muted,
-                            size: 20,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 2),
-                      Expanded(
-                        child: PageScrubber(
-                          value: _stepForBrightness(
-                            (_settings.brightness ?? 1.0).clamp(
-                              kMinBrightness,
-                              1.0,
-                            ),
-                          ),
-                          max: _brightnessSteps,
-                          theme: theme,
-                          onChanged: (step) {
-                            final level = _brightnessForStep(step);
-                            // A pending seed from tapping Auto must not
-                            // overwrite the level picked here.
-                            _brightnessSeedGen++;
-                            setState(() => _settings.brightness = level);
-                            BrightnessController.instance.apply(level);
-                            _onSettingsChanged();
-                          },
-                          semanticLabel: 'Brightness',
-                          semanticValueLabel: (step) =>
-                              '${(_brightnessForStep(step) * 100).round()}% brightness',
-                        ),
-                      ),
-                      const SizedBox(width: 2),
-                      withMinTouchTarget(
-                        SizedBox(
-                          width: 48,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: _toggleBrightnessMode,
-                            child: Center(
-                              child: Text(
-                                _settings.brightness == null
-                                    ? 'Auto'
-                                    : '${((_settings.brightness ?? 1.0) * 100).round()}%',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: theme.muted,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                child: _buildReaderTopBar(theme, scheme),
+              ),
             ),
           ),
           const Spacer(),
-          Container(
-            color: readerColorScheme(theme).surfaceContainerLow,
+          Padding(
             padding: EdgeInsets.fromLTRB(
-              16 + cutout.left,
-              8,
-              16 + cutout.right,
+              leftInset,
+              0,
+              rightInset,
               math.max(systemPadding.bottom, cutout.bottom) + 8,
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_isComic && _comicCtrl.comicPreviewVisible) ...[
-                  _buildComicPreviewStrip(theme),
-                  const SizedBox(height: 8),
-                ],
-                GestureDetector(
-                  onTap: _showGoToPageDialog,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          '$centerLabel$issuesLabel',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: theme.text,
-                          ),
-                        ),
-                      ),
-                      if (!inSeries && scrubberBookPercent != null)
-                        Text(
-                          scrubberBookPercent,
-                          style: TextStyle(fontSize: 11, color: theme.muted),
-                        ),
-                      // Issue navigation lives just above the scrubber, on
-                      // the right. Disabled at either end of the series.
-                      if (inSeries) ...[
-                        IconButton(
-                          icon: Icon(
-                            Icons.skip_previous_rounded,
-                            color: theme.text,
-                            size: 22,
-                          ),
-                          tooltip: 'Previous issue',
-                          constraints: const BoxConstraints(
-                            minWidth: kMinTouchTarget,
-                            minHeight: kMinTouchTarget,
-                          ),
-                          onPressed: prevIssue == null
-                              ? null
-                              : () => _goToIssue(prevIssue),
-                        ),
-                        IconButton(
-                          icon: Icon(
-                            Icons.skip_next_rounded,
-                            color: theme.text,
-                            size: 22,
-                          ),
-                          tooltip: 'Next issue',
-                          constraints: const BoxConstraints(
-                            minWidth: kMinTouchTarget,
-                            minHeight: kMinTouchTarget,
-                          ),
-                          onPressed: nextIssue == null
-                              ? null
-                              : () => _goToIssue(nextIssue),
-                        ),
-                      ],
-                    ],
-                  ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: kReaderMeasureMaxWidth,
                 ),
-                if (inSeries && scrubberBookPercent != null)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Text(
-                        scrubberBookPercent,
-                        style: TextStyle(fontSize: 11, color: theme.muted),
-                      ),
-                    ],
-                  ),
-                const SizedBox(height: 4),
-                PageScrubber(
-                  height: kMinTouchTarget,
-                  value: sliderValue,
-                  max: sliderMax,
+                child: _buildReaderProgressBar(
                   theme: theme,
-                  onChanged: onSliderChanged,
+                  scheme: scheme,
+                  centerLabel: centerLabel,
+                  percentLabel: percentLabel,
+                  issuesLabel: issuesLabel,
+                  inSeries: inSeries,
+                  prevIssue: prevIssue,
+                  nextIssue: nextIssue,
+                  sliderMax: sliderMax,
+                  sliderValue: sliderValue,
+                  sliderMin: scrubberMin,
                   chapterStarts: scrubberChapterStarts,
                   semanticLabel: scrubberSemanticLabel,
-                  min: scrubberMin,
                   semanticValueLabel: scrubberSemanticValueLabel,
+                  onSliderChanged: onSliderChanged,
                 ),
-              ],
+              ),
             ),
           ),
         ],
       ),
     );
   }
+
+  Widget _buildReaderTopBar(ReaderTheme theme, ColorScheme scheme) => Material(
+    color: scheme.surfaceContainerLow,
+    elevation: 3,
+    shadowColor: Colors.black.withValues(alpha: 0.18),
+    shape: RoundedRectangleBorder(
+      borderRadius: Burrow.r(BurrowComponents.heroCard),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: SizedBox(
+      height: 56,
+      child: Row(
+        children: [
+          IconButton(
+            icon: Icon(Icons.arrow_back, color: theme.text),
+            tooltip: 'Back to library',
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          Expanded(
+            child: Text(
+              _book.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: theme.text,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0,
+              ),
+            ),
+          ),
+          if (_showSearch)
+            IconButton(
+              icon: Icon(Icons.search, color: theme.text),
+              tooltip: 'Search in book',
+              onPressed: _toggleSearch,
+            ),
+          if (_showReadAloud && !_showReadAloudCard)
+            IconButton(
+              icon: Icon(Icons.play_arrow, color: theme.text),
+              tooltip: 'Read aloud',
+              onPressed: _toggleReadAloud,
+            ),
+          if (_isComic)
+            IconButton(
+              icon: Icon(
+                _comicCtrl.comicPreviewVisible
+                    ? Icons.view_carousel
+                    : Icons.view_carousel_outlined,
+                color: _comicCtrl.comicPreviewVisible
+                    ? theme.accent
+                    : theme.text,
+              ),
+              tooltip: 'Comic page preview',
+              onPressed: _toggleComicPreview,
+            ),
+          PopupMenuButton<_ReaderMenuAction>(
+            tooltip: 'More reading options',
+            icon: Icon(Icons.more_horiz, color: theme.text),
+            color: scheme.surfaceContainerHigh,
+            position: PopupMenuPosition.under,
+            onSelected: _handleReaderMenuAction,
+            itemBuilder: _readerMenuItems,
+          ),
+          const SizedBox(width: 4),
+        ],
+      ),
+    ),
+  );
+
+  List<PopupMenuEntry<_ReaderMenuAction>> _readerMenuItems(
+    BuildContext context,
+  ) {
+    final theme = _settings.colors;
+    final items = <PopupMenuEntry<_ReaderMenuAction>>[];
+
+    void add(
+      _ReaderMenuAction action,
+      IconData icon,
+      String label, {
+      bool selected = false,
+    }) {
+      items.add(
+        PopupMenuItem<_ReaderMenuAction>(
+          value: action,
+          height: kMinTouchTarget,
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: selected ? theme.accent : theme.text),
+              const SizedBox(width: 12),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: theme.text),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (_showToc) {
+      add(_ReaderMenuAction.contents, Icons.toc, 'Contents and notes');
+    }
+    if (_showBookmark) {
+      final marked = _bookmarkCtrl.isCurrentPageBookmarked;
+      add(
+        _ReaderMenuAction.bookmark,
+        marked ? Icons.bookmark : Icons.bookmark_border,
+        marked ? 'Remove bookmark' : 'Bookmark this page',
+        selected: marked,
+      );
+    }
+    if (_showReadAloud) {
+      add(
+        _ReaderMenuAction.readAloud,
+        _readAloud.isPlaying ? Icons.stop_rounded : Icons.play_arrow,
+        _readAloud.isPlaying ? 'Stop reading aloud' : 'Read aloud',
+        selected: _readAloud.isPlaying,
+      );
+    }
+    if (_supportsZoom) {
+      if (_zoomMode) {
+        add(_ReaderMenuAction.zoomOut, Icons.zoom_out, 'Zoom out');
+        add(_ReaderMenuAction.zoomIn, Icons.zoom_in, 'Zoom in');
+        add(_ReaderMenuAction.exitZoom, Icons.zoom_out_map, 'Exit zoom');
+      } else {
+        add(_ReaderMenuAction.enterZoom, Icons.zoom_in, 'Enter zoom');
+      }
+    }
+    if (_isComic) {
+      final visible = _comicCtrl.comicPreviewVisible;
+      add(
+        _ReaderMenuAction.comicPreview,
+        visible ? Icons.view_carousel : Icons.view_carousel_outlined,
+        'Comic page preview',
+        selected: visible,
+      );
+    }
+    if (items.isNotEmpty) items.add(const PopupMenuDivider());
+    add(_ReaderMenuAction.displaySettings, Icons.tune, 'Display settings');
+    return items;
+  }
+
+  void _handleReaderMenuAction(_ReaderMenuAction action) {
+    switch (action) {
+      case _ReaderMenuAction.contents:
+        _showTocSheet();
+      case _ReaderMenuAction.bookmark:
+        _bookmarkCtrl.toggleBookmark();
+      case _ReaderMenuAction.readAloud:
+        unawaited(_toggleReadAloud());
+      case _ReaderMenuAction.enterZoom:
+        if (!_zoomMode) _toggleZoomMode();
+      case _ReaderMenuAction.exitZoom:
+        if (_zoomMode) _toggleZoomMode();
+      case _ReaderMenuAction.zoomIn:
+        _zoomIn();
+      case _ReaderMenuAction.zoomOut:
+        _zoomOut();
+      case _ReaderMenuAction.comicPreview:
+        _toggleComicPreview();
+      case _ReaderMenuAction.displaySettings:
+        _showDisplaySettings();
+    }
+  }
+
+  void _toggleComicPreview() {
+    setState(
+      () => _comicCtrl.comicPreviewVisible = !_comicCtrl.comicPreviewVisible,
+    );
+    if (_comicCtrl.comicPreviewVisible) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scrollToPreviewPage(_comicCtrl.comicPage);
+      });
+    }
+  }
+
+  void _showDisplaySettings() {
+    SettingsSheet.show(
+      context,
+      settings: _settings,
+      onChanged: _onSettingsChanged,
+      format: _book.format,
+      onPdfFitWidth: _isPdf
+          ? () => _pdfCtrl.pdfController.goToPage(
+              pageNumber: _pdfCtrl.pdfPage,
+              anchor: PdfPageAnchor.left,
+            )
+          : null,
+      onPdfFitPage: _isPdf
+          ? () => _pdfCtrl.pdfController.goToPage(
+              pageNumber: _pdfCtrl.pdfPage,
+              anchor: PdfPageAnchor.center,
+            )
+          : null,
+    );
+  }
+
+  Widget _buildReaderProgressBar({
+    required ReaderTheme theme,
+    required ColorScheme scheme,
+    required String centerLabel,
+    required String? percentLabel,
+    required String issuesLabel,
+    required bool inSeries,
+    required Book? prevIssue,
+    required Book? nextIssue,
+    required int sliderMax,
+    required int sliderValue,
+    required int sliderMin,
+    required List<int> chapterStarts,
+    required String? semanticLabel,
+    required String Function(int value)? semanticValueLabel,
+    required ValueChanged<int> onSliderChanged,
+  }) => Material(
+    color: scheme.surfaceContainerLow,
+    elevation: 3,
+    shadowColor: Colors.black.withValues(alpha: 0.18),
+    shape: RoundedRectangleBorder(
+      borderRadius: Burrow.r(BurrowComponents.heroCard),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Padding(
+      padding: EdgeInsets.fromLTRB(16, 4, inSeries ? 4 : 12, 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_isComic && _comicCtrl.comicPreviewVisible) ...[
+            _buildComicPreviewStrip(theme),
+            const SizedBox(height: 6),
+          ],
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  label: 'Go to page',
+                  child: InkWell(
+                    borderRadius: Burrow.r(BurrowComponents.badge),
+                    onTap: _showGoToPageDialog,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              centerLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: theme.text,
+                              ),
+                            ),
+                          ),
+                          if (issuesLabel.isNotEmpty) ...[
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                '· $issuesLabel',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: theme.muted,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (percentLabel != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 8, right: 4),
+                  child: Text(
+                    percentLabel,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: theme.muted,
+                    ),
+                  ),
+                ),
+              if (inSeries) ...[
+                IconButton(
+                  icon: Icon(
+                    Icons.skip_previous_rounded,
+                    color: theme.text,
+                    size: 22,
+                  ),
+                  tooltip: 'Previous issue',
+                  constraints: const BoxConstraints(
+                    minWidth: kMinTouchTarget,
+                    minHeight: kMinTouchTarget,
+                  ),
+                  onPressed: prevIssue == null
+                      ? null
+                      : () => _goToIssue(prevIssue),
+                ),
+                IconButton(
+                  icon: Icon(
+                    Icons.skip_next_rounded,
+                    color: theme.text,
+                    size: 22,
+                  ),
+                  tooltip: 'Next issue',
+                  constraints: const BoxConstraints(
+                    minWidth: kMinTouchTarget,
+                    minHeight: kMinTouchTarget,
+                  ),
+                  onPressed: nextIssue == null
+                      ? null
+                      : () => _goToIssue(nextIssue),
+                ),
+              ],
+            ],
+          ),
+          PageScrubber(
+            height: 32,
+            value: sliderValue,
+            max: sliderMax,
+            theme: theme,
+            onChanged: onSliderChanged,
+            chapterStarts: chapterStarts,
+            semanticLabel: semanticLabel,
+            min: sliderMin,
+            semanticValueLabel: semanticValueLabel,
+          ),
+        ],
+      ),
+    ),
+  );
 
   Widget _buildComicPreviewStrip(ReaderTheme theme) {
     final count = _comicCtrl.comicPageCount;
