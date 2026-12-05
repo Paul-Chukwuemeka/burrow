@@ -3826,7 +3826,7 @@ class ReaderScreenState extends State<ReaderScreen>
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(36, 0, 16, 10),
+            padding: const EdgeInsets.fromLTRB(22, 0, 16, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
