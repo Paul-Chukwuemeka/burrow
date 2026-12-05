@@ -3787,53 +3787,75 @@ class ReaderScreenState extends State<ReaderScreen>
         borderRadius: Burrow.r(BurrowComponents.heroCard),
       ),
       clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        height: 56,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            // Reserve a readable title, then let the action strip scroll only
-            // when the window cannot fit every button.
-            final actionsMax = math.max(
-              0.0,
-              constraints.maxWidth - 48 - 64 - 4,
-            );
-            return Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            height: 48,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                // The action strip scrolls only when the window cannot fit
+                // every button.
+                final actionsMax = math.max(0.0, constraints.maxWidth - 48 - 4);
+                return Row(
+                  children: [
+                    IconButton(
+                      icon: Icon(Icons.arrow_back, color: theme.text),
+                      tooltip: 'Back to library',
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                    const Spacer(),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: actionsMax),
+                      child: IntrinsicWidth(
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          reverse: true,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: actions,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
+                );
+              },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                IconButton(
-                  icon: Icon(Icons.arrow_back, color: theme.text),
-                  tooltip: 'Back to library',
-                  onPressed: () => Navigator.of(context).pop(),
+                Text(
+                  _book.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: theme.text,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0,
+                  ),
                 ),
-                Expanded(
-                  child: Text(
-                    _book.title,
+                if (_book.author.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    _book.author,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: theme.text,
-                      fontWeight: FontWeight.w600,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: theme.muted,
                       letterSpacing: 0,
                     ),
                   ),
-                ),
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: actionsMax),
-                  child: IntrinsicWidth(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      reverse: true,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: actions,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 4),
+                ],
               ],
-            );
-          },
-        ),
+            ),
+          ),
+        ],
       ),
     );
   }
