@@ -70,7 +70,29 @@ class _ThemedSheet extends StatefulWidget {
 class _ThemedSheetState extends State<_ThemedSheet> {
   Timer? _debounce;
 
+  /// Current system brightness, used only to show a truthful slider position
+  /// while the setting is on Auto. It is never written back to the setting.
+  double? _systemLevel;
+
   ReaderSettings get settings => widget.settings;
+
+  @override
+  void initState() {
+    super.initState();
+    if (settings.brightness == null) {
+      unawaited(_refreshSystemLevel());
+    }
+  }
+
+  Future<void> _refreshSystemLevel() async {
+    final value = await BrightnessController.instance.current();
+    if (!mounted || settings.brightness != null) return;
+    setState(() {
+      _systemLevel = value.isFinite
+          ? value.clamp(kMinBrightness, 1.0).toDouble()
+          : 1.0;
+    });
+  }
 
   @override
   void dispose() {
@@ -110,17 +132,6 @@ class _ThemedSheetState extends State<_ThemedSheet> {
 
   // ── Shared sections ────────────────────────────────────────────────────────
 
-  Widget _buildHandle(ReaderTheme theme) => Center(
-    child: Container(
-      width: 36,
-      height: 4,
-      decoration: BoxDecoration(
-        color: theme.muted.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(2),
-      ),
-    ),
-  );
-
   Widget _buildThemeDots(ReaderTheme theme) => Row(
     children: [
       for (final mode in ReaderThemeMode.values)
@@ -139,7 +150,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
   /// never fenced in by a slider that is only touched now and then.
   Widget _buildBrightness(ReaderTheme theme) {
     final auto = settings.brightness == null;
-    final level = (settings.brightness ?? 1.0)
+    final level = (settings.brightness ?? _systemLevel ?? 1.0)
         .clamp(kMinBrightness, 1.0)
         .toDouble();
     return Column(
@@ -158,29 +169,17 @@ class _ThemedSheetState extends State<_ThemedSheet> {
               ),
             ),
             const Spacer(),
-            Text(
-              auto ? 'Auto' : '${(level * 100).round()}%',
-              style: TextStyle(
-                fontSize: BurrowType.bodyMedium,
-                fontWeight: FontWeight.w600,
-                color: auto ? theme.accent : theme.muted,
-              ),
-            ),
-            const SizedBox(width: 4),
-            IconButton(
+            TextButton.icon(
+              onPressed: _toggleBrightnessAuto,
               icon: Icon(
                 auto ? Icons.brightness_auto : Icons.brightness_auto_outlined,
-                color: auto ? theme.accent : theme.muted,
                 size: 20,
               ),
-              tooltip: auto
-                  ? 'Use a fixed brightness'
-                  : 'Follow system brightness',
-              constraints: const BoxConstraints(
-                minWidth: kMinTouchTarget,
-                minHeight: kMinTouchTarget,
+              label: Text(auto ? 'Auto' : '${(level * 100).round()}%'),
+              style: TextButton.styleFrom(
+                foregroundColor: auto ? theme.accent : theme.muted,
+                minimumSize: const Size(0, kMinTouchTarget),
               ),
-              onPressed: _toggleBrightnessAuto,
             ),
           ],
         ),
@@ -204,6 +203,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
   void _toggleBrightnessAuto() {
     if (settings.brightness != null) {
       _update(() => settings.brightness = null);
+      unawaited(_refreshSystemLevel());
       return;
     }
     BrightnessController.instance.current().then((value) {
@@ -770,8 +770,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildHandle(theme),
-            const SizedBox(height: 16),
+            const SizedBox(height: 4),
             _buildBrightness(theme),
             const SizedBox(height: 4),
             Divider(height: 1, color: readerColorScheme(theme).outlineVariant),
