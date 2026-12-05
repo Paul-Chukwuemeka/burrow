@@ -3977,6 +3977,18 @@ class ReaderScreenState extends State<ReaderScreen>
           ],
           Row(
             children: [
+              if (percentLabel != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, right: 8),
+                  child: Text(
+                    percentLabel,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: theme.muted,
+                    ),
+                  ),
+                ),
               Expanded(
                 child: Semantics(
                   button: true,
@@ -3987,6 +3999,7 @@ class ReaderScreenState extends State<ReaderScreen>
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           Flexible(
                             child: Text(
@@ -4020,18 +4033,6 @@ class ReaderScreenState extends State<ReaderScreen>
                   ),
                 ),
               ),
-              if (percentLabel != null)
-                Padding(
-                  padding: const EdgeInsets.only(left: 8, right: 4),
-                  child: Text(
-                    percentLabel,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: theme.muted,
-                    ),
-                  ),
-                ),
               if (inSeries) ...[
                 IconButton(
                   icon: Icon(
