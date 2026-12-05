@@ -3741,7 +3741,7 @@ class ReaderScreenState extends State<ReaderScreen>
         ),
       if (_showReadAloud && !_showReadAloudCard)
         IconButton(
-          icon: Icon(Icons.play_arrow, color: theme.text),
+          icon: Icon(Icons.volume_up, color: theme.text),
           tooltip: 'Read aloud',
           onPressed: _toggleReadAloud,
         ),
@@ -3773,7 +3773,7 @@ class ReaderScreenState extends State<ReaderScreen>
         ),
       ..._supportsZoom ? _zoomActions(theme) : const <Widget>[],
       IconButton(
-        icon: Icon(Icons.tune, color: theme.text),
+        icon: Icon(Icons.settings, color: theme.text),
         tooltip: 'Display settings',
         onPressed: _showDisplaySettings,
       ),
