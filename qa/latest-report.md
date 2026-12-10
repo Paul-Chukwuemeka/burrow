@@ -4,15 +4,15 @@ Run: `/home/paul/.cache/burrow-qa/runs/20261210T043627Z`
 
 ## Verdict
 
-FAIL. 4 failing checks, 8 blocked, 10 passed, 2 skipped.
+FAIL. 5 failing checks, 9 blocked, 10 passed, 2 skipped.
 
 ## Counts
 
 | Status | Count |
 | --- | --- |
 | pass | 10 |
-| fail | 4 |
-| blocked | 8 |
+| fail | 5 |
+| blocked | 9 |
 | skip | 2 |
 
 ## Failures
@@ -25,6 +25,8 @@ FAIL. 4 failing checks, 8 blocked, 10 passed, 2 skipped.
   - evidence: `evidence/P1/library-02.png`
 - `P0-04` clean worktree at e15f95f runs 32 failing tests without the local test edits
   - evidence: `evidence/P0/baseline-test.log`
+- `ENV-01` qemu segfaulted 4 times: API36 host GPU, API36 swiftshader x2, API35 swiftshader, each under scan/import load
+  - evidence: `evidence/ENV/a35-02.png`
 
 ## Blocked
 
@@ -36,11 +38,13 @@ FAIL. 4 failing checks, 8 blocked, 10 passed, 2 skipped.
 - `P8-00` read aloud not reached: emulator unstable and no audio output verification on this host
 - `P9-00` settings/backup/statistics not reached: emulator unstable
 - `P10-00` performance and accessibility pass not reached: emulator unstable
+- `P6-01` valid.epub not opened: API35 emulator segfaulted as library opened
 
 ## All checks
 
 | ID | Status | Note |
 | --- | --- | --- |
+| ENV-01 | fail | qemu segfaulted 4 times: API36 host GPU, API36 swiftshader x2, API35 swiftshader, each under scan/import load |
 | P0-01 | fail | flutter analyze: 59 issues (info/warning), no errors |
 | P0-02 | fail | flutter test: 14 failures across 5 files |
 | P0-03 | skip | blocked by P0-01 and P0-02: gate stops at first failed check |
@@ -62,6 +66,7 @@ FAIL. 4 failing checks, 8 blocked, 10 passed, 2 skipped.
 | P4-01 | pass | Authors tab groups by author: QA Author 11 books, 测试作者 1 book |
 | P5-00 | blocked | metadata edit and online fetch not reached: emulator unstable |
 | P6-00 | blocked | opening EPUB/PDF/CBZ/CBR/TXT not reached: emulator segfaulted three times under load |
+| P6-01 | blocked | valid.epub not opened: API35 emulator segfaulted as library opened |
 | P7-00 | blocked | TOC/search/bookmarks/highlights not reached: emulator unstable |
 | P8-00 | blocked | read aloud not reached: emulator unstable and no audio output verification on this host |
 | P9-00 | blocked | settings/backup/statistics not reached: emulator unstable |
