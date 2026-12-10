@@ -45,8 +45,17 @@ def sh(cmd: str, *, check: bool = True, timeout: int = 120,
     return result
 
 
+_SHELL_PREFIXES = (
+    "input ", "settings ", "wm ", "pm ", "am ", "cmd ", "dumpsys ", "svc ",
+    "getprop ", "setprop ", "mkdir ", "ls ", "rm ", "cat ", "dpm ",
+)
+
+
+
 def adb(cmd: str, *, check: bool = True, timeout: int = 120,
         binary: bool = False) -> subprocess.CompletedProcess:
+    if cmd.startswith(_SHELL_PREFIXES):
+        cmd = "shell " + cmd
     full = f"adb {'-s ' + shlex.quote(_device) + ' ' if _device else ''}{cmd}"
     if binary:
         return subprocess.run(
@@ -325,6 +334,36 @@ def screen_on() -> None:
     adb("shell input keyevent KEYCODE_WAKEUP", check=False)
 
 
+def enable_semantics() -> None:
+    """Make Flutter publish its semantics tree to uiautomator.
+
+    Flutter only exposes widget labels to uiautomator while an accessibility
+    service is active. TalkBack works for this. After the first enable it shows
+    a notification-permission dialog; dismiss it with DPAD_DOWN + ENTER because
+    TalkBack's touch exploration swallows a plain tap.
+    """
+    adb(
+        "shell settings put secure enabled_accessibility_services "
+        "com.google.android.marvin.talkback/"
+        "com.google.android.marvin.talkback.TalkBackService"
+    )
+    adb("shell settings put secure accessibility_enabled 1")
+    time.sleep(2)
+    if find("notifications?", timeout=1):
+        adb("shell input keyevent KEYCODE_DPAD_DOWN")
+        adb("shell input keyevent KEYCODE_ENTER")
+        time.sleep(2)
+    adb("shell settings put secure touch_exploration_enabled 0", check=False)
+
+
+def disable_semantics() -> None:
+    adb("shell settings put secure accessibility_enabled 0", check=False)
+    adb(
+        "shell settings put secure enabled_accessibility_services null",
+        check=False,
+    )
+
+
 def set_theme(dark: bool) -> None:
     adb(f"shell cmd uimode night {'yes' if dark else 'no'}")
 
@@ -446,6 +485,14 @@ def cmd_wait(args: argparse.Namespace) -> None:
     print("ok")
 
 
+def cmd_semantics(args: argparse.Namespace) -> None:
+    if args.state == "on":
+        enable_semantics()
+    else:
+        disable_semantics()
+    print("ok")
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("-d", "--device", default=os.environ.get("QA_DEVICE"))
@@ -497,6 +544,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("text")
     s.add_argument("--timeout", type=float, default=20)
     s.set_defaults(func=cmd_wait)
+
+    s = sub.add_parser("semantics")
+    s.add_argument("state", choices=["on", "off"])
+    s.set_defaults(func=cmd_semantics)
     return p
 
 
