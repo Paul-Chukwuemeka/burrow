@@ -23,6 +23,12 @@ def main() -> None:
         for line in (run / "results.jsonl").read_text().splitlines()
         if line.strip()
     ]
+    # results.jsonl is an append log. A check can be retried later in the run,
+    # so keep only the newest record per id.
+    latest: dict[str, dict] = {}
+    for row in rows:
+        latest[row["id"]] = row
+    rows = list(latest.values())
     by_status = Counter(row["status"] for row in rows)
     by_phase: dict[str, list[dict]] = defaultdict(list)
     for row in rows:
