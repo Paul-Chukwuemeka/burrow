@@ -26,7 +26,7 @@ abstract final class DictionaryPickerSheet {
     required void Function(String? defaultDictionary) onSetDefault,
     required void Function(ExternalDictionaryApp app, bool isBurrow) onUse,
   }) async {
-    final scheme = readerColorScheme(theme);
+    final scheme = Theme.of(context).colorScheme;
     final reduceMotion = shouldReduceMotion(context);
     await showGeneralDialog<void>(
       context: context,
@@ -37,7 +37,6 @@ abstract final class DictionaryPickerSheet {
       pageBuilder: (context, animation, secondaryAnimation) => _PickerContent(
         word: word,
         selected: selected,
-        theme: theme,
         apps: apps,
         onSetDefault: onSetDefault,
         onUse: onUse,
@@ -55,7 +54,6 @@ class _PickerContent extends StatelessWidget {
     required this.word,
     required this.selected,
     required this.apps,
-    required this.theme,
     required this.onSetDefault,
     required this.onUse,
   });
@@ -63,7 +61,6 @@ class _PickerContent extends StatelessWidget {
   final String? word;
   final String? selected;
   final List<ExternalDictionaryApp> apps;
-  final ReaderTheme theme;
   final void Function(String?) onSetDefault;
   final void Function(ExternalDictionaryApp app, bool isBurrow) onUse;
 
@@ -109,7 +106,7 @@ class _PickerContent extends StatelessWidget {
   }
 
   Widget _body(BuildContext context) {
-    final scheme = readerColorScheme(theme);
+    final scheme = Theme.of(context).colorScheme;
     final rows = <Widget>[
       if (_managementMode)
         _row(
@@ -161,7 +158,6 @@ class _PickerContent extends StatelessWidget {
             spacing: 5,
             children: [
               _Header(
-                theme: theme,
                 title: _managementMode ? 'Default dictionary' : 'Define with',
               ),
               if (_managementMode)
@@ -199,7 +195,7 @@ class _PickerContent extends StatelessWidget {
     required void Function(String?) primaryAction,
     void Function(String?)? pin,
   }) {
-    final scheme = readerColorScheme(theme);
+    final scheme = Theme.of(context).colorScheme;
     final isBurrow =
         choice == ExternalDictionaryService.burrowChoice && choice != null;
     final isSelected = _managementMode && selected == choice;
@@ -303,14 +299,13 @@ class _PickerContent extends StatelessWidget {
 /// Tonal header card shared by the sort and read-aloud popups: an expressive
 /// scallop badge, a quiet label and the popup's actual title.
 class _Header extends StatelessWidget {
-  const _Header({required this.theme, required this.title});
+  const _Header({required this.title});
 
-  final ReaderTheme theme;
   final String title;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = readerColorScheme(theme);
+    final scheme = Theme.of(context).colorScheme;
     return Material(
       color: scheme.secondaryContainer,
       borderRadius: BorderRadius.circular(22),
