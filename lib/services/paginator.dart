@@ -74,9 +74,7 @@ class ChapterPaginationDriver {
        _tp = TextPainter(textDirection: direction, textScaler: textScaler),
        _style = style,
        _maxWidth = maxWidth,
-       _textScaler = textScaler,
-       // Nothing to lay out: the driver has no first page to build.
-       _done = text.isEmpty;
+       _textScaler = textScaler;
 
   static const double _slack = 6.0;
 
@@ -122,7 +120,7 @@ class ChapterPaginationDriver {
 
   bool _exhausted = false;
   bool _isFirst = true;
-  bool _done;
+  bool _done = false;
 
   /// Height of a blank line, measured once from the base style. Used as the
   /// fallback for a paragraph break (`\n\n`) that no style run covers.
