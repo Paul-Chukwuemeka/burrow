@@ -32,14 +32,14 @@ class OnboardingShapeField extends StatefulWidget {
 class _OnboardingShapeFieldState extends State<OnboardingShapeField>
     with TickerProviderStateMixin {
   static const _anchors = <Offset>[
-    Offset(-0.82, -0.68),
-    Offset(0.78, -0.74),
-    Offset(0.9, 0.0),
-    Offset(-0.9, 0.1),
-    Offset(0.72, 0.62),
-    Offset(-0.7, 0.66),
-    Offset(0.18, -0.95),
-    Offset(-0.2, 0.9),
+    Offset(-0.90, -0.80),
+    Offset(0.90, -0.80),
+    Offset(0.97, 0.42),
+    Offset(-0.97, 0.48),
+    Offset(0.82, 0.78),
+    Offset(-0.82, 0.82),
+    Offset(0.55, -0.95),
+    Offset(-0.30, 0.98),
   ];
 
   late final AnimationController _entrance;
@@ -81,7 +81,8 @@ class _OnboardingShapeFieldState extends State<OnboardingShapeField>
   }
 
   void _syncMotion() {
-    final on = widget.animate && !shouldReduceMotion(context);
+    final largeText = MediaQuery.textScalerOf(context).scale(16) >= 28;
+    final on = widget.animate && !shouldReduceMotion(context) && !largeText;
     if (_motionOn == on) return;
     _motionOn = on;
     if (on) {
@@ -111,13 +112,18 @@ class _OnboardingShapeFieldState extends State<OnboardingShapeField>
     ];
     return List.generate(widget.shapeCount, (i) {
       final base = _anchors[i % _anchors.length];
+      final topRow = base.dy < -0.5;
       return _ShapeSpec(
         kind: kinds[i % kinds.length],
         anchor: base.translate(
           (random.nextDouble() * 2 - 1) * 0.04,
           (random.nextDouble() * 2 - 1) * 0.04,
         ),
-        size: 44 + random.nextDouble() * 76,
+        // The top corners stay small so they never reach the title band on a
+        // compact viewport.
+        size: topRow
+            ? 30 + random.nextDouble() * 10
+            : 44 + random.nextDouble() * 76,
         rotation: (random.nextDouble() * 2 - 1) * 0.35,
         phase: random.nextDouble(),
         driftX: 6 + random.nextDouble() * 6,
@@ -137,23 +143,26 @@ class _OnboardingShapeFieldState extends State<OnboardingShapeField>
 
   @override
   Widget build(BuildContext context) {
+    final largeText = MediaQuery.textScalerOf(context).scale(16) >= 28;
     final palette = OnboardingPalette.of(context);
     return IgnorePointer(
       child: ExcludeSemantics(
-        child: AnimatedBuilder(
-          animation: Listenable.merge([_entrance, _drift]),
-          builder: (context, _) => SizedBox.expand(
-            child: CustomPaint(
-              painter: _ShapeFieldPainter(
-                specs: _specs,
-                drift: _drift.value,
-                entrance: _entrance.value,
-                filledColor: palette.accent,
-                outlineColor: palette.ink,
+        child: largeText
+            ? const SizedBox.expand()
+            : AnimatedBuilder(
+                animation: Listenable.merge([_entrance, _drift]),
+                builder: (context, _) => SizedBox.expand(
+                  child: CustomPaint(
+                    painter: _ShapeFieldPainter(
+                      specs: _specs,
+                      drift: _drift.value,
+                      entrance: _entrance.value,
+                      filledColor: palette.accent,
+                      outlineColor: palette.ink,
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -210,25 +219,26 @@ class _ShapeFieldPainter extends CustomPainter {
       final half = side / 2;
       final rawX = (spec.anchor.dx + 1) / 2 * size.width;
       final rawY = (spec.anchor.dy + 1) / 2 * size.height;
+      final wave = math.sin(2 * math.pi * (drift + spec.phase));
       final center = Offset(
-        size.width < side ? size.width / 2 : rawX.clamp(half, size.width - half),
+        size.width < side
+            ? size.width / 2
+            : (rawX + spec.driftX * wave).clamp(half, size.width - half),
         size.height < side
             ? size.height / 2
-            : rawY.clamp(half, size.height - half),
+            : (rawY + spec.driftY * wave).clamp(half, size.height - half),
       );
-      final wave = math.sin(2 * math.pi * (drift + spec.phase));
-      final offset = center.translate(spec.driftX * wave, spec.driftY * wave);
       final rect = Rect.fromCenter(
-        center: offset,
+        center: center,
         width: side * (0.96 + 0.04 * local),
         height: side * (0.96 + 0.04 * local),
       );
       final path = m3eShapePath(spec.kind, rect);
 
       canvas.save();
-      canvas.translate(offset.dx, offset.dy);
+      canvas.translate(center.dx, center.dy);
       canvas.rotate(spec.rotation + wave * 0.10);
-      canvas.translate(-offset.dx, -offset.dy);
+      canvas.translate(-center.dx, -center.dy);
       if (spec.filled) {
         canvas.drawPath(
           path,
