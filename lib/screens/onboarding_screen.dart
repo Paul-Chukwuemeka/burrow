@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -12,7 +14,6 @@ import '../services/library_service.dart';
 import '../services/onboarding_analytics.dart';
 import '../services/import_helper.dart';
 import '../services/onboarding_flow_controller.dart';
-import '../widgets/onboarding/burrow_hero_shape.dart';
 import '../widgets/onboarding/import_body.dart';
 import '../widgets/onboarding/onboarding_stage.dart';
 import '../widgets/onboarding/scan_status_bar.dart';
@@ -38,7 +39,6 @@ class OnboardingScreen extends StatefulWidget {
     this.pickFile,
     this.importPaths,
     this.openSettings,
-    this.animateWelcomeShapes = true,
   });
 
   final LibraryService library;
@@ -55,29 +55,16 @@ class OnboardingScreen extends StatefulWidget {
   /// Opens the OS settings screen for the denied storage permission.
   final Future<bool> Function()? openSettings;
 
-  /// Test/injection override. Widget tests pass false so the welcome shape
-  /// field does not keep `pumpAndSettle` waiting on its endless drift loop.
-  final bool animateWelcomeShapes;
-
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen>
-    with TickerProviderStateMixin {
-  static const _welcomeMorphDuration = Duration(milliseconds: 520);
-
+class _OnboardingScreenState extends State<OnboardingScreen> {
   late final OnboardingFlowController _ctrl;
-  AnimationController? _welcomeMorphController;
   int _shownPage = 0;
   int _previousPage = 0;
   final _analytics = OnboardingAnalytics.instance;
   DateTime? _flowStartedAt;
-
-  /// Lazy so a hot reload that adds this field still works, because
-  /// [initState] is not called again on an existing state object.
-  AnimationController get _welcomeMorph => _welcomeMorphController ??=
-      AnimationController(vsync: this, duration: _welcomeMorphDuration);
 
   @override
   void initState() {
@@ -99,7 +86,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
   @override
   void dispose() {
-    _welcomeMorphController?.dispose();
     _ctrl.removeListener(_onControllerUpdate);
     _ctrl.dispose();
     super.dispose();
@@ -117,22 +103,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   LibraryService get _lib => widget.library;
 
   void _finish() => _finishOnce();
-
-  /// Welcome hand-off: morph the hero cookie into the next step's circular
-  /// container with the package's Morph, then advance. Reduced motion and the
-  /// test seam skip the flight and advance immediately.
-  void _tuckIn() {
-    if (!widget.animateWelcomeShapes || shouldReduceMotion(context)) {
-      _ctrl.nextPage();
-      return;
-    }
-    if (_welcomeMorph.isAnimating) return;
-    // TODO(onboarding): replace this approximate ring hand-off with a shared
-    // element flight once the permission step exposes its own container.
-    _welcomeMorph.forward(from: 0).whenComplete(() {
-      if (mounted) _ctrl.nextPage();
-    });
-  }
 
   void _finishOnce({Book? openBook}) {
     if (_finished || !mounted) return;
@@ -160,7 +130,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   Widget build(BuildContext context) {
     if (_openedBook != null) return const SizedBox.shrink();
     final palette = OnboardingPalette.of(context);
-    final isWelcome = _ctrl.currentPageIndex == 0;
     return PopScope(
       // The system back gesture and the Android back button step the flow
       // backwards. They never pop the route, so they cannot close the app or
@@ -180,7 +149,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             bottom: false,
             child: Column(
               children: [
-                _slot(!isWelcome, _topBar(context)),
+                _topBar(context),
                 Expanded(
                   child: KeyedSubtree(
                     key: const Key('onboarding-step-body'),
@@ -215,36 +184,13 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     ),
                   ),
                 ),
-                _slot(!isWelcome, _scanStatus(context)),
-                _slot(
-                  !isWelcome,
-                  _controls(context),
-                  alignment: Alignment.bottomCenter,
-                ),
+                _scanStatus(context),
+                _controls(context),
               ],
             ),
           ),
         ),
       ),
-    );
-  }
-
-  /// Keeps a stable widget type in the body column and animates the top bar
-  /// and action panel away on the welcome page, so the body height changes
-  /// smoothly instead of jumping when the step stack takes over.
-  Widget _slot(
-    bool visible,
-    Widget child, {
-    Alignment alignment = Alignment.topCenter,
-  }) {
-    final slot = visible ? SizedBox(child: child) : const SizedBox.shrink();
-    if (shouldReduceMotion(context)) return slot;
-    return AnimatedSize(
-      duration: motionDuration(context, const Duration(milliseconds: 220)),
-      curve: Curves.easeOutCubic,
-      alignment: alignment,
-      clipBehavior: Clip.hardEdge,
-      child: slot,
     );
   }
 
@@ -290,45 +236,33 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   // Page bodies
   // -------------------------------------------------------------------------
 
-  /// Welcome: one oversized hero shape behind the wordmark, tagline and a
-  /// full-width pill CTA anchored above the bottom safe area.
+  /// Off-white welcome: the wordmark starts centred, then rises to the
+  /// upper fifth with its tagline underneath, above the book illustration.
   Widget _welcomePage(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final duration = motionDuration(context, const Duration(milliseconds: 900));
+    final palette = OnboardingPalette.of(context);
     return ColoredBox(
-      color: scheme.surface,
+      color: palette.surface,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final heroSize = constraints.maxWidth * 1.25;
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              IgnorePointer(
-                child: OverflowBox(
-                  alignment: const Alignment(0, -0.08),
-                  minWidth: 0,
-                  minHeight: 0,
-                  maxWidth: heroSize,
-                  maxHeight: heroSize,
-                  child: SizedBox(
-                    width: heroSize,
-                    height: heroSize,
-                    child: BurrowHeroShape(
-                      key: const Key('welcome-hero-shape'),
-                      animate: widget.animateWelcomeShapes,
-                      morphProgress: widget.animateWelcomeShapes
-                          ? _welcomeMorph
-                          : null,
+          // Short or split-screen viewports scroll the welcome rather than
+          // clipping the wordmark under the fixed CTA panel.
+          final canvasHeight = math.max(constraints.maxHeight, 340.0);
+          return SingleChildScrollView(
+            child: SizedBox(
+              width: constraints.maxWidth,
+              height: canvasHeight,
+              child: Stack(
+                children: [
+                  TweenAnimationBuilder<AlignmentGeometry>(
+                    tween: Tween<AlignmentGeometry>(
+                      begin: Alignment.center,
+                      end: const Alignment(0, -0.6),
                     ),
-                  ),
-                ),
-              ),
-              Align(
-                alignment: const Alignment(0, -0.05),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 28),
+                    duration: duration,
+                    curve: Easing.emphasizedDecelerate,
+                    builder: (context, alignment, child) =>
+                        Align(alignment: alignment, child: child),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -341,48 +275,25 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                             height: 1.0,
                             fontWeight: FontWeight.w600,
                             letterSpacing: -0.5,
-                            color: scheme.onPrimaryContainer,
+                            color: palette.ink,
                           ),
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 14),
                         Text(
                           _subtitle(0),
                           textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.bodyLarge
-                              ?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                                fontSize: 18,
-                                height: 1.45,
-                              ),
+                          style: TextStyle(
+                            color: palette.muted,
+                            fontSize: 15,
+                            height: 1.45,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                ),
+                ],
               ),
-              Positioned(
-                left: 28,
-                right: 28,
-                bottom: 24 + bottomInset,
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: _tuckIn,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: scheme.primary,
-                      foregroundColor: scheme.onPrimary,
-                      minimumSize: const Size.fromHeight(56),
-                      textStyle: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      shape: const StadiumBorder(),
-                    ),
-                    child: const Text('Tuck in'),
-                  ),
-                ),
-              ),
-            ],
+            ),
           );
         },
       ),
