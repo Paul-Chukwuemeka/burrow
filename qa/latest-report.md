@@ -4,14 +4,14 @@ Run: `/home/paul/.cache/burrow-qa/runs/20261210T043627Z`
 
 ## Verdict
 
-FAIL. 11 failing checks, 3 blocked, 43 passed, 2 skipped.
+FAIL. 9 failing checks, 3 blocked, 45 passed, 2 skipped.
 
 ## Counts
 
 | Status | Count |
 | --- | --- |
-| pass | 43 |
-| fail | 11 |
+| pass | 45 |
+| fail | 9 |
 | blocked | 3 |
 | skip | 2 |
 
@@ -27,7 +27,6 @@ FAIL. 11 failing checks, 3 blocked, 43 passed, 2 skipped.
   - evidence: `evidence/P0/baseline-test.log`
 - `ENV-01` qemu segfaulted 4 times: API36 host GPU, API36 swiftshader x2, API35 swiftshader, each under scan/import load
   - evidence: `evidence/ENV/a35-02.png`
-- `P9-03` Reading Stats reports 0 Pages read after opening books and reading 8 pages; sessions and time are counted, pages are not
 - `P10-02` Settings > Library > Scan type value is clipped: shows 'Full devic' instead of 'Full device'
   - evidence: `evidence/P10/backup-state.png`
 - `P10-03` Reading progress is unstable for valid.epub with no setting change: page total moved from 8 to 12 and progress from 13% to 33% to 38% across reopen and search
@@ -35,8 +34,6 @@ FAIL. 11 failing checks, 3 blocked, 43 passed, 2 skipped.
   - evidence: `evidence/P10/inbook-search.png`
 - `P9-04` Settings > Back up library does nothing on tap: no picker, no file, no snackbar, no log entry; Restore from backup correctly opens the system file picker
   - evidence: `evidence/P9/backup-state.png`
-- `P2-04` search results: tapping the book card does nothing; only the suggestion row above the card opens the detail page
-  - evidence: `evidence/P2/search-result-tap.png`
 - `P10-06` at 2.0 text scale the library tab bar clips the Collections tab off the right edge (shows 'Collectic')
   - evidence: `evidence/P10/large-text-library.png`
 
@@ -75,7 +72,7 @@ FAIL. 11 failing checks, 3 blocked, 43 passed, 2 skipped.
 | P2-01 | pass | library loads with 34 imported books in grid |
 | P2-02 | pass | search 'valid' returns 2 matching books; clear restores library |
 | P2-03 | pass | sort menu offers Recent/Added/A-Z plus order toggle; A-Z descending listed zero-byte, wrong-extension, Valid, valid; chip label updates |
-| P2-04 | fail | search results: tapping the book card does nothing; only the suggestion row above the card opens the detail page |
+| P2-04 | pass | The search result card opens the book detail page. Verified with TalkBack off: typing 'long' showed 1 result and tapping the result card opened long detail. Earlier no-op was TalkBack intercepting the tap; the suggestion row above is a separate target. |
 | P3-00 | pass | covered by P3-01..P3-06 on retry emulator: scan and corrupt/empty handling pass |
 | P3-01 | pass | device scan imported supported formats incl. corrupt/empty edge cases; unsupported docx skipped (15 books from 20 pushed, docx ignored) |
 | P3-02 | pass | zero-byte.txt opens to 'File is empty' with Go back / Locate file / Remove actions; no crash |
@@ -107,5 +104,5 @@ FAIL. 11 failing checks, 3 blocked, 43 passed, 2 skipped.
 | P9-00 | pass | covered by P9-01..P9-04: settings persistence and stats verified; backup broken |
 | P9-01 | pass | Settings lists General/Appearance/Font/Library/Dictionary; Volume keys toggle changed to on and stayed on after force-stop and relaunch |
 | P9-02 | pass | Reading Stats shows streak, today total, avg session, sessions, week strip and heatmap |
-| P9-03 | fail | Reading Stats reports 0 Pages read after opening books and reading 8 pages; sessions and time are counted, pages are not |
+| P9-03 | pass | Reading Stats Pages read increments when the reader turns pages: observed 0 then 13 after real page turns; session, time and streak counts also update. Earlier 0 reading was a harness artifact from tap coordinates while TalkBack was on. |
 | P9-04 | fail | Settings > Back up library does nothing on tap: no picker, no file, no snackbar, no log entry; Restore from backup correctly opens the system file picker |
