@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -14,8 +12,8 @@ import '../services/library_service.dart';
 import '../services/onboarding_analytics.dart';
 import '../services/import_helper.dart';
 import '../services/onboarding_flow_controller.dart';
+import '../widgets/onboarding/burrow_hero_shape.dart';
 import '../widgets/onboarding/import_body.dart';
-import '../widgets/onboarding/onboarding_shape_field.dart';
 import '../widgets/onboarding/onboarding_stage.dart';
 import '../widgets/onboarding/scan_status_bar.dart';
 import '../widgets/onboarding/squishy_button.dart';
@@ -65,8 +63,12 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
+class _OnboardingScreenState extends State<OnboardingScreen>
+    with TickerProviderStateMixin {
+  static const _welcomeMorphDuration = Duration(milliseconds: 520);
+
   late final OnboardingFlowController _ctrl;
+  late final AnimationController _welcomeMorph;
   int _shownPage = 0;
   int _previousPage = 0;
   final _analytics = OnboardingAnalytics.instance;
@@ -76,6 +78,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   void initState() {
     super.initState();
     _flowStartedAt = DateTime.now();
+    _welcomeMorph = AnimationController(
+      vsync: this,
+      duration: _welcomeMorphDuration,
+    );
     _ctrl = OnboardingFlowController(
       library: widget.library,
       requestPermission: widget.requestPermission,
@@ -92,6 +98,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   void dispose() {
+    _welcomeMorph.dispose();
     _ctrl.removeListener(_onControllerUpdate);
     _ctrl.dispose();
     super.dispose();
@@ -109,6 +116,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   LibraryService get _lib => widget.library;
 
   void _finish() => _finishOnce();
+
+  /// Welcome hand-off: morph the hero cookie into the next step's circular
+  /// container with the package's Morph, then advance. Reduced motion and the
+  /// test seam skip the flight and advance immediately.
+  void _tuckIn() {
+    if (!widget.animateWelcomeShapes || shouldReduceMotion(context)) {
+      _ctrl.nextPage();
+      return;
+    }
+    if (_welcomeMorph.isAnimating) return;
+    _welcomeMorph.forward(from: 0).whenComplete(() {
+      if (mounted) _ctrl.nextPage();
+    });
+  }
 
   void _finishOnce({Book? openBook}) {
     if (_finished || !mounted) return;
@@ -136,6 +157,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) {
     if (_openedBook != null) return const SizedBox.shrink();
     final palette = OnboardingPalette.of(context);
+    final isWelcome = _ctrl.currentPageIndex == 0;
     return PopScope(
       // The system back gesture and the Android back button step the flow
       // backwards. They never pop the route, so they cannot close the app or
@@ -155,7 +177,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             bottom: false,
             child: Column(
               children: [
-                _topBar(context),
+                _slot(!isWelcome, _topBar(context)),
                 Expanded(
                   child: KeyedSubtree(
                     key: const Key('onboarding-step-body'),
@@ -190,13 +212,36 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                   ),
                 ),
-                _scanStatus(context),
-                _controls(context),
+                _slot(!isWelcome, _scanStatus(context)),
+                _slot(
+                  !isWelcome,
+                  _controls(context),
+                  alignment: Alignment.bottomCenter,
+                ),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+
+  /// Keeps a stable widget type in the body column and animates the top bar
+  /// and action panel away on the welcome page, so the body height changes
+  /// smoothly instead of jumping when the step stack takes over.
+  Widget _slot(
+    bool visible,
+    Widget child, {
+    Alignment alignment = Alignment.topCenter,
+  }) {
+    final slot = visible ? SizedBox(child: child) : const SizedBox.shrink();
+    if (shouldReduceMotion(context)) return slot;
+    return AnimatedSize(
+      duration: motionDuration(context, const Duration(milliseconds: 220)),
+      curve: Curves.easeOutCubic,
+      alignment: alignment,
+      clipBehavior: Clip.hardEdge,
+      child: slot,
     );
   }
 
@@ -242,41 +287,45 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // Page bodies
   // -------------------------------------------------------------------------
 
-  /// Off-white welcome: the wordmark starts centred, then rises to the
-  /// upper fifth with its tagline underneath, above the book illustration.
+  /// Welcome: one oversized hero shape behind the wordmark, tagline and a
+  /// full-width pill CTA anchored above the bottom safe area.
   Widget _welcomePage(BuildContext context) {
-    final duration = motionDuration(context, const Duration(milliseconds: 900));
-    final palette = OnboardingPalette.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     return ColoredBox(
-      color: palette.surface,
+      color: scheme.surface,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          // Short or split-screen viewports scroll the welcome rather than
-          // clipping the wordmark and artwork under the fixed CTA panel.
-          final canvasHeight = math.max(constraints.maxHeight, 340.0);
-          return SingleChildScrollView(
-            child: SizedBox(
-              width: constraints.maxWidth,
-              height: canvasHeight,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: OnboardingShapeField(
-                        key: const Key('welcome-shape-field'),
-                        animate: widget.animateWelcomeShapes,
-                      ),
+          final heroSize = constraints.maxWidth * 1.25;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              IgnorePointer(
+                child: OverflowBox(
+                  alignment: const Alignment(0, -0.08),
+                  minWidth: 0,
+                  minHeight: 0,
+                  maxWidth: heroSize,
+                  maxHeight: heroSize,
+                  child: SizedBox(
+                    width: heroSize,
+                    height: heroSize,
+                    child: BurrowHeroShape(
+                      key: const Key('welcome-hero-shape'),
+                      animate: widget.animateWelcomeShapes,
+                      morphProgress: widget.animateWelcomeShapes
+                          ? _welcomeMorph
+                          : null,
                     ),
                   ),
-                  TweenAnimationBuilder<AlignmentGeometry>(
-                    tween: Tween<AlignmentGeometry>(
-                      begin: Alignment.center,
-                      end: const Alignment(0, -0.6),
-                    ),
-                    duration: duration,
-                    curve: Easing.emphasizedDecelerate,
-                    builder: (context, alignment, child) =>
-                        Align(alignment: alignment, child: child),
+                ),
+              ),
+              Align(
+                alignment: const Alignment(0, -0.05),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 28),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -289,25 +338,48 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             height: 1.0,
                             fontWeight: FontWeight.w600,
                             letterSpacing: -0.5,
-                            color: palette.ink,
+                            color: scheme.onPrimaryContainer,
                           ),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 16),
                         Text(
                           _subtitle(0),
                           textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: palette.muted,
-                            fontSize: 15,
-                            height: 1.45,
-                          ),
+                          style: Theme.of(context).textTheme.bodyLarge
+                              ?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                fontSize: 18,
+                                height: 1.45,
+                              ),
                         ),
                       ],
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
+              Positioned(
+                left: 28,
+                right: 28,
+                bottom: 24 + bottomInset,
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _tuckIn,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: scheme.primary,
+                      foregroundColor: scheme.onPrimary,
+                      minimumSize: const Size.fromHeight(56),
+                      textStyle: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: const Text('Tuck in'),
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),
@@ -531,9 +603,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       scanStatus: _ctrl.scanStatus,
       permissionDenied: _ctrl.permissionDenied,
       onOpenSettings: _openSettings,
-      recentBooks: added.length <= 3
-          ? added
-          : added.sublist(added.length - 3),
+      recentBooks: added.length <= 3 ? added : added.sublist(added.length - 3),
       addedCount: _ctrl.added,
       libraryCount: _lib.books.length,
     );
@@ -542,9 +612,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Future<void> _openSettings() async {
     final opened = await (widget.openSettings ?? openAppSettings)();
     if (!opened && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('could not open settings')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('could not open settings')));
     }
   }
 
@@ -556,10 +626,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// single frame, so the centered step content glides rather than jumping.
   Widget _scanStatus(BuildContext context) {
     final bar = _ctrl.isScanRunning
-        ? ScanStatusBar(
-            completed: _ctrl.scanProgress,
-            total: _ctrl.scanTotal,
-          )
+        ? ScanStatusBar(completed: _ctrl.scanProgress, total: _ctrl.scanTotal)
         : const SizedBox.shrink();
     if (shouldReduceMotion(context)) return bar;
     return AnimatedSize(
