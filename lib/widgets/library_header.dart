@@ -113,9 +113,9 @@ class BurrowHeader extends StatelessWidget {
           ? TabBar(
               onTap: (i) => onTabChanged(LibraryTab.values[i]),
               tabs: const [
-                Tab(text: 'Books'),
-                Tab(text: 'Authors'),
-                Tab(text: 'Collections'),
+                Tab(child: _AdaptiveTabLabel('Books')),
+                Tab(child: _AdaptiveTabLabel('Authors')),
+                Tab(child: _AdaptiveTabLabel('Collections')),
               ],
               labelColor: scheme.primary,
               unselectedLabelColor: scheme.onSurfaceVariant,
@@ -177,6 +177,26 @@ class FabMenuItem extends StatelessWidget {
         extendedPadding: const EdgeInsetsDirectional.only(start: 18, end: 20),
         shape: const StadiumBorder(),
       ),
+    );
+  }
+}
+
+/// A tab label that keeps every character visible at large text scales.
+///
+/// The three library tabs split the bar into equal thirds. At a 2.0 text
+/// scale "Collections" is wider than its third, so the bar faded the last
+/// letters. Shrinking to fit only kicks in when the label would overflow, so
+/// normal scales keep the full size.
+class _AdaptiveTabLabel extends StatelessWidget {
+  const _AdaptiveTabLabel(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(label, maxLines: 1, softWrap: false),
     );
   }
 }

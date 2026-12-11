@@ -467,10 +467,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   String _readySubtitle() {
     final added = _ctrl.added;
-    if (added == 0) return 'add a book whenever you like.';
-    return added == 1
-        ? '1 book is waiting for you.'
-        : '$added books are waiting for you.';
+    if (added > 0) {
+      return added == 1
+          ? '1 book is waiting for you.'
+          : '$added books are waiting for you.';
+    }
+    final total = _lib.books.length;
+    if (total == 0) return 'add a book whenever you like.';
+    return total == 1
+        ? '1 book is in your library.'
+        : '$total books are in your library.';
   }
 
   Widget _deniedHint(BuildContext context) {
@@ -513,15 +519,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Widget _importBody(BuildContext context) {
-    final books = _lib.books;
+    final added = _ctrl.addedBooks;
     return ImportBody(
       scanStatus: _ctrl.scanStatus,
       permissionDenied: _ctrl.permissionDenied,
       onOpenSettings: _openSettings,
-      recentBooks: books.length <= 3
-          ? books
-          : books.sublist(books.length - 3),
+      recentBooks: added.length <= 3
+          ? added
+          : added.sublist(added.length - 3),
       addedCount: _ctrl.added,
+      libraryCount: _lib.books.length,
     );
   }
 

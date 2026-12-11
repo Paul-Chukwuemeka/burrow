@@ -463,7 +463,14 @@ class ReaderScreenState extends State<ReaderScreen>
     } catch (e) {
       if (!mounted) return;
       debugPrint('Failed to open document: $e');
-      setState(() => _error = 'Could not open this document');
+      final text = e.toString();
+      final missing = text.contains('No such file') ||
+          text.contains('os error 2') ||
+          text.contains('File not found');
+      setState(
+        () => _error =
+            missing ? 'File not found' : 'Could not open this document',
+      );
     }
   }
 
@@ -4828,6 +4835,36 @@ class _SelectionHandlePainter extends CustomPainter {
       color != oldDelegate.color;
 }
 
+/// Turns a raw engine failure into a sentence a reader can act on.
+///
+/// The engine messages are terse and sometimes name internals. Known failures
+/// get plain copy; anything else falls back to one generic sentence and the
+/// file path stays visible on screen so support can still identify the file.
+String readerErrorDetail(String message) {
+  final raw = message.toLowerCase();
+  if (raw.contains('not a valid epub')) {
+    return 'This EPUB file is damaged or is not a valid EPUB.';
+  }
+  if (raw.contains('file is empty')) {
+    return 'This file is empty.';
+  }
+  if (raw.contains('file not found') ||
+      raw.contains('no such file') ||
+      raw.contains('os error 2')) {
+    return "Burrow can't find this file. It may have been moved or deleted.";
+  }
+  if (raw.contains('no pages found in comic')) {
+    return 'This comic has no readable pages.';
+  }
+  if (raw.contains('too large')) {
+    return 'This file is too large to open.';
+  }
+  if (raw.contains('password') || raw.contains('encrypted')) {
+    return 'This file is password-protected or encrypted.';
+  }
+  return 'Burrow could not open this file.';
+}
+
 class _ErrorView extends StatelessWidget {
   const _ErrorView({
     required this.message,
@@ -4863,38 +4900,185 @@ class _ErrorView extends StatelessWidget {
     }
   }
 
-  Future<void> _remove(BuildContext context) async {
-    await library.deleteBookWithFile(book.id);
+  Future<void> _remove(BuildContext context, {required bool deleteFile}) async {
+    await library.deleteBookWithFile(book.id, deleteFile: deleteFile);
     if (context.mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _confirmRemove(BuildContext context) async {
+    final scheme = Theme.of(context).colorScheme;
+    final count = await library.countHighlightsForBook(book.id);
+    if (!context.mounted) return;
+    var deleteFile = false;
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
+          minimum: const EdgeInsets.only(bottom: 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+                child: Text(
+                  'Remove "${book.displayTitle}"?',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'This removes the book from your library.',
+                    style: TextStyle(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ),
+              if (count > 0)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Also deletes $count highlight${count == 1 ? '' : 's'}.',
+                      style: TextStyle(
+                        color: scheme.onSurfaceVariant,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ),
+              CheckboxListTile(
+                value: deleteFile,
+                onChanged: (v) => setSheetState(() => deleteFile = v ?? false),
+                title: const Text('Also delete file from disk'),
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(sheetContext),
+                        child: const Text('Cancel'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: scheme.errorContainer,
+                          foregroundColor: scheme.onErrorContainer,
+                        ),
+                        onPressed: () async {
+                          Navigator.pop(sheetContext);
+                          await _remove(context, deleteFile: deleteFile);
+                        },
+                        child: const Text('Remove'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.error_outline, size: 48),
-          const SizedBox(height: 12),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Text(message, textAlign: TextAlign.center),
+    final scheme = Theme.of(context).colorScheme;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Icon(
+                    Icons.error_outline_rounded,
+                    size: 48,
+                    color: scheme.error,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  "Couldn't open this book",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  book.displayTitle,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  readerErrorDetail(message),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.4,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  book.path,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: scheme.onSurfaceVariant.withValues(alpha: 0.75),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                FilledButton.icon(
+                  onPressed: () => _locate(context),
+                  icon: const Icon(Icons.folder_open_rounded, size: 20),
+                  label: const Text('Find the file'),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Go back'),
+                ),
+                const SizedBox(height: 24),
+                TextButton(
+                  onPressed: () => _confirmRemove(context),
+                  style: TextButton.styleFrom(foregroundColor: scheme.error),
+                  child: const Text('Remove from library'),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 16),
-          OutlinedButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Go back'),
-          ),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: () => _locate(context),
-            child: const Text('Locate file'),
-          ),
-          TextButton(
-            onPressed: () => _remove(context),
-            child: const Text('Remove'),
-          ),
-        ],
+        ),
       ),
     );
   }

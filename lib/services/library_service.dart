@@ -990,8 +990,9 @@ class LibraryService extends ChangeNotifier {
         }
 
         completed++;
-        if (pendingWrites.length >= 25)
+        if (pendingWrites.length >= 25) {
           await _flushMetadataWrites(pendingWrites);
+        }
 
         // Throttle UI rebuilds to a few per second during batch imports.
         final now = DateTime.now();

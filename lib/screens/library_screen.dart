@@ -509,8 +509,9 @@ class _LibraryScreenState extends State<LibraryScreen>
       if (widget.library.isMissing(b.id)) return false;
       // Folder scan type scopes the library to the remembered folder.
       if (folderScope != null && !b.path.startsWith(folderScope)) return false;
-      if (_formatFilters.isNotEmpty && !_formatFilters.contains(b.format))
+      if (_formatFilters.isNotEmpty && !_formatFilters.contains(b.format)) {
         return false;
+      }
       switch (_statusFilter) {
         case _ReadingStatus.all:
           break;

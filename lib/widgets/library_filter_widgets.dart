@@ -14,7 +14,7 @@ import 'pill_chip.dart';
 enum ReadingStatus { all, reading, finished, new_ }
 
 class SearchField extends StatelessWidget {
-  const SearchField({required this.controller, required this.onChanged});
+  const SearchField({super.key, required this.controller, required this.onChanged});
 
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
@@ -64,7 +64,7 @@ class SearchField extends StatelessWidget {
 }
 
 class FilterSheet extends StatefulWidget {
-  const FilterSheet({
+  const FilterSheet({super.key, 
     required this.statusFilter,
     required this.genreFilter,
     required this.seriesFilter,
@@ -460,7 +460,7 @@ class _RenderMeasuredClamp extends RenderProxyBox {
 }
 
 class FilterSection extends StatelessWidget {
-  const FilterSection({required this.label, required this.child});
+  const FilterSection({super.key, required this.label, required this.child});
 
   final String label;
   final Widget child;
