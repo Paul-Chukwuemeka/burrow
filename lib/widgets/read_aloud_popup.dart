@@ -387,6 +387,7 @@ class _OptionCard<T> extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.selected,
+    this.showSelection = true,
     required this.onTap,
   });
 
@@ -394,6 +395,9 @@ class _OptionCard<T> extends StatelessWidget {
   final String label;
   final IconData icon;
   final bool selected;
+
+  /// Undownloaded voices are not yet selectable, so they show no radio.
+  final bool showSelection;
   final VoidCallback onTap;
 
   @override
@@ -452,25 +456,29 @@ class _OptionCard<T> extends StatelessWidget {
                   child: SizedBox(
                     width: 20,
                     height: 20,
-                    child: FittedBox(
-                      fit: BoxFit.contain,
-                      child: RadioTheme(
-                        data: RadioThemeData(
-                          fillColor: WidgetStateProperty.resolveWith((states) {
-                            if (states.contains(WidgetState.selected)) {
-                              return scheme.onSecondaryContainer;
-                            }
-                            return scheme.onSurfaceVariant;
-                          }),
-                        ),
-                        child: Radio<T>(
-                          value: value,
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      ),
-                    ),
+                    child: showSelection
+                        ? FittedBox(
+                            fit: BoxFit.contain,
+                            child: RadioTheme(
+                              data: RadioThemeData(
+                                fillColor: WidgetStateProperty.resolveWith((
+                                  states,
+                                ) {
+                                  if (states.contains(WidgetState.selected)) {
+                                    return scheme.onSecondaryContainer;
+                                  }
+                                  return scheme.onSurfaceVariant;
+                                }),
+                              ),
+                              child: Radio<T>(
+                                value: value,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
                   ),
                 ),
               ],
@@ -507,7 +515,8 @@ class _VoiceRow extends StatelessWidget {
             icon: voice.engine == ReadAloudEngineKind.neural
                 ? Icons.graphic_eq_outlined
                 : Icons.volume_up_outlined,
-            selected: selected,
+            selected: selected && onDownload == null,
+            showSelection: onDownload == null,
             onTap: onTap,
           ),
         ),
