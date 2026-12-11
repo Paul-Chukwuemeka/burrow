@@ -68,20 +68,21 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   static const _welcomeMorphDuration = Duration(milliseconds: 520);
 
   late final OnboardingFlowController _ctrl;
-  late final AnimationController _welcomeMorph;
+  AnimationController? _welcomeMorphController;
   int _shownPage = 0;
   int _previousPage = 0;
   final _analytics = OnboardingAnalytics.instance;
   DateTime? _flowStartedAt;
 
+  /// Lazy so a hot reload that adds this field still works, because
+  /// [initState] is not called again on an existing state object.
+  AnimationController get _welcomeMorph => _welcomeMorphController ??=
+      AnimationController(vsync: this, duration: _welcomeMorphDuration);
+
   @override
   void initState() {
     super.initState();
     _flowStartedAt = DateTime.now();
-    _welcomeMorph = AnimationController(
-      vsync: this,
-      duration: _welcomeMorphDuration,
-    );
     _ctrl = OnboardingFlowController(
       library: widget.library,
       requestPermission: widget.requestPermission,
@@ -98,7 +99,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
   @override
   void dispose() {
-    _welcomeMorph.dispose();
+    _welcomeMorphController?.dispose();
     _ctrl.removeListener(_onControllerUpdate);
     _ctrl.dispose();
     super.dispose();
