@@ -64,7 +64,7 @@ FAIL. 7 failing checks, 3 blocked, 47 passed, 2 skipped.
 | P10-04 | pass | release cold start TotalTime 1252/896/859 ms over three force-stop launches; under the 2.5 s budget |
 | P10-05 | pass | memory over 10 open/close book cycles: PSS 88.0 to 110.3 MB, growth 11.5 percent, plateaus after 5 cycles; within 20 percent and 400 MB budgets |
 | P10-06 | pass | At 2.0 text scale the Books, Authors and Collections tabs all render in full. Fixed in 1310519 by shrinking each tab label to fit its third only when it would overflow. |
-| P10-07 | pass | settings screen reflows at 2.0 text scale without clipping; rows grow and wrap |
+| P10-07 | pass | New finding during the large-text pass: Text size value wrapped onto two lines and clipped at 2.0 scale inside a fixed 44px box. Fixed in e6f2119 by using a minimum width instead, so '100%' stays on one line. |
 | P2-01 | pass | library loads with 34 imported books in grid |
 | P2-02 | pass | search 'valid' returns 2 matching books; clear restores library |
 | P2-03 | pass | sort menu offers Recent/Added/A-Z plus order toggle; A-Z descending listed zero-byte, wrong-extension, Valid, valid; chip label updates |
