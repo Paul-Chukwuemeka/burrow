@@ -15,7 +15,7 @@ import 'dart:io';
 import 'package:archive/archive_io.dart';
 
 Future<void> main(List<String> args) async {
-  if (args.length < 1) {
+  if (args.isEmpty) {
     stderr.writeln('usage: dart run tool/xz_decode_check.dart <in.xz>');
     return;
   }

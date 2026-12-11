@@ -136,7 +136,7 @@ class MetadataApiService {
         return chunks.expand((c) => c).toList();
       }
 
-      return read().timeout(_coverTimeout);
+      return await read().timeout(_coverTimeout);
     } catch (e) {
       debugPrint('MetadataApiService: cover download failed: $e');
       return null;
