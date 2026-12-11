@@ -545,15 +545,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       })
                     : null,
               ),
-              SizedBox(
-                width: 44,
-                child: Text(
-                  '${(_s.uiTextScale * 100).round()}%',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: scheme.onSurfaceVariant,
+              // A minimum width keeps the stepper from shifting between 2 and
+              // 3 digit values, but the label may grow: a fixed 44px box
+              // wrapped "100%" onto two lines at large accessibility scales.
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 44),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    '${(_s.uiTextScale * 100).round()}%',
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    textAlign: TextAlign.center,
                   ),
-                  textAlign: TextAlign.center,
                 ),
               ),
               IconButton(
