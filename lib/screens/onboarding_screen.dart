@@ -14,8 +14,8 @@ import '../services/library_service.dart';
 import '../services/onboarding_analytics.dart';
 import '../services/import_helper.dart';
 import '../services/onboarding_flow_controller.dart';
-import '../widgets/onboarding/book_stack_illustration.dart';
 import '../widgets/onboarding/import_body.dart';
+import '../widgets/onboarding/onboarding_shape_field.dart';
 import '../widgets/onboarding/onboarding_stage.dart';
 import '../widgets/onboarding/scan_status_bar.dart';
 import '../widgets/onboarding/squishy_button.dart';
@@ -40,6 +40,7 @@ class OnboardingScreen extends StatefulWidget {
     this.pickFile,
     this.importPaths,
     this.openSettings,
+    this.animateWelcomeShapes = true,
   });
 
   final LibraryService library;
@@ -55,6 +56,10 @@ class OnboardingScreen extends StatefulWidget {
 
   /// Opens the OS settings screen for the denied storage permission.
   final Future<bool> Function()? openSettings;
+
+  /// Test/injection override. Widget tests pass false so the welcome shape
+  /// field does not keep `pumpAndSettle` waiting on its endless drift loop.
+  final bool animateWelcomeShapes;
 
   @override
   State<OnboardingScreen> createState() => _OnboardingScreenState();
@@ -255,6 +260,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               height: canvasHeight,
               child: Stack(
                 children: [
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: OnboardingShapeField(
+                        key: const Key('welcome-shape-field'),
+                        animate: widget.animateWelcomeShapes,
+                      ),
+                    ),
+                  ),
                   TweenAnimationBuilder<AlignmentGeometry>(
                     tween: Tween<AlignmentGeometry>(
                       begin: Alignment.center,
@@ -290,12 +303,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                  const Align(
-                    alignment: Alignment(0, 0.22),
-                    child: BookStackIllustration(
-                      key: Key('welcome-illustration'),
                     ),
                   ),
                 ],
