@@ -266,8 +266,16 @@ class _FittedTitle extends StatelessWidget {
       maxLines: 3,
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: constraints.maxWidth);
+    // The author line sits under the title when the box is tall enough, and
+    // it takes real height. Checking the title alone let the pair overflow
+    // the cover bottom by a few pixels on small fan-sized covers.
+    final authorExtent =
+        author.isNotEmpty && constraints.maxHeight > 40
+        ? fontSize * 0.58 + 4
+        : 0.0;
     final fits =
-        painter.height <= constraints.maxHeight && !painter.didExceedMaxLines;
+        painter.height + authorExtent <= constraints.maxHeight &&
+        !painter.didExceedMaxLines;
     painter.dispose();
     return fits;
   }
