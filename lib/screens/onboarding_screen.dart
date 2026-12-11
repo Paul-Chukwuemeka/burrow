@@ -126,6 +126,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       return;
     }
     if (_welcomeMorph.isAnimating) return;
+    // TODO(onboarding): replace this approximate ring hand-off with a shared
+    // element flight once the permission step exposes its own container.
     _welcomeMorph.forward(from: 0).whenComplete(() {
       if (mounted) _ctrl.nextPage();
     });
