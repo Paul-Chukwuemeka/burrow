@@ -45,10 +45,11 @@ abstract final class DictionaryRouter {
     }
 
     // Awaited so callers (Settings) can refresh after the user closes the
-    // sheet; the toolbar calls resolve() unawaited.
+    // popup; the toolbar calls resolve() unawaited.
     await DictionaryPickerSheet.show(
       context,
       word: word,
+      selected: def,
       theme: theme,
       apps: apps,
       onSetDefault: (v) {
@@ -81,7 +82,10 @@ abstract final class DictionaryRouter {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: theme.background,
-        title: Text('Download dictionary?', style: TextStyle(color: theme.text)),
+        title: Text(
+          'Download dictionary?',
+          style: TextStyle(color: theme.text),
+        ),
         content: Text(
           'The offline dictionary (~50 MB) is needed to look up word '
           'definitions.\n\nDownload now?',
