@@ -323,6 +323,95 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
   }
 
+  /// Builds the scan-type row.
+  ///
+  /// Below roughly a 1.35x text scale the dropdown fits beside the label as a
+  /// [ListTile] trailing control. At larger accessibility scales its natural
+  /// width plus the icon and label no longer fit on one row, and ListTile
+  /// refuses a trailing widget that wide. In that case the dropdown moves to
+  /// its own line so the label keeps its full size and every letter shows.
+  Widget _scanTypeTile(ColorScheme scheme) {
+    final stacked = MediaQuery.textScalerOf(context).scale(14) > 19;
+    final subtitle = switch (_s.scanMode) {
+      ScanMode.device => null,
+      ScanMode.folder => Text(
+        _s.scanFolder.isEmpty
+            ? 'Scan a single folder you pick'
+            : 'Scanning: ${_s.scanFolder.split('/').last}',
+        style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+      ),
+    };
+    final dropdown = DropdownMenu<ScanMode>(
+      initialSelection: _s.scanMode,
+      // No fixed width: the field sizes to its widest entry, so a large text
+      // scale grows it instead of clipping the label.
+      dropdownMenuEntries: [
+        for (final m in ScanMode.values)
+          DropdownMenuEntry(
+            value: m,
+            label: switch (m) {
+              ScanMode.device => 'Full device',
+              ScanMode.folder => 'Single folder',
+            },
+          ),
+      ],
+      onSelected: (v) {
+        if (v == null) return;
+        // Folder scope needs a folder: prompt immediately, keep the old mode
+        // if the user cancels the picker.
+        if (v == ScanMode.folder) {
+          _chooseScanFolder();
+        } else {
+          _update(() => _s.scanMode = v);
+        }
+      },
+    );
+
+    if (!stacked) {
+      return ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(
+          Icons.travel_explore_outlined,
+          color: scheme.onSurfaceVariant,
+        ),
+        title: const Text('Scan type', softWrap: false),
+        subtitle: subtitle,
+        trailing: dropdown,
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.travel_explore_outlined,
+                color: scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 16),
+              const Expanded(
+                child: Text('Scan type', softWrap: false),
+              ),
+            ],
+          ),
+          if (subtitle != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 40, top: 4),
+              child: subtitle,
+            ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 40),
+            child: dropdown,
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _startDictDownload() async {
     if (_dictDownloading) return;
     setState(() {
@@ -492,47 +581,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: 24),
           _sectionHeader('Library'),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(
-              Icons.travel_explore_outlined,
-              color: scheme.onSurfaceVariant,
-            ),
-            title: const Text('Scan type', softWrap: false),
-            subtitle: switch (_s.scanMode) {
-              ScanMode.device => null,
-              ScanMode.folder => Text(
-                _s.scanFolder.isEmpty
-                    ? 'Scan a single folder you pick'
-                    : 'Scanning: ${_s.scanFolder.split('/').last}',
-                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-              ),
-            },
-            trailing: DropdownMenu<ScanMode>(
-              initialSelection: _s.scanMode,
-              width: 150,
-              dropdownMenuEntries: [
-                for (final m in ScanMode.values)
-                  DropdownMenuEntry(
-                    value: m,
-                    label: switch (m) {
-                      ScanMode.device => 'Full device',
-                      ScanMode.folder => 'Single folder',
-                    },
-                  ),
-              ],
-              onSelected: (v) {
-                if (v == null) return;
-                // Folder scope needs a folder: prompt immediately, keep the
-                // old mode if the user cancels the picker.
-                if (v == ScanMode.folder) {
-                  _chooseScanFolder();
-                } else {
-                  _update(() => _s.scanMode = v);
-                }
-              },
-            ),
-          ),
+          _scanTypeTile(scheme),
           const SizedBox(height: 24),
           _sectionHeader('Dictionary'),
           ListTile(
