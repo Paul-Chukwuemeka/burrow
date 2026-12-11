@@ -4,14 +4,14 @@ Run: `/home/paul/.cache/burrow-qa/runs/20261210T043627Z`
 
 ## Verdict
 
-FAIL. 7 failing checks, 3 blocked, 47 passed, 2 skipped.
+FAIL. 6 failing checks, 3 blocked, 48 passed, 2 skipped.
 
 ## Counts
 
 | Status | Count |
 | --- | --- |
-| pass | 47 |
-| fail | 7 |
+| pass | 48 |
+| fail | 6 |
 | blocked | 3 |
 | skip | 2 |
 
@@ -21,8 +21,6 @@ FAIL. 7 failing checks, 3 blocked, 47 passed, 2 skipped.
   - evidence: `evidence/P0/analyze.log`
 - `P0-02` flutter test: 14 failures across 5 files
   - evidence: `evidence/P0/flutter_test.log`
-- `P1-09` step 4 says '0 books added to your library' while 34 books are in the library; count comes from last scan, not library
-  - evidence: `evidence/P1/library-02.png`
 - `P0-04` clean worktree at e15f95f runs 32 failing tests without the local test edits
   - evidence: `evidence/P0/baseline-test.log`
 - `ENV-01` qemu segfaulted 4 times: API36 host GPU, API36 swiftshader x2, API35 swiftshader, each under scan/import load
@@ -56,7 +54,7 @@ FAIL. 7 failing checks, 3 blocked, 47 passed, 2 skipped.
 | P1-06 | pass | scan found 34 of 35 files; unsupported docx correctly ignored |
 | P1-07 | skip | set-up-later path not exercised in this run |
 | P1-08 | pass | emulator crash mid-onboarding: books persisted, onboarding restarted, no broken state |
-| P1-09 | fail | step 4 says '0 books added to your library' while 34 books are in the library; count comes from last scan, not library |
+| P1-09 | pass | After a rescan that finds no new files, the finish screen says 'No new books found. 19 books in your library.' and the subtitle says '19 books are in your library.' instead of claiming 0 were added. Fixed in the onboarding import body: added books are tracked separately, and the zero case reports the library total. |
 | P10-00 | pass | covered by P10-01..P10-07: cold start, memory, accessibility, large text verified |
 | P10-01 | pass | TalkBack pass on launch, library, settings and reader: every control exposes a content-desc label and role; header buttons measure 126 px (about 46 dp) at this density |
 | P10-02 | pass | At 2.0 text scale the scan type control moves under the label and renders 'Full device' in full. Fixed in 1310519 by removing the fixed 150px dropdown width and stacking the control when the scale makes one row too wide. |
