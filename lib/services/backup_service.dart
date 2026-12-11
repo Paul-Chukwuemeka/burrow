@@ -198,6 +198,48 @@ const List<String> backupPreferenceKeys = [
   'burrow.onboarding.complete.v1',
 ];
 
+/// Encodes a preference with its type, because the manifest stores strings.
+///
+/// Plain strings stay untagged so older backups and readers keep working.
+/// `getString` throws when the value is a bool or a list, which is what broke
+/// every backup once onboarding had recorded its completion flag.
+String? encodeBackupPreference(SharedPreferences prefs, String key) {
+  final value = prefs.get(key);
+  return switch (value) {
+    null => null,
+    bool v => 'bool:$v',
+    int v => 'int:$v',
+    double v => 'double:$v',
+    List<String> v => 'list:${jsonEncode(v)}',
+    String v => v,
+    _ => null,
+  };
+}
+
+/// Writes one manifest preference back with the type it was captured with.
+Future<void> applyBackupPreference(
+  SharedPreferences prefs,
+  String key,
+  String value,
+) async {
+  if (value.startsWith('bool:')) {
+    await prefs.setBool(key, value.substring(5) == 'true');
+  } else if (value.startsWith('int:')) {
+    final parsed = int.tryParse(value.substring(4));
+    if (parsed != null) await prefs.setInt(key, parsed);
+  } else if (value.startsWith('double:')) {
+    final parsed = double.tryParse(value.substring(7));
+    if (parsed != null) await prefs.setDouble(key, parsed);
+  } else if (value.startsWith('list:')) {
+    final decoded = jsonDecode(value.substring(5));
+    if (decoded is List) {
+      await prefs.setStringList(key, decoded.cast<String>());
+    }
+  } else {
+    await prefs.setString(key, value);
+  }
+}
+
 /// A captured backup: the manifest plus cover bytes keyed `<bookId>.<ext>`.
 class BackupArchive {
   const BackupArchive({required this.manifest, required this.covers});
@@ -247,7 +289,7 @@ Future<BackupArchive> captureBackup({
 
   final capturedPrefs = <String, String>{};
   for (final key in backupPreferenceKeys) {
-    final value = prefs.getString(key);
+    final value = encodeBackupPreference(prefs, key);
     if (value != null) capturedPrefs[key] = value;
   }
 
@@ -626,7 +668,7 @@ Future<BackupImportResult> applyBackupMerge({
   });
 
   for (final entry in plan.prefsToApply.entries) {
-    await prefs.setString(entry.key, entry.value);
+    await applyBackupPreference(prefs, entry.key, entry.value);
   }
 
   return BackupImportResult(
@@ -678,7 +720,7 @@ Future<LocalBackupState> readLocalBackupState({
 }) async {
   final localPrefs = <String, String>{};
   for (final key in backupPreferenceKeys) {
-    final value = prefs.getString(key);
+    final value = encodeBackupPreference(prefs, key);
     if (value != null) localPrefs[key] = value;
   }
 

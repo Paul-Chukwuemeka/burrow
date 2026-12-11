@@ -98,7 +98,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
       if (!mounted) return;
       BurrowToast.show(context, 'Backup ready');
-    } catch (_) {
+    } catch (e, stack) {
+      debugPrint('Backup failed: $e\n$stack');
       if (!mounted) return;
       BurrowToast.show(
         context,
