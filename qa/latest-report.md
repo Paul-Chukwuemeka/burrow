@@ -4,14 +4,14 @@ Run: `/home/paul/.cache/burrow-qa/runs/20261210T043627Z`
 
 ## Verdict
 
-FAIL. 9 failing checks, 3 blocked, 45 passed, 2 skipped.
+FAIL. 7 failing checks, 3 blocked, 47 passed, 2 skipped.
 
 ## Counts
 
 | Status | Count |
 | --- | --- |
-| pass | 45 |
-| fail | 9 |
+| pass | 47 |
+| fail | 7 |
 | blocked | 3 |
 | skip | 2 |
 
@@ -27,15 +27,11 @@ FAIL. 9 failing checks, 3 blocked, 45 passed, 2 skipped.
   - evidence: `evidence/P0/baseline-test.log`
 - `ENV-01` qemu segfaulted 4 times: API36 host GPU, API36 swiftshader x2, API35 swiftshader, each under scan/import load
   - evidence: `evidence/ENV/a35-02.png`
-- `P10-02` Settings > Library > Scan type value is clipped: shows 'Full devic' instead of 'Full device'
-  - evidence: `evidence/P10/backup-state.png`
 - `P10-03` Reading progress is unstable for valid.epub with no setting change: page total moved from 8 to 12 and progress from 13% to 33% to 38% across reopen and search
   - evidence: `evidence/P10/reader-epub.png`
   - evidence: `evidence/P10/inbook-search.png`
 - `P9-04` Settings > Back up library does nothing on tap: no picker, no file, no snackbar, no log entry; Restore from backup correctly opens the system file picker
   - evidence: `evidence/P9/backup-state.png`
-- `P10-06` at 2.0 text scale the library tab bar clips the Collections tab off the right edge (shows 'Collectic')
-  - evidence: `evidence/P10/large-text-library.png`
 
 ## Blocked
 
@@ -63,11 +59,11 @@ FAIL. 9 failing checks, 3 blocked, 45 passed, 2 skipped.
 | P1-09 | fail | step 4 says '0 books added to your library' while 34 books are in the library; count comes from last scan, not library |
 | P10-00 | pass | covered by P10-01..P10-07: cold start, memory, accessibility, large text verified |
 | P10-01 | pass | TalkBack pass on launch, library, settings and reader: every control exposes a content-desc label and role; header buttons measure 126 px (about 46 dp) at this density |
-| P10-02 | fail | Settings > Library > Scan type value is clipped: shows 'Full devic' instead of 'Full device' |
+| P10-02 | pass | At 2.0 text scale the scan type control moves under the label and renders 'Full device' in full. Fixed in 1310519 by removing the fixed 150px dropdown width and stacking the control when the scale makes one row too wide. |
 | P10-03 | fail | Reading progress is unstable for valid.epub with no setting change: page total moved from 8 to 12 and progress from 13% to 33% to 38% across reopen and search |
 | P10-04 | pass | release cold start TotalTime 1252/896/859 ms over three force-stop launches; under the 2.5 s budget |
 | P10-05 | pass | memory over 10 open/close book cycles: PSS 88.0 to 110.3 MB, growth 11.5 percent, plateaus after 5 cycles; within 20 percent and 400 MB budgets |
-| P10-06 | fail | at 2.0 text scale the library tab bar clips the Collections tab off the right edge (shows 'Collectic') |
+| P10-06 | pass | At 2.0 text scale the Books, Authors and Collections tabs all render in full. Fixed in 1310519 by shrinking each tab label to fit its third only when it would overflow. |
 | P10-07 | pass | settings screen reflows at 2.0 text scale without clipping; rows grow and wrap |
 | P2-01 | pass | library loads with 34 imported books in grid |
 | P2-02 | pass | search 'valid' returns 2 matching books; clear restores library |
