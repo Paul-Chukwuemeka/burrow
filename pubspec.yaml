@@ -82,9 +82,6 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  assets:
-    - assets/onboarding_books.png
-
   shaders:
     - shaders/fab_blur.frag
 
