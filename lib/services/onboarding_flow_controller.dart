@@ -64,6 +64,10 @@ class OnboardingFlowController extends ChangeNotifier {
   List<String> scanPaths = const [];
   int added = 0;
   int failed = 0;
+
+  /// Books imported by the most recent scan or file pick. The finish screen
+  /// shows these covers, not the whole shelf, so the fan matches the count.
+  List<Book> addedBooks = const [];
   bool permissionGranted = false;
   bool permissionDenied = false;
   int scanProgress = 0;
@@ -166,6 +170,7 @@ class OnboardingFlowController extends ChangeNotifier {
     scanStatus = ScanStatus.done;
     scanPaths = paths;
     added = addedResult.length;
+    addedBooks = addedResult;
     failed = failedResult;
     notifyListeners();
     if (addedResult.isNotEmpty) return addedResult.first;
@@ -178,6 +183,11 @@ class OnboardingFlowController extends ChangeNotifier {
     scanStatus = ScanStatus.running;
     permissionDenied = false;
     _pendingScanKind = _ScanKind.none;
+    // Drop the previous run's result so a failed scan cannot show a stale
+    // "N books added" count.
+    added = 0;
+    addedBooks = const [];
+    failed = 0;
     scanProgress = 0;
     scanTotal = 0;
     notifyListeners();
@@ -200,6 +210,7 @@ class OnboardingFlowController extends ChangeNotifier {
       scanStatus = ScanStatus.done;
       scanPaths = paths;
       added = addedList.length;
+      addedBooks = addedList;
       failed = failedCount;
       scanProgress = 0;
       scanTotal = 0;
