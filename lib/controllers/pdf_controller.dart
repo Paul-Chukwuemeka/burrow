@@ -84,8 +84,4 @@ class PdfReaderController extends ChangeNotifier {
     if (pdfController.isReady) pdfController.goToPage(pageNumber: v);
   }
 
-  @override
-  void dispose() {
-    super.dispose();
-  }
 }

@@ -209,38 +209,53 @@ class AppDatabase extends _$AppDatabase {
         );
       }
       if (from < 3) {
-        if (!await hasColumn('books', 'description'))
+        if (!await hasColumn('books', 'description')) {
           await m.addColumn(books, books.description);
-        if (!await hasColumn('books', 'genre'))
+        }
+        if (!await hasColumn('books', 'genre')) {
           await m.addColumn(books, books.genre);
-        if (!await hasColumn('books', 'series_name'))
+        }
+        if (!await hasColumn('books', 'series_name')) {
           await m.addColumn(books, books.seriesName);
-        if (!await hasColumn('books', 'series_index'))
+        }
+        if (!await hasColumn('books', 'series_index')) {
           await m.addColumn(books, books.seriesIndex);
-        if (!await hasColumn('books', 'publisher'))
+        }
+        if (!await hasColumn('books', 'publisher')) {
           await m.addColumn(books, books.publisher);
-        if (!await hasColumn('books', 'isbn'))
+        }
+        if (!await hasColumn('books', 'isbn')) {
           await m.addColumn(books, books.isbn);
-        if (!await hasColumn('books', 'language'))
+        }
+        if (!await hasColumn('books', 'language')) {
           await m.addColumn(books, books.language);
-        if (!await hasColumn('books', 'review'))
+        }
+        if (!await hasColumn('books', 'review')) {
           await m.addColumn(books, books.review);
+        }
       }
       if (from < 4) {
-        if (!await hasColumn('books', 'annotation'))
+        if (!await hasColumn('books', 'annotation')) {
           await m.addColumn(books, books.annotation);
-        if (!await hasColumn('books', 'publication_date'))
+        }
+        if (!await hasColumn('books', 'publication_date')) {
           await m.addColumn(books, books.publicationDate);
-        if (!await hasColumn('books', 'rights'))
+        }
+        if (!await hasColumn('books', 'rights')) {
           await m.addColumn(books, books.rights);
-        if (!await hasColumn('books', 'type'))
+        }
+        if (!await hasColumn('books', 'type')) {
           await m.addColumn(books, books.type);
-        if (!await hasColumn('books', 'source'))
+        }
+        if (!await hasColumn('books', 'source')) {
           await m.addColumn(books, books.source);
-        if (!await hasColumn('books', 'title_sort'))
+        }
+        if (!await hasColumn('books', 'title_sort')) {
           await m.addColumn(books, books.titleSort);
-        if (!await hasColumn('books', 'author_sort'))
+        }
+        if (!await hasColumn('books', 'author_sort')) {
           await m.addColumn(books, books.authorSort);
+        }
       }
       if (from < 5) {
         if (!await hasColumn('books', 'metadata_complete')) {

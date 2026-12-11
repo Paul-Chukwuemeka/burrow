@@ -4,7 +4,7 @@ import '../db/database.dart' as db;
 import '../theme/burrow_tokens.dart';
 
 class SheetAction extends StatelessWidget {
-  const SheetAction({
+  const SheetAction({super.key, 
     required this.icon,
     required this.label,
     required this.iconColor,
@@ -67,7 +67,7 @@ class SheetAction extends StatelessWidget {
 }
 
 class DetailRow extends StatelessWidget {
-  const DetailRow({
+  const DetailRow({super.key, 
     required this.label,
     required this.value,
     this.isFile = false,
@@ -113,7 +113,7 @@ class DetailRow extends StatelessWidget {
 }
 
 class CollectionPickerTile extends StatefulWidget {
-  const CollectionPickerTile({
+  const CollectionPickerTile({super.key, 
     required this.collection,
     required this.isInCollection,
     required this.onToggle,

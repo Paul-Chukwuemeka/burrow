@@ -11,7 +11,7 @@ import 'linear_progress_indicator.dart';
 enum StatusType { scanning, importing, extracting, completed, failed }
 
 class BusyState extends StatelessWidget {
-  const BusyState();
+  const BusyState({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +34,7 @@ class BusyState extends StatelessWidget {
 }
 
 class NoResults extends StatelessWidget {
-  const NoResults();
+  const NoResults({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +77,7 @@ class NoResults extends StatelessWidget {
 }
 
 class EmptyState extends StatelessWidget {
-  const EmptyState({required this.onPickFile, required this.onScan});
+  const EmptyState({super.key, required this.onPickFile, required this.onScan});
 
   final VoidCallback onPickFile;
   final VoidCallback onScan;
@@ -147,7 +147,7 @@ class EmptyState extends StatelessWidget {
 }
 
 class EmptyTabState extends StatelessWidget {
-  const EmptyTabState({
+  const EmptyTabState({super.key, 
     required this.icon,
     required this.message,
     required this.detail,
@@ -185,7 +185,7 @@ class EmptyTabState extends StatelessWidget {
 }
 
 class StatusBanner extends StatelessWidget {
-  const StatusBanner({
+  const StatusBanner({super.key, 
     required this.status,
     required this.completed,
     required this.total,
@@ -333,7 +333,7 @@ class StatusBanner extends StatelessWidget {
 }
 
 class ContinueCard extends StatelessWidget {
-  const ContinueCard({required this.book, required this.onTap});
+  const ContinueCard({super.key, required this.book, required this.onTap});
 
   final Book book;
   final VoidCallback onTap;

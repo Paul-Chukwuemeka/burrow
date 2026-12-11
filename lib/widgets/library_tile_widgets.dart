@@ -8,7 +8,7 @@ import '../theme/component_tokens.dart';
 import 'book_card.dart';
 
 class AuthorTile extends StatelessWidget {
-  const AuthorTile({
+  const AuthorTile({super.key, 
     required this.name,
     required this.bookCount,
     required this.onTap,
@@ -90,7 +90,7 @@ class AuthorTile extends StatelessWidget {
 }
 
 class CollectionTile extends StatefulWidget {
-  const CollectionTile({
+  const CollectionTile({super.key, 
     required this.collection,
     required this.library,
     required this.onTap,
@@ -161,7 +161,7 @@ class CollectionTileState extends State<CollectionTile> {
 }
 
 class SmartGroupTile extends StatelessWidget {
-  const SmartGroupTile({
+  const SmartGroupTile({super.key, 
     required this.icon,
     required this.label,
     required this.count,

@@ -251,7 +251,7 @@ class ReadAloudPlayer extends ChangeNotifier {
     _unbind(_active);
     _primary.dispose();
     if (_fallback != null && !identical(_fallback, _primary)) {
-      _fallback!.dispose();
+      _fallback.dispose();
     }
     super.dispose();
   }

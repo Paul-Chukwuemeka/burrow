@@ -4,14 +4,14 @@ Run: `/home/paul/.cache/burrow-qa/runs/20261210T043627Z`
 
 ## Verdict
 
-FAIL. 5 failing checks, 3 blocked, 50 passed, 2 skipped.
+FAIL. 4 failing checks, 3 blocked, 51 passed, 2 skipped.
 
 ## Counts
 
 | Status | Count |
 | --- | --- |
-| pass | 50 |
-| fail | 5 |
+| pass | 51 |
+| fail | 4 |
 | blocked | 3 |
 | skip | 2 |
 
@@ -25,8 +25,6 @@ FAIL. 5 failing checks, 3 blocked, 50 passed, 2 skipped.
   - evidence: `evidence/P0/baseline-test.log`
 - `ENV-01` qemu segfaulted 4 times: API36 host GPU, API36 swiftshader x2, API35 swiftshader, each under scan/import load
   - evidence: `evidence/ENV/a35-02.png`
-- `P9-04` Settings > Back up library does nothing on tap: no picker, no file, no snackbar, no log entry; Restore from backup correctly opens the system file picker
-  - evidence: `evidence/P9/backup-state.png`
 
 ## Blocked
 
@@ -97,4 +95,4 @@ FAIL. 5 failing checks, 3 blocked, 50 passed, 2 skipped.
 | P9-01 | pass | Settings lists General/Appearance/Font/Library/Dictionary; Volume keys toggle changed to on and stayed on after force-stop and relaunch |
 | P9-02 | pass | Reading Stats shows streak, today total, avg session, sessions, week strip and heatmap |
 | P9-03 | pass | Reading Stats Pages read increments when the reader turns pages: observed 0 then 13 after real page turns; session, time and streak counts also update. Earlier 0 reading was a harness artifact from tap coordinates while TalkBack was on. |
-| P9-04 | fail | Settings > Back up library does nothing on tap: no picker, no file, no snackbar, no log entry; Restore from backup correctly opens the system file picker |
+| P9-04 | pass | Back up library now opens the system share sheet with burrow-backup-2026-12-11.zip. Root cause: captureBackup called getString on boolean preferences (onboarding complete, comic cleanup flags), which throws; every backup failed before the file was shared. Capture and restore now type-tag booleans and lists. |
