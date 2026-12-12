@@ -3238,6 +3238,9 @@ class ReaderScreenState extends State<ReaderScreen>
                 sliderMax: (itemCount - 1).clamp(0, 1 << 30),
                 sliderValue: _flatPage.clamp(0, itemCount - 1),
                 scrubberChapterStarts: _flatStart,
+                scrubberChapterTitles: _doc == null
+                    ? const <String>[]
+                    : [for (final c in _doc!.chapters) c.title],
                 scrubberBookPercent: _flatPageCount == 0
                     ? '-/-'
                     : '${((_flatPage + 1) / _flatPageCount * 100).round()}%',
@@ -3644,6 +3647,7 @@ class ReaderScreenState extends State<ReaderScreen>
     required int sliderValue,
     required ValueChanged<int> onSliderChanged,
     List<int> scrubberChapterStarts = const <int>[],
+    List<String> scrubberChapterTitles = const <String>[],
     String? scrubberBookPercent,
     String? scrubberSemanticLabel,
     int scrubberMin = 0,
@@ -3750,6 +3754,7 @@ class ReaderScreenState extends State<ReaderScreen>
                   sliderValue: sliderValue,
                   sliderMin: scrubberMin,
                   chapterStarts: scrubberChapterStarts,
+                  chapterTitles: scrubberChapterTitles,
                   semanticLabel: scrubberSemanticLabel,
                   semanticValueLabel: scrubberSemanticValueLabel,
                   onSliderChanged: onSliderChanged,
@@ -3973,6 +3978,7 @@ class ReaderScreenState extends State<ReaderScreen>
     required int sliderValue,
     required int sliderMin,
     required List<int> chapterStarts,
+    required List<String> chapterTitles,
     required String? semanticLabel,
     required String Function(int value)? semanticValueLabel,
     required ValueChanged<int> onSliderChanged,
@@ -3994,6 +4000,7 @@ class ReaderScreenState extends State<ReaderScreen>
           ringColor: scheme.surfaceContainerLow,
           onChanged: onSliderChanged,
           chapterStarts: chapterStarts,
+          chapterTitles: chapterTitles,
           semanticLabel: semanticLabel,
           min: sliderMin,
           semanticValueLabel: semanticValueLabel,

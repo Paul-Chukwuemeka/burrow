@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 /// A purpose-built page scrubber: a thick rounded book-progress track with a
-/// vertical pill handle and small dots at real chapter boundaries.
+/// vertical pill handle, a current-chapter band and sparse chapter stops.
 ///
 /// The value domain is the caller's: EPUB uses a 0-based flat page index,
 /// PDF and comics use a 1-based page number. Dragging previews locally;
@@ -18,6 +18,7 @@ class PageScrubber extends StatefulWidget {
     this.onChanged,
     this.min = 0,
     this.chapterStarts = const <int>[],
+    this.chapterTitles = const <String>[],
     this.semanticLabel,
     this.semanticValueLabel,
     this.height = 24,
@@ -35,6 +36,11 @@ class PageScrubber extends StatefulWidget {
   final ValueChanged<int>? onChanged;
   final int min;
   final List<int> chapterStarts;
+
+  /// Chapter titles aligned with [chapterStarts]. When provided, dragging
+  /// shows the title of the chapter under the handle.
+  final List<String> chapterTitles;
+
   final String? semanticLabel;
   final String Function(int value)? semanticValueLabel;
 
@@ -51,6 +57,9 @@ class _PageScrubberState extends State<PageScrubber> {
   int? _previewValue;
   int? _lastCommitted;
   int? _lastChapter;
+  DateTime? _lastHaptic;
+  OverlayEntry? _labelEntry;
+  String? _labelTitle;
 
   int get _displayValue => _previewValue ?? widget.value;
 
@@ -58,6 +67,16 @@ class _PageScrubberState extends State<PageScrubber> {
   void didUpdateWidget(covariant PageScrubber oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.value != widget.value) _lastCommitted = null;
+    if (oldWidget.chapterStarts != widget.chapterStarts ||
+        oldWidget.chapterTitles != widget.chapterTitles) {
+      _hideLabel();
+    }
+  }
+
+  @override
+  void dispose() {
+    _hideLabel();
+    super.dispose();
   }
 
   int _clampToDomain(int value) {
@@ -68,6 +87,88 @@ class _PageScrubberState extends State<PageScrubber> {
 
   String _valueLabel(int value) =>
       widget.semanticValueLabel?.call(value) ?? '${value + 1}';
+
+  ScrubberGeometry get _geometry =>
+      ScrubberGeometry(max: widget.max, chapterStarts: widget.chapterStarts);
+
+  String? _titleFor(int value) {
+    final titles = widget.chapterTitles;
+    if (titles.isEmpty) return null;
+    final index = _geometry.chapterIndexFor(value);
+    if (index < 0 || index >= titles.length) return null;
+    return titles[index];
+  }
+
+  void _showLabel(int value) {
+    final title = _titleFor(value);
+    if (title == null) return;
+    _labelTitle = title;
+    if (_labelEntry == null) {
+      final overlay = Overlay.of(context, rootOverlay: true);
+      _labelEntry = OverlayEntry(builder: _buildLabel);
+      overlay.insert(_labelEntry!);
+    } else {
+      _labelEntry!.markNeedsBuild();
+    }
+  }
+
+  void _hideLabel() {
+    _labelEntry?.remove();
+    _labelEntry = null;
+    _labelTitle = null;
+  }
+
+  Widget _buildLabel(BuildContext context) {
+    final box = _key.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return const SizedBox.shrink();
+    final origin = box.localToGlobal(Offset.zero);
+    final width = box.size.width;
+    final geometry = _geometry;
+    final handleX = width <= 0 || widget.max <= 0
+        ? width / 2
+        : (geometry.clampValue(_displayValue) / widget.max) * width;
+    final fraction = width <= 0 ? 0.5 : (handleX / width).clamp(0.0, 1.0);
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    return Positioned(
+      left: 0,
+      right: 0,
+      top: origin.dy - 44,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Align(
+          alignment: Alignment(fraction * 2 - 1, 0),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: screenWidth * 0.7),
+            child: Material(
+              color: widget.ringColor ?? widget.theme.chrome,
+              elevation: 3,
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                child: Text(
+                  _labelTitle ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0,
+                    color: widget.theme.text,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  int _chapterFor(int value) => _geometry.chapterIndexFor(value);
 
   void _commit(int value) {
     // A tap and the drag recognizer can both deliver pointer-up; commit once.
@@ -80,11 +181,7 @@ class _PageScrubberState extends State<PageScrubber> {
     final box = _key.currentContext?.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return null;
     final local = box.globalToLocal(globalPosition);
-    final geometry = ScrubberGeometry(
-      max: widget.max,
-      chapterStarts: widget.chapterStarts,
-    );
-    return _clampToDomain(geometry.valueAtOffset(local.dx, box.size.width));
+    return _clampToDomain(_geometry.valueAtOffset(local.dx, box.size.width));
   }
 
   void _commitAt(Offset globalPosition) {
@@ -93,21 +190,26 @@ class _PageScrubberState extends State<PageScrubber> {
     if (value != null) _commit(value);
   }
 
+  void _maybeHaptic(int value) {
+    final chapter = _chapterFor(value);
+    if (_lastChapter != null && chapter != _lastChapter) {
+      final now = DateTime.now();
+      final last = _lastHaptic;
+      if (last == null ||
+          now.difference(last) >= const Duration(milliseconds: 90)) {
+        HapticFeedback.selectionClick();
+        _lastHaptic = now;
+      }
+    }
+    _lastChapter = chapter;
+  }
+
   void _updateFromGlobal(Offset globalPosition, {bool haptics = true}) {
     final next = _valueFromGlobal(globalPosition);
     if (next == null || next == _previewValue) return;
-    if (haptics) {
-      final geometry = ScrubberGeometry(
-        max: widget.max,
-        chapterStarts: widget.chapterStarts,
-      );
-      final chapter = geometry.chapterIndexFor(next);
-      if (_lastChapter != null && chapter != _lastChapter) {
-        HapticFeedback.selectionClick();
-      }
-      _lastChapter = chapter;
-    }
+    if (haptics) _maybeHaptic(next);
     setState(() => _previewValue = next);
+    _showLabel(next);
   }
 
   @override
@@ -133,15 +235,25 @@ class _PageScrubberState extends State<PageScrubber> {
           onTapUp: (details) => _commitAt(details.globalPosition),
           onHorizontalDragStart: (details) {
             _lastChapter = null;
-            _updateFromGlobal(details.globalPosition, haptics: false);
+            final next = _valueFromGlobal(details.globalPosition);
+            if (next != null) {
+              setState(() => _previewValue = next);
+              _showLabel(next);
+            }
           },
           onHorizontalDragUpdate: (details) =>
               _updateFromGlobal(details.globalPosition),
           onHorizontalDragEnd: (_) {
             final preview = _previewValue;
             _lastChapter = null;
+            _hideLabel();
             if (mounted) setState(() => _previewValue = null);
             if (preview != null) _commit(preview);
+          },
+          onHorizontalDragCancel: () {
+            _lastChapter = null;
+            _hideLabel();
+            if (mounted) setState(() => _previewValue = null);
           },
           child: Stack(
             alignment: Alignment.center,
@@ -183,6 +295,9 @@ class _ScrubberPainter extends CustomPainter {
   static const double _handleWidth = 6;
   static const double _handleHeight = 28;
   static const double _handleRing = 3;
+  static const double _minStopGap = 14;
+  static const int _minStops = 6;
+  static const int _maxChaptersForStops = 30;
 
   final int value;
   final int max;
@@ -199,18 +314,36 @@ class _ScrubberPainter extends CustomPainter {
     final geometry = ScrubberGeometry(max: max, chapterStarts: chapterStarts);
     double xFor(int v) => max <= 0 ? size.width / 2 : (v / max) * size.width;
     final centerY = size.height / 2;
-
-    final track = Rect.fromLTWH(
-      0,
-      centerY - _trackHeight / 2,
-      size.width,
-      _trackHeight,
-    );
+    final trackTop = centerY - _trackHeight / 2;
     final trackRadius = Radius.circular(_trackHeight / 2);
+
+    final track = Rect.fromLTWH(0, trackTop, size.width, _trackHeight);
     canvas.drawRRect(
       RRect.fromRectAndRadius(track, trackRadius),
       Paint()..color = muted.withValues(alpha: 0.3),
     );
+
+    // The current chapter reads as a distinct band inside the track, so it
+    // never changes the track height or the handle geometry.
+    final band = geometry.bandFor(value);
+    if (band != null && max > 0) {
+      final start = xFor(band.start).clamp(0.0, size.width);
+      final end = xFor(band.end + 1).clamp(0.0, size.width);
+      final bandWidth = (end - start).clamp(2.0, size.width);
+      final bandRect = Rect.fromLTWH(start, trackTop, bandWidth, _trackHeight);
+      final rounded = RRect.fromRectAndRadius(bandRect, trackRadius);
+      canvas.drawRRect(
+        rounded,
+        Paint()..color = accent.withValues(alpha: 0.16),
+      );
+      canvas.drawRRect(
+        rounded,
+        Paint()
+          ..color = accent.withValues(alpha: 0.4)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1,
+      );
+    }
 
     // Keep the whole handle, ring included, inside the capsule.
     final inset = _handleWidth / 2 + _handleRing;
@@ -220,17 +353,14 @@ class _ScrubberPainter extends CustomPainter {
     if (handleX > 0) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(0, centerY - _trackHeight / 2, handleX, _trackHeight),
+          Rect.fromLTWH(0, trackTop, handleX, _trackHeight),
           trackRadius,
         ),
         Paint()..color = accent,
       );
     }
 
-    // Chapter stops sit at real chapter start offsets, not evenly spaced ticks.
-    for (final start in geometry.visibleTicks()) {
-      if (start > max) break;
-      final dotX = xFor(start).clamp(3.0, size.width - 3);
+    for (final dotX in _stopOffsets(size, xFor)) {
       canvas.drawCircle(Offset(dotX, centerY), 3, Paint()..color = dotColor);
     }
 
@@ -255,6 +385,23 @@ class _ScrubberPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = _handleRing,
     );
+  }
+
+  /// Chapter stops, thinned greedily and dropped entirely when the book is too
+  /// dense or the thinned set would be too sparse to read as chapter marks.
+  List<double> _stopOffsets(Size size, double Function(int) xFor) {
+    if (chapterStarts.length > _maxChaptersForStops) return const <double>[];
+    if (max <= 0) return const <double>[];
+    final painted = <double>[];
+    var last = double.negativeInfinity;
+    for (final start in chapterStarts.skip(1)) {
+      if (start > max) break;
+      final x = xFor(start).clamp(3.0, size.width - 3);
+      if (x - last < _minStopGap) continue;
+      painted.add(x);
+      last = x;
+    }
+    return painted.length < _minStops ? const <double>[] : painted;
   }
 
   @override
