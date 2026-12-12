@@ -146,24 +146,38 @@ class ReaderSearchController extends ChangeNotifier {
     if (_searchOpen) {
       searchFocusNode.requestFocus();
     } else {
-      searchController.clear();
-      _replaceResults(const []);
-      _currentResultIndex = -1;
-      _searchDone = false;
-      // Safe: `?.` short-circuits without evaluating the argument when the
-      // receiver is null, so `_pdfSearcherListener!` never throws here — but
-      // only while both fields are always set/cleared together (see below).
-      if (_pdfSearcherListener != null) {
-        _pdfSearcher?.removeListener(_pdfSearcherListener!);
-      }
-      _pdfSearcher?.resetTextSearch();
-      _pdfSearcher?.dispose();
-      _pdfSearcher = null;
-      _pdfSearcherListener = null;
-      _search?.dispose();
-      _search = null;
+      _clearSearch();
     }
     notifyListeners();
+  }
+
+  /// Hide the overlay but keep the query, its matches and the selected match.
+  /// The reader uses this after a result is tapped so the page can keep
+  /// showing the matches while the search list is gone.
+  void dismissSearch() {
+    if (!_searchOpen) return;
+    _searchOpen = false;
+    searchFocusNode.unfocus();
+    notifyListeners();
+  }
+
+  void _clearSearch() {
+    searchController.clear();
+    _replaceResults(const []);
+    _currentResultIndex = -1;
+    _searchDone = false;
+    // Safe: `?.` short-circuits without evaluating the argument when the
+    // receiver is null, so `_pdfSearcherListener!` never throws here — but
+    // only while both fields are always set/cleared together (see below).
+    if (_pdfSearcherListener != null) {
+      _pdfSearcher?.removeListener(_pdfSearcherListener!);
+    }
+    _pdfSearcher?.resetTextSearch();
+    _pdfSearcher?.dispose();
+    _pdfSearcher = null;
+    _pdfSearcherListener = null;
+    _search?.dispose();
+    _search = null;
   }
 
   void jumpToResult(int index) {
