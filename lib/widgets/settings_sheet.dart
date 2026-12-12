@@ -37,6 +37,7 @@ abstract final class SettingsSheet {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
+      showDragHandle: false,
       builder: (_) => _ThemedSheet(
         settings: settings,
         onChanged: onChanged,
@@ -320,6 +321,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
+      showDragHandle: false,
       builder: (sheetContext) => _FontPickerSheet(
         theme: theme,
         selected: settings.fontFamily,
