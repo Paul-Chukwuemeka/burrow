@@ -98,7 +98,10 @@ class ReaderSearchController extends ChangeNotifier {
     final text = match.pageText.fullText;
     final start = (match.start - context).clamp(0, text.length);
     final end = (match.end + context).clamp(0, text.length);
-    final raw = text.substring(start, end).replaceAll(RegExp(r'\s+'), ' ');
+    final raw = text
+        .substring(start, end)
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
     return '${start > 0 ? '…' : ''}$raw${end < text.length ? '…' : ''}';
   }
 
