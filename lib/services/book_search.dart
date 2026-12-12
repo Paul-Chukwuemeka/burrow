@@ -217,7 +217,13 @@ class BookSearch {
         (idx + queryLower.length + 30).clamp(0, body.length),
         idx + queryLower.length,
       );
-      final raw = body.substring(snippetStart, snippetEnd);
+      // Collapse line breaks and runs of whitespace: the card shows two
+      // lines, and a paragraph break before the match would otherwise push
+      // the matched text out of view.
+      final raw = body
+          .substring(snippetStart, snippetEnd)
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
       final snippet =
           '${snippetStart > 0 ? '…' : ''}$raw${snippetEnd < body.length ? '…' : ''}';
 
