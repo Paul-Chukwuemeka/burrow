@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:burrow/models/reader_settings.dart';
 import 'package:burrow/widgets/scrubber_geometry.dart';
 import 'package:flutter/material.dart';
@@ -306,7 +308,6 @@ class _PageScrubberState extends State<PageScrubber> {
                   chapterStarts: widget.chapterStarts,
                   accent: theme.accent,
                   muted: theme.muted,
-                  ringColor: widget.ringColor ?? theme.chrome,
                   dotColor: theme.text.withValues(alpha: 0.55),
                   dragging: dragging,
                 ),
@@ -326,7 +327,6 @@ class _ScrubberPainter extends CustomPainter {
     required this.chapterStarts,
     required this.accent,
     required this.muted,
-    required this.ringColor,
     required this.dotColor,
     required this.dragging,
   });
@@ -334,7 +334,8 @@ class _ScrubberPainter extends CustomPainter {
   static const double _trackHeight = 14;
   static const double _handleWidth = 6;
   static const double _handleHeight = 28;
-  static const double _handleRing = 3;
+  static const double _handleGap = 6;
+  static const double _segmentEndRadius = 2;
   static const double _minStopGap = 14;
   static const int _minStops = 6;
   static const int _maxChaptersForStops = 30;
@@ -344,7 +345,6 @@ class _ScrubberPainter extends CustomPainter {
   final List<int> chapterStarts;
   final Color accent;
   final Color muted;
-  final Color ringColor;
   final Color dotColor;
   final bool dragging;
 
@@ -355,13 +355,44 @@ class _ScrubberPainter extends CustomPainter {
     double xFor(int v) => max <= 0 ? size.width / 2 : (v / max) * size.width;
     final centerY = size.height / 2;
     final trackTop = centerY - _trackHeight / 2;
+    final trackRect = Rect.fromLTWH(0, trackTop, size.width, _trackHeight);
     final trackRadius = Radius.circular(_trackHeight / 2);
+    final trackRRect = RRect.fromRectAndRadius(trackRect, trackRadius);
+    final trackPaint = Paint()..color = muted.withValues(alpha: 0.3);
 
-    final track = Rect.fromLTWH(0, trackTop, size.width, _trackHeight);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(track, trackRadius),
-      Paint()..color = muted.withValues(alpha: 0.3),
+    canvas.drawRRect(trackRRect, trackPaint);
+
+    // Keep the handle pill fully inside the track at both ends.
+    final inset = _handleWidth / 2;
+    final handleX = xFor(
+      geometry.clampValue(value),
+    ).clamp(inset, size.width - inset);
+    final activeEnd = (handleX - _handleWidth / 2 - _handleGap).clamp(
+      0.0,
+      size.width,
     );
+    final inactiveStart = (handleX + _handleWidth / 2 + _handleGap).clamp(
+      0.0,
+      size.width,
+    );
+
+    // Inactive segment. It shares the base track colour, but its small radius
+    // on the handle side is what makes the gap read as a gap rather than a
+    // rounded cap poking out from under the handle.
+    if (size.width - inactiveStart > 0.01) {
+      canvas.drawRRect(
+        _segment(
+          Rect.fromLTRB(
+            inactiveStart,
+            trackTop,
+            size.width,
+            trackTop + _trackHeight,
+          ),
+          fullLeft: false,
+        ),
+        trackPaint,
+      );
+    }
 
     // The current chapter reads as a distinct band inside the track, so it
     // never changes the track height or the handle geometry.
@@ -385,22 +416,33 @@ class _ScrubberPainter extends CustomPainter {
       );
     }
 
-    // Keep the whole handle, ring included, inside the capsule.
-    final inset = _handleWidth / 2 + _handleRing;
-    final handleX = xFor(
-      geometry.clampValue(value),
-    ).clamp(inset, size.width - inset);
-    if (handleX > 0) {
+    // Active segment. Its right end stays square-ish so it can never curve
+    // out past the handle gap.
+    if (activeEnd > 0.01) {
       canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(0, trackTop, handleX, _trackHeight),
-          trackRadius,
+        _segment(
+          Rect.fromLTRB(0, trackTop, activeEnd, trackTop + _trackHeight),
+          fullLeft: true,
         ),
         Paint()..color = accent,
       );
     }
 
+    // Restore the base track under the gap and the handle so the chapter band
+    // and its outline do not peek through. Clipping preserves the track caps.
+    final gapEnd = inactiveStart;
+    if (gapEnd > activeEnd) {
+      canvas.save();
+      canvas.clipRRect(trackRRect);
+      canvas.drawRect(
+        Rect.fromLTRB(activeEnd, trackTop, gapEnd, trackTop + _trackHeight),
+        trackPaint,
+      );
+      canvas.restore();
+    }
+
     for (final dotX in _stopOffsets(size, xFor)) {
+      if (dotX > activeEnd - 3 && dotX < gapEnd + 3) continue;
       canvas.drawCircle(Offset(dotX, centerY), 3, Paint()..color = dotColor);
     }
 
@@ -410,20 +452,26 @@ class _ScrubberPainter extends CustomPainter {
       _handleWidth,
       _handleHeight,
     );
-    final handleRRect = RRect.fromRectAndRadius(
-      handle,
-      Radius.circular(_handleWidth / 2),
-    );
-    canvas.drawRRect(handleRRect, Paint()..color = accent);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        handle.inflate(_handleRing / 2),
-        Radius.circular((_handleWidth + _handleRing) / 2),
-      ),
-      Paint()
-        ..color = ringColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = _handleRing,
+      RRect.fromRectAndRadius(handle, Radius.circular(_handleWidth / 2)),
+      Paint()..color = accent,
+    );
+  }
+
+  /// A segment with one fully rounded end and one nearly square end. Both
+  /// radii shrink on short segments so the shape never self-intersects.
+  RRect _segment(Rect rect, {required bool fullLeft}) {
+    final width = rect.width;
+    final full = math.min(_trackHeight / 2, width / 2);
+    final small = math.min(_segmentEndRadius, width / 2);
+    final left = fullLeft ? full : small;
+    final right = fullLeft ? small : full;
+    return RRect.fromRectAndCorners(
+      rect,
+      topLeft: Radius.circular(left),
+      bottomLeft: Radius.circular(left),
+      topRight: Radius.circular(right),
+      bottomRight: Radius.circular(right),
     );
   }
 
@@ -452,6 +500,5 @@ class _ScrubberPainter extends CustomPainter {
       oldDelegate.dragging != dragging ||
       oldDelegate.accent != accent ||
       oldDelegate.muted != muted ||
-      oldDelegate.ringColor != ringColor ||
       oldDelegate.dotColor != dotColor;
 }
