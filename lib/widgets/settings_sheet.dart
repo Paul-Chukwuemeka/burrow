@@ -906,41 +906,49 @@ class _AutoChip extends StatelessWidget {
         message: selected ? 'Auto brightness on' : 'Auto brightness off',
         excludeFromSemantics: true,
         child: withMinTouchTarget(
-          Material(
-            color: selected
-                ? theme.accent.withValues(alpha: 0.16)
-                : Colors.transparent,
-            shape: StadiumBorder(
-              side: BorderSide(
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Material(
                 color: selected
-                    ? theme.accent.withValues(alpha: 0.5)
-                    : theme.muted.withValues(alpha: 0.35),
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              customBorder: const StadiumBorder(),
-              child: SizedBox(
-                height: 36,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (selected) ...[
-                        Icon(Icons.check, size: 16, color: theme.accent),
-                        const SizedBox(width: 4),
-                      ],
-                      Text(
-                        'Auto',
-                        style: TextStyle(
-                          color: selected ? theme.accent : theme.muted,
-                          fontSize: BurrowType.labelLarge,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    ? theme.accent.withValues(alpha: 0.16)
+                    : Colors.transparent,
+                shape: StadiumBorder(
+                  side: BorderSide(
+                    color: selected
+                        ? theme.accent.withValues(alpha: 0.5)
+                        : theme.muted.withValues(alpha: 0.35),
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: onTap,
+                  customBorder: const StadiumBorder(),
+                  child: SizedBox(
+                    height: 32,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (selected) ...[
+                            Icon(Icons.check, size: 16, color: theme.accent),
+                            const SizedBox(width: 4),
+                          ],
+                          Text(
+                            'Auto',
+                            style: TextStyle(
+                              color: selected ? theme.accent : theme.muted,
+                              fontSize: BurrowType.labelLarge,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
