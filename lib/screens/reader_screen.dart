@@ -58,6 +58,7 @@ import '../widgets/highlight_actions_sheet.dart';
 import '../widgets/linear_progress_indicator.dart';
 import '../widgets/page_scrubber.dart';
 import '../widgets/read_aloud_card.dart';
+import '../widgets/reader_circle_button.dart';
 import '../widgets/scrubber_geometry.dart';
 import '../widgets/settings_sheet.dart';
 import '../widgets/toc_sheet.dart';
@@ -3674,22 +3675,22 @@ class ReaderScreenState extends State<ReaderScreen>
     final issuesLabel = inSeries
         ? 'Issue ${issuePosition + 1} of ${issues.length}'
         : '';
-    // Page-based formats already name the page in the centre label; only the
-    // reflowable reader adds a separate whole-book percentage.
-    final percentLabel = (_isPdf || _isComic) ? null : scrubberBookPercent;
+    final chapterLabel = issuesLabel.isEmpty
+        ? centerLabel
+        : '$centerLabel · $issuesLabel';
+    final topInset = math.max(systemPadding.top, cutout.top);
+    final bottomInset = math.max(systemPadding.bottom, cutout.bottom);
+    final percentLabel = scrubberBookPercent;
     return AnimatedOpacity(
       opacity: _chromeVisible ? 1 : 0,
       duration: motionDuration(context, const Duration(milliseconds: 180)),
       curve: Curves.easeOut,
-      child: Column(
+      child: Stack(
         children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              leftInset,
-              math.max(systemPadding.top, cutout.top) + 8,
-              rightInset,
-              0,
-            ),
+          Positioned(
+            left: leftInset,
+            right: rightInset,
+            top: topInset + 16,
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
@@ -3699,28 +3700,50 @@ class ReaderScreenState extends State<ReaderScreen>
               ),
             ),
           ),
-          const Spacer(),
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              leftInset,
-              0,
-              rightInset,
-              math.max(systemPadding.bottom, cutout.bottom) + 8,
+          Positioned(
+            left: math.max(systemPadding.left, cutout.left) + 24,
+            right: math.max(systemPadding.right, cutout.right) + 24,
+            top: topInset + 72,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: kReaderMeasureMaxWidth - 24,
+                ),
+                child: _buildChapterRow(
+                  theme: theme,
+                  scheme: scheme,
+                  label: chapterLabel,
+                  percentLabel: percentLabel,
+                ),
+              ),
             ),
+          ),
+          if (_isComic && _comicCtrl.comicPreviewVisible)
+            Positioned(
+              left: leftInset,
+              right: rightInset,
+              bottom: bottomInset + 92 + 44 + 8,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: kReaderMeasureMaxWidth,
+                  ),
+                  child: _buildComicPreviewSurface(theme, scheme),
+                ),
+              ),
+            ),
+          Positioned(
+            left: leftInset,
+            right: rightInset,
+            bottom: bottomInset + 92,
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(
                   maxWidth: kReaderMeasureMaxWidth,
                 ),
-                child: _buildReaderProgressBar(
+                child: _buildReaderProgressCapsule(
                   theme: theme,
                   scheme: scheme,
-                  centerLabel: centerLabel,
-                  percentLabel: percentLabel,
-                  issuesLabel: issuesLabel,
-                  inSeries: inSeries,
-                  prevIssue: prevIssue,
-                  nextIssue: nextIssue,
                   sliderMax: sliderMax,
                   sliderValue: sliderValue,
                   sliderMin: scrubberMin,
@@ -3732,166 +3755,176 @@ class ReaderScreenState extends State<ReaderScreen>
               ),
             ),
           ),
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: bottomInset + 16,
+            child: _buildReaderToolbar(
+              theme: theme,
+              scheme: scheme,
+              marked: _bookmarkCtrl.isCurrentPageBookmarked,
+              inSeries: inSeries,
+              prevIssue: prevIssue,
+              nextIssue: nextIssue,
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildReaderTopBar(ReaderTheme theme, ColorScheme scheme) {
-    final marked = _bookmarkCtrl.isCurrentPageBookmarked;
-    final actions = <Widget>[
-      if (_showSearch)
-        IconButton(
-          icon: Icon(Icons.search, color: theme.text),
-          tooltip: 'Search in book',
-          onPressed: _toggleSearch,
-        ),
-      if (_showReadAloud && !_showReadAloudCard)
-        IconButton(
-          icon: Icon(Icons.volume_up, color: theme.text),
-          tooltip: 'Read aloud',
-          onPressed: _toggleReadAloud,
-        ),
-      if (_isComic)
-        IconButton(
-          icon: Icon(
-            _comicCtrl.comicPreviewVisible
-                ? Icons.view_carousel
-                : Icons.view_carousel_outlined,
-            color: _comicCtrl.comicPreviewVisible ? theme.accent : theme.text,
-          ),
-          tooltip: 'Comic page preview',
-          onPressed: _toggleComicPreview,
-        ),
-      if (_showToc)
-        IconButton(
-          icon: Icon(Icons.toc, color: theme.text),
-          tooltip: 'Contents and notes',
-          onPressed: _showTocSheet,
-        ),
-      if (_showBookmark)
-        IconButton(
-          icon: Icon(
-            marked ? Icons.bookmark : Icons.bookmark_border,
-            color: marked ? theme.accent : theme.text,
-          ),
-          tooltip: marked ? 'Remove bookmark' : 'Bookmark this page',
-          onPressed: _bookmarkCtrl.toggleBookmark,
-        ),
-      ..._supportsZoom ? _zoomActions(theme) : const <Widget>[],
-      IconButton(
-        icon: Icon(Icons.settings, color: theme.text),
-        tooltip: 'Display settings',
-        onPressed: _showDisplaySettings,
-      ),
-    ];
-
-    return Material(
-      color: scheme.surfaceContainerLow,
-      elevation: 3,
-      shadowColor: Colors.black.withValues(alpha: 0.18),
-      shape: RoundedRectangleBorder(
-        borderRadius: Burrow.r(BurrowComponents.heroCard),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: 48,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                // The action strip scrolls only when the window cannot fit
-                // every button.
-                final actionsMax = math.max(0.0, constraints.maxWidth - 48 - 4);
-                return Row(
-                  children: [
-                    IconButton(
-                      icon: Icon(Icons.arrow_back, color: theme.text),
-                      tooltip: 'Back to library',
-                      onPressed: () => Navigator.of(context).pop(),
+  Widget _buildChapterRow({
+    required ReaderTheme theme,
+    required ColorScheme scheme,
+    required String label,
+    required String? percentLabel,
+  }) {
+    return Row(
+      children: [
+        Flexible(
+          child: Semantics(
+            button: true,
+            label: 'Go to page',
+            child: Material(
+              color: scheme.secondaryContainer,
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: _showGoToPageDialog,
+                child: Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  alignment: Alignment.center,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0,
+                      color: scheme.onSecondaryContainer,
                     ),
-                    const Spacer(),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: actionsMax),
-                      child: IntrinsicWidth(
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          reverse: true,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: actions,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (percentLabel != null && percentLabel.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          Text(
+            percentLabel,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: theme.muted,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildReaderTopBar(ReaderTheme theme, ColorScheme scheme) {
+    return Row(
+      children: [
+        ReaderCircleButton(
+          icon: const Icon(Icons.arrow_back),
+          label: 'Back',
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Material(
+            color: scheme.secondaryContainer,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: Container(
+              height: 48,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _book.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.15,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0,
+                          color: scheme.onSecondaryContainer,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (_book.author.isNotEmpty)
+                    Flexible(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          _book.author,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.15,
+                            letterSpacing: 0,
+                            color: theme.muted,
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 4),
-                  ],
-                );
-              },
+                ],
+              ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(28, 0, 28, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _book.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: theme.text,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0,
-                  ),
-                ),
-                if (_book.author.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    _book.author,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: theme.muted,
-                      letterSpacing: 0,
-                    ),
-                  ),
-                ],
-              ],
-            ),
+        ),
+        if (_showSearch) ...[
+          const SizedBox(width: 8),
+          ReaderCircleButton(
+            icon: const Icon(Icons.search),
+            label: 'Search',
+            filled: true,
+            onPressed: _toggleSearch,
           ),
         ],
-      ),
+      ],
     );
   }
 
   List<Widget> _zoomActions(ReaderTheme theme) {
     if (!_zoomMode) {
       return [
-        IconButton(
-          icon: Icon(Icons.zoom_in, color: theme.text),
-          tooltip: 'Enter zoom',
+        ReaderCircleButton(
+          icon: const Icon(Icons.zoom_in),
+          label: 'Enter zoom',
           onPressed: _toggleZoomMode,
         ),
       ];
     }
     return [
-      IconButton(
-        icon: Icon(Icons.zoom_out, color: theme.text),
-        tooltip: 'Zoom out',
+      ReaderCircleButton(
+        icon: const Icon(Icons.zoom_out),
+        label: 'Zoom out',
         onPressed: _zoomOut,
       ),
-      IconButton(
-        icon: Icon(Icons.zoom_in, color: theme.text),
-        tooltip: 'Zoom in',
+      ReaderCircleButton(
+        icon: const Icon(Icons.zoom_in),
+        label: 'Zoom in',
         onPressed: _zoomIn,
       ),
-      IconButton(
-        icon: Icon(Icons.zoom_out_map, color: theme.text),
-        tooltip: 'Exit zoom',
+      ReaderCircleButton(
+        icon: const Icon(Icons.zoom_out_map),
+        label: 'Exit zoom',
         onPressed: _toggleZoomMode,
       ),
     ];
@@ -3929,15 +3962,9 @@ class ReaderScreenState extends State<ReaderScreen>
     );
   }
 
-  Widget _buildReaderProgressBar({
+  Widget _buildReaderProgressCapsule({
     required ReaderTheme theme,
     required ColorScheme scheme,
-    required String centerLabel,
-    required String? percentLabel,
-    required String issuesLabel,
-    required bool inSeries,
-    required Book? prevIssue,
-    required Book? nextIssue,
     required int sliderMax,
     required int sliderValue,
     required int sliderMin,
@@ -3949,125 +3976,118 @@ class ReaderScreenState extends State<ReaderScreen>
     color: scheme.surfaceContainerLow,
     elevation: 3,
     shadowColor: Colors.black.withValues(alpha: 0.18),
-    shape: RoundedRectangleBorder(
-      borderRadius: Burrow.r(BurrowComponents.heroCard),
-    ),
+    shape: const StadiumBorder(),
     clipBehavior: Clip.antiAlias,
-    child: Padding(
-      padding: EdgeInsets.fromLTRB(16, 4, inSeries ? 4 : 12, 6),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (_isComic && _comicCtrl.comicPreviewVisible) ...[
-            _buildComicPreviewStrip(theme),
-            const SizedBox(height: 6),
-          ],
-          Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  button: true,
-                  label: 'Go to page',
-                  child: InkWell(
-                    borderRadius: Burrow.r(BurrowComponents.badge),
-                    onTap: _showGoToPageDialog,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              centerLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: theme.text,
-                              ),
-                            ),
-                          ),
-                          if (issuesLabel.isNotEmpty) ...[
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                '· $issuesLabel',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: theme.muted,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              if (percentLabel != null)
-                Padding(
-                  padding: const EdgeInsets.only(left: 8, right: 4),
-                  child: Text(
-                    percentLabel,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: theme.muted,
-                    ),
-                  ),
-                ),
-              if (inSeries) ...[
-                IconButton(
-                  icon: Icon(
-                    Icons.skip_previous_rounded,
-                    color: theme.text,
-                    size: 22,
-                  ),
-                  tooltip: 'Previous issue',
-                  constraints: const BoxConstraints(
-                    minWidth: kMinTouchTarget,
-                    minHeight: kMinTouchTarget,
-                  ),
-                  onPressed: prevIssue == null
-                      ? null
-                      : () => _goToIssue(prevIssue),
-                ),
-                IconButton(
-                  icon: Icon(
-                    Icons.skip_next_rounded,
-                    color: theme.text,
-                    size: 22,
-                  ),
-                  tooltip: 'Next issue',
-                  constraints: const BoxConstraints(
-                    minWidth: kMinTouchTarget,
-                    minHeight: kMinTouchTarget,
-                  ),
-                  onPressed: nextIssue == null
-                      ? null
-                      : () => _goToIssue(nextIssue),
-                ),
-              ],
-            ],
-          ),
-          PageScrubber(
-            height: 32,
-            value: sliderValue,
-            max: sliderMax,
-            theme: theme,
-            onChanged: onSliderChanged,
-            chapterStarts: chapterStarts,
-            semanticLabel: semanticLabel,
-            min: sliderMin,
-            semanticValueLabel: semanticValueLabel,
-          ),
-        ],
+    child: SizedBox(
+      height: 44,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: PageScrubber(
+          height: 44,
+          value: sliderValue,
+          max: sliderMax,
+          theme: theme,
+          ringColor: scheme.surfaceContainerLow,
+          onChanged: onSliderChanged,
+          chapterStarts: chapterStarts,
+          semanticLabel: semanticLabel,
+          min: sliderMin,
+          semanticValueLabel: semanticValueLabel,
+        ),
       ),
     ),
   );
+
+  Widget _buildReaderToolbar({
+    required ReaderTheme theme,
+    required ColorScheme scheme,
+    required bool marked,
+    required bool inSeries,
+    required Book? prevIssue,
+    required Book? nextIssue,
+  }) {
+    final actions = <Widget>[
+      if (_showReadAloud && !_showReadAloudCard)
+        ReaderCircleButton(
+          icon: const Icon(Icons.volume_up),
+          label: 'Listen',
+          onPressed: _toggleReadAloud,
+        ),
+      if (_showToc)
+        ReaderCircleButton(
+          icon: const Icon(Icons.toc),
+          label: 'Contents',
+          onPressed: _showTocSheet,
+        ),
+      if (_showBookmark)
+        ReaderCircleButton(
+          icon: Icon(marked ? Icons.bookmark : Icons.bookmark_border),
+          label: 'Bookmark',
+          selected: marked,
+          onPressed: _bookmarkCtrl.toggleBookmark,
+        ),
+      ReaderCircleButton(
+        icon: const Icon(Icons.settings),
+        label: 'Settings',
+        onPressed: _showDisplaySettings,
+      ),
+      if (_isComic)
+        ReaderCircleButton(
+          icon: Icon(
+            _comicCtrl.comicPreviewVisible
+                ? Icons.view_carousel
+                : Icons.view_carousel_outlined,
+          ),
+          label: 'Comic page preview',
+          selected: _comicCtrl.comicPreviewVisible,
+          onPressed: _toggleComicPreview,
+        ),
+      ..._supportsZoom ? _zoomActions(theme) : const <Widget>[],
+      if (inSeries) ...[
+        ReaderCircleButton(
+          icon: const Icon(Icons.skip_previous_rounded),
+          label: 'Previous issue',
+          onPressed: prevIssue == null ? null : () => _goToIssue(prevIssue),
+        ),
+        ReaderCircleButton(
+          icon: const Icon(Icons.skip_next_rounded),
+          label: 'Next issue',
+          onPressed: nextIssue == null ? null : () => _goToIssue(nextIssue),
+        ),
+      ],
+    ];
+    return Center(
+      child: Material(
+        color: scheme.surfaceContainerLow,
+        elevation: 3,
+        shadowColor: Colors.black.withValues(alpha: 0.18),
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 4,
+            runSpacing: 4,
+            children: actions,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildComicPreviewSurface(ReaderTheme theme, ColorScheme scheme) =>
+      Material(
+        color: scheme.surfaceContainerLow,
+        elevation: 3,
+        shadowColor: Colors.black.withValues(alpha: 0.18),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: _buildComicPreviewStrip(theme),
+        ),
+      );
 
   Widget _buildComicPreviewStrip(ReaderTheme theme) {
     final count = _comicCtrl.comicPageCount;

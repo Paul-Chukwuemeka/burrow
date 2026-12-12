@@ -1,9 +1,10 @@
 import 'package:burrow/models/reader_settings.dart';
 import 'package:burrow/widgets/scrubber_geometry.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-/// A purpose-built page scrubber: a thin book-progress track with chapter
-/// ticks, a band for the current chapter, and a pill thumb.
+/// A purpose-built page scrubber: a thick rounded book-progress track with a
+/// vertical pill handle and small dots at real chapter boundaries.
 ///
 /// The value domain is the caller's: EPUB uses a 0-based flat page index,
 /// PDF and comics use a 1-based page number. Dragging previews locally;
@@ -20,6 +21,7 @@ class PageScrubber extends StatefulWidget {
     this.semanticLabel,
     this.semanticValueLabel,
     this.height = 24,
+    this.ringColor,
   });
 
   /// Height of the scrubber's touch target. The track is painted centred in
@@ -36,6 +38,10 @@ class PageScrubber extends StatefulWidget {
   final String? semanticLabel;
   final String Function(int value)? semanticValueLabel;
 
+  /// Colour of the ring around the handle. Pass the surface the scrubber sits
+  /// on so the handle separates from the track.
+  final Color? ringColor;
+
   @override
   State<PageScrubber> createState() => _PageScrubberState();
 }
@@ -44,6 +50,7 @@ class _PageScrubberState extends State<PageScrubber> {
   final GlobalKey _key = GlobalKey();
   int? _previewValue;
   int? _lastCommitted;
+  int? _lastChapter;
 
   int get _displayValue => _previewValue ?? widget.value;
 
@@ -86,9 +93,20 @@ class _PageScrubberState extends State<PageScrubber> {
     if (value != null) _commit(value);
   }
 
-  void _updateFromGlobal(Offset globalPosition) {
+  void _updateFromGlobal(Offset globalPosition, {bool haptics = true}) {
     final next = _valueFromGlobal(globalPosition);
     if (next == null || next == _previewValue) return;
+    if (haptics) {
+      final geometry = ScrubberGeometry(
+        max: widget.max,
+        chapterStarts: widget.chapterStarts,
+      );
+      final chapter = geometry.chapterIndexFor(next);
+      if (_lastChapter != null && chapter != _lastChapter) {
+        HapticFeedback.selectionClick();
+      }
+      _lastChapter = chapter;
+    }
     setState(() => _previewValue = next);
   }
 
@@ -113,12 +131,15 @@ class _PageScrubberState extends State<PageScrubber> {
           key: _key,
           behavior: HitTestBehavior.opaque,
           onTapUp: (details) => _commitAt(details.globalPosition),
-          onHorizontalDragStart: (details) =>
-              _updateFromGlobal(details.globalPosition),
+          onHorizontalDragStart: (details) {
+            _lastChapter = null;
+            _updateFromGlobal(details.globalPosition, haptics: false);
+          },
           onHorizontalDragUpdate: (details) =>
               _updateFromGlobal(details.globalPosition),
           onHorizontalDragEnd: (_) {
             final preview = _previewValue;
+            _lastChapter = null;
             if (mounted) setState(() => _previewValue = null);
             if (preview != null) _commit(preview);
           },
@@ -133,8 +154,8 @@ class _PageScrubberState extends State<PageScrubber> {
                   chapterStarts: widget.chapterStarts,
                   accent: theme.accent,
                   muted: theme.muted,
-                  background: theme.background,
-                  tickColor: theme.text.withValues(alpha: 0.55),
+                  ringColor: widget.ringColor ?? theme.chrome,
+                  dotColor: theme.text.withValues(alpha: 0.55),
                   dragging: dragging,
                 ),
               ),
@@ -153,95 +174,86 @@ class _ScrubberPainter extends CustomPainter {
     required this.chapterStarts,
     required this.accent,
     required this.muted,
-    required this.background,
-    required this.tickColor,
+    required this.ringColor,
+    required this.dotColor,
     required this.dragging,
   });
+
+  static const double _trackHeight = 14;
+  static const double _handleWidth = 6;
+  static const double _handleHeight = 28;
+  static const double _handleRing = 3;
 
   final int value;
   final int max;
   final List<int> chapterStarts;
   final Color accent;
   final Color muted;
-  final Color background;
-  final Color tickColor;
+  final Color ringColor;
+  final Color dotColor;
   final bool dragging;
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.width <= 0) return;
     final geometry = ScrubberGeometry(max: max, chapterStarts: chapterStarts);
-    double xFor(int v) => max <= 0 ? 0.0 : (v / max) * size.width;
+    double xFor(int v) => max <= 0 ? size.width / 2 : (v / max) * size.width;
     final centerY = size.height / 2;
 
-    final track = Rect.fromLTWH(0, centerY - 1.5, size.width, 3);
+    final track = Rect.fromLTWH(
+      0,
+      centerY - _trackHeight / 2,
+      size.width,
+      _trackHeight,
+    );
+    final trackRadius = Radius.circular(_trackHeight / 2);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(track, const Radius.circular(2)),
+      RRect.fromRectAndRadius(track, trackRadius),
       Paint()..color = muted.withValues(alpha: 0.3),
     );
 
-    final fillWidth = xFor(value);
-    if (fillWidth > 0) {
+    // Keep the whole handle, ring included, inside the capsule.
+    final inset = _handleWidth / 2 + _handleRing;
+    final handleX = xFor(
+      geometry.clampValue(value),
+    ).clamp(inset, size.width - inset);
+    if (handleX > 0) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(0, centerY - 1.5, fillWidth, 3),
-          const Radius.circular(2),
+          Rect.fromLTWH(0, centerY - _trackHeight / 2, handleX, _trackHeight),
+          trackRadius,
         ),
         Paint()..color = accent,
       );
     }
 
-    final band = geometry.bandFor(value);
-    if (band != null && max > 0) {
-      final start = xFor(band.start);
-      final end = xFor(band.end);
-      final bandRect = Rect.fromLTWH(
-        start,
-        centerY - 3.5,
-        (end - start).clamp(2.0, size.width),
-        7,
-      );
-      final rounded = RRect.fromRectAndRadius(bandRect, const Radius.circular(3));
-      canvas.drawRRect(rounded, Paint()..color = accent.withValues(alpha: 0.16));
-      canvas.drawRRect(
-        rounded,
-        Paint()
-          ..color = accent.withValues(alpha: 0.4)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1,
-      );
-    }
-
+    // Chapter stops sit at real chapter start offsets, not evenly spaced ticks.
     for (final start in geometry.visibleTicks()) {
-      canvas.drawRect(
-        Rect.fromLTWH(xFor(start) - 1, centerY - 4, 2, 8),
-        Paint()..color = tickColor,
-      );
+      if (start > max) break;
+      final dotX = xFor(start).clamp(3.0, size.width - 3);
+      canvas.drawCircle(Offset(dotX, centerY), 3, Paint()..color = dotColor);
     }
 
-    final pillWidth = dragging ? 7.0 : 5.0;
-    final pillHeight = dragging ? 15.0 : 12.0;
-    final pill = RRect.fromRectAndRadius(
-      Rect.fromLTWH(
-        xFor(value) - pillWidth / 2,
-        centerY - pillHeight / 2,
-        pillWidth,
-        pillHeight,
-      ),
-      Radius.circular(pillWidth / 2),
+    final handle = Rect.fromLTWH(
+      handleX - _handleWidth / 2,
+      centerY - _handleHeight / 2,
+      _handleWidth,
+      _handleHeight,
     );
-    if (dragging) {
-      canvas.drawRRect(
-        pill.shift(const Offset(0, 1)),
-        Paint()..color = const Color(0x33000000),
-      );
-    }
-    canvas.drawRRect(pill, Paint()..color = accent);
+    final handleRRect = RRect.fromRectAndRadius(
+      handle,
+      Radius.circular(_handleWidth / 2),
+    );
+    canvas.drawRRect(handleRRect, Paint()..color = accent);
     canvas.drawRRect(
-      pill,
+      RRect.fromRectAndRadius(
+        handle.inflate(_handleRing / 2),
+        Radius.circular((_handleWidth + _handleRing) / 2),
+      ),
       Paint()
-        ..color = background
+        ..color = ringColor
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1,
+        ..strokeWidth = _handleRing,
     );
   }
 
@@ -253,6 +265,6 @@ class _ScrubberPainter extends CustomPainter {
       oldDelegate.dragging != dragging ||
       oldDelegate.accent != accent ||
       oldDelegate.muted != muted ||
-      oldDelegate.background != background ||
-      oldDelegate.tickColor != tickColor;
+      oldDelegate.ringColor != ringColor ||
+      oldDelegate.dotColor != dotColor;
 }
