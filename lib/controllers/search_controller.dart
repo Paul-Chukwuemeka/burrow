@@ -161,6 +161,17 @@ class ReaderSearchController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// End the search and drop its matches. The reader calls this when the
+  /// reader taps the page, which also removes the painted match highlights.
+  void endSearch() {
+    if (_searchOpen || _searchResults.isNotEmpty) {
+      _searchOpen = false;
+      _clearSearch();
+      searchFocusNode.unfocus();
+      notifyListeners();
+    }
+  }
+
   void _clearSearch() {
     searchController.clear();
     _replaceResults(const []);
