@@ -77,13 +77,29 @@ class ReaderSearchController extends ChangeNotifier {
     final matches = _pdfSearcher!.matches;
     _replaceResults([
       for (final m in matches)
-        SearchResult(chapter: m.pageNumber, offset: 0, length: 0, snippet: ''),
+        SearchResult(
+          chapter: m.pageNumber,
+          offset: m.start,
+          length: m.end - m.start,
+          snippet: _pdfSnippet(m),
+        ),
     ]);
     _currentResultIndex = _pdfSearcher!.currentIndex ?? -1;
     if (!_pdfSearcher!.isSearching) {
       _searchDone = true;
     }
     notifyListeners();
+  }
+
+  /// A short excerpt around a PDF match, so the result card shows the search
+  /// text instead of a bare page number.
+  static String _pdfSnippet(PdfPageTextRange match) {
+    const context = 30;
+    final text = match.pageText.fullText;
+    final start = (match.start - context).clamp(0, text.length);
+    final end = (match.end + context).clamp(0, text.length);
+    final raw = text.substring(start, end).replaceAll(RegExp(r'\s+'), ' ');
+    return '${start > 0 ? '…' : ''}$raw${end < text.length ? '…' : ''}';
   }
 
   void onSearchTextChanged() {
