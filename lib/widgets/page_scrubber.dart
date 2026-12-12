@@ -376,44 +376,47 @@ class _ScrubberPainter extends CustomPainter {
       size.width,
     );
 
-    // Inactive segment. It shares the base track colour, but its small radius
-    // on the handle side is what makes the gap read as a gap rather than a
-    // rounded cap poking out from under the handle.
-    if (size.width - inactiveStart > 0.01) {
-      canvas.drawRRect(
-        _segment(
-          Rect.fromLTRB(
-            inactiveStart,
-            trackTop,
-            size.width,
-            trackTop + _trackHeight,
-          ),
-          fullLeft: false,
-        ),
-        trackPaint,
-      );
-    }
-
     // The current chapter reads as a distinct band inside the track, so it
     // never changes the track height or the handle geometry.
+    // The current chapter tint is clipped to the track and has straight ends.
+    // A rounded cap here would sit next to the handle and read as a "D" shape.
+    // The gap and handle are cut out so the tint never peeks through them.
     final band = geometry.bandFor(value);
     if (band != null && max > 0) {
       final start = xFor(band.start).clamp(0.0, size.width);
       final end = xFor(band.end + 1).clamp(0.0, size.width);
-      final bandWidth = (end - start).clamp(2.0, size.width);
-      final bandRect = Rect.fromLTWH(start, trackTop, bandWidth, _trackHeight);
-      final rounded = RRect.fromRectAndRadius(bandRect, trackRadius);
-      canvas.drawRRect(
-        rounded,
-        Paint()..color = accent.withValues(alpha: 0.16),
-      );
-      canvas.drawRRect(
-        rounded,
-        Paint()
-          ..color = accent.withValues(alpha: 0.4)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1,
-      );
+      if (end - start > 0.5) {
+        final bandRect = Rect.fromLTRB(
+          start,
+          trackTop,
+          end,
+          trackTop + _trackHeight,
+        );
+        final bandPaint = Paint()..color = accent.withValues(alpha: 0.16);
+        void drawBand(Rect clip) {
+          canvas.save();
+          canvas.clipRRect(trackRRect);
+          canvas.clipRect(clip);
+          canvas.drawRect(bandRect, bandPaint);
+          canvas.restore();
+        }
+
+        if (activeEnd > 0) {
+          drawBand(
+            Rect.fromLTRB(0, trackTop, activeEnd, trackTop + _trackHeight),
+          );
+        }
+        if (inactiveStart < size.width) {
+          drawBand(
+            Rect.fromLTRB(
+              inactiveStart,
+              trackTop,
+              size.width,
+              trackTop + _trackHeight,
+            ),
+          );
+        }
+      }
     }
 
     // Active segment. Its right end stays square-ish so it can never curve
@@ -428,21 +431,8 @@ class _ScrubberPainter extends CustomPainter {
       );
     }
 
-    // Restore the base track under the gap and the handle so the chapter band
-    // and its outline do not peek through. Clipping preserves the track caps.
-    final gapEnd = inactiveStart;
-    if (gapEnd > activeEnd) {
-      canvas.save();
-      canvas.clipRRect(trackRRect);
-      canvas.drawRect(
-        Rect.fromLTRB(activeEnd, trackTop, gapEnd, trackTop + _trackHeight),
-        trackPaint,
-      );
-      canvas.restore();
-    }
-
     for (final dotX in _stopOffsets(size, xFor)) {
-      if (dotX > activeEnd - 3 && dotX < gapEnd + 3) continue;
+      if (dotX > activeEnd - 3 && dotX < inactiveStart + 3) continue;
       canvas.drawCircle(Offset(dotX, centerY), 3, Paint()..color = dotColor);
     }
 
