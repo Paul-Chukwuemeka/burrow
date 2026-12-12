@@ -3796,16 +3796,18 @@ class ReaderScreenState extends State<ReaderScreen>
                 child: Container(
                   height: 36,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  alignment: Alignment.center,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0,
-                      color: scheme.onSecondaryContainer,
+                  child: Center(
+                    widthFactor: 1,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0,
+                        color: scheme.onSecondaryContainer,
+                      ),
                     ),
                   ),
                 ),
@@ -3839,55 +3841,53 @@ class ReaderScreenState extends State<ReaderScreen>
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: IntrinsicWidth(
-              child: Material(
-                color: scheme.secondaryContainer,
-                shape: const StadiumBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: Container(
-                  height: 48,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: 6,
+          child: Material(
+            color: scheme.secondaryContainer,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: Container(
+              height: 48,
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        _book.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.15,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0,
+                          color: scheme.onSecondaryContainer,
+                        ),
+                      ),
+                    ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
+                  if (_book.author.isNotEmpty)
+                    Flexible(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
                         child: Text(
-                          _book.title,
+                          _book.author,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: 12,
                             height: 1.15,
-                            fontWeight: FontWeight.w700,
                             letterSpacing: 0,
-                            color: scheme.onSecondaryContainer,
+                            color: theme.muted,
                           ),
                         ),
                       ),
-                      if (_book.author.isNotEmpty)
-                        Flexible(
-                          child: Text(
-                            _book.author,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 1.15,
-                              letterSpacing: 0,
-                              color: theme.muted,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+                    ),
+                ],
               ),
             ),
           ),
