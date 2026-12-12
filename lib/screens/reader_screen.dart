@@ -465,12 +465,14 @@ class ReaderScreenState extends State<ReaderScreen>
       if (!mounted) return;
       debugPrint('Failed to open document: $e');
       final text = e.toString();
-      final missing = text.contains('No such file') ||
+      final missing =
+          text.contains('No such file') ||
           text.contains('os error 2') ||
           text.contains('File not found');
       setState(
-        () => _error =
-            missing ? 'File not found' : 'Could not open this document',
+        () => _error = missing
+            ? 'File not found'
+            : 'Could not open this document',
       );
     }
   }
@@ -3837,53 +3839,55 @@ class ReaderScreenState extends State<ReaderScreen>
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: Material(
-            color: scheme.secondaryContainer,
-            shape: const StadiumBorder(),
-            clipBehavior: Clip.antiAlias,
-            child: Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        _book.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.15,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0,
-                          color: scheme.onSecondaryContainer,
-                        ),
-                      ),
-                    ),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: IntrinsicWidth(
+              child: Material(
+                color: scheme.secondaryContainer,
+                shape: const StadiumBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: Container(
+                  height: 48,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 6,
                   ),
-                  if (_book.author.isNotEmpty)
-                    Flexible(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
                         child: Text(
-                          _book.author,
+                          _book.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 14,
                             height: 1.15,
+                            fontWeight: FontWeight.w700,
                             letterSpacing: 0,
-                            color: theme.muted,
+                            color: scheme.onSecondaryContainer,
                           ),
                         ),
                       ),
-                    ),
-                ],
+                      if (_book.author.isNotEmpty)
+                        Flexible(
+                          child: Text(
+                            _book.author,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 1.15,
+                              letterSpacing: 0,
+                              color: theme.muted,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
