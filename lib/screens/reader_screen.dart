@@ -1984,7 +1984,9 @@ class ReaderScreenState extends State<ReaderScreen>
           customBorder: shape,
           onTap: () {
             _jumpToResult(index);
-            _scrollSearchTo(index);
+            // Keep the matches so the page can highlight them after the
+            // overlay closes.
+            _searchCtrl.dismissSearch();
           },
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 56),
@@ -3272,8 +3274,7 @@ class ReaderScreenState extends State<ReaderScreen>
                   final page = _paginators[chapter].pages[ref.$2];
                   // Compute highlights for this page.
                   List<SearchResult>? highlights;
-                  if (_searchCtrl.searchOpen &&
-                      _searchCtrl.bookSearch != null &&
+                  if (_searchCtrl.bookSearch != null &&
                       _searchCtrl.searchResults.isNotEmpty) {
                     highlights = _searchCtrl.bookSearch!.matchesForPage(
                       chapter,
