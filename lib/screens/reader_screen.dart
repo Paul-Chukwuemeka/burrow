@@ -1678,6 +1678,9 @@ class ReaderScreenState extends State<ReaderScreen>
 
   void _submitSearch() => _searchCtrl.submitSearch();
 
+  /// A tap on the reading page ends the search and removes its highlights.
+  void _clearSearchHighlight() => _searchCtrl.endSearch();
+
   void _toggleSearch() {
     _searchCtrl.toggleSearch();
     if (_searchCtrl.searchOpen) {
@@ -2602,6 +2605,7 @@ class ReaderScreenState extends State<ReaderScreen>
         buildContextMenu: (context, params) => null,
         onGeneralTap: (context, controller, details) {
           if (details.type != PdfViewerGeneralTapType.tap) return false;
+          _clearSearchHighlight();
           final hit = controller.getPdfPageHitTestResult(
             details.documentPosition,
             useDocumentLayoutCoordinates: true,
@@ -3367,6 +3371,7 @@ class ReaderScreenState extends State<ReaderScreen>
                         setState(() => _chromeVisible = !_chromeVisible);
                       }
                     },
+                    onTapPage: _clearSearchHighlight,
                     highlightMatches: highlights,
                     highlightSlices: _highlightSlicesForPage(chapter, page),
                     spokenRange: _spokenRangeForPage(chapter, page),
@@ -4504,6 +4509,7 @@ class _PageContent extends StatefulWidget {
     required this.onTapPrev,
     required this.onTapNext,
     required this.onTapCenter,
+    this.onTapPage,
     required this.chapterStartFlat,
     this.runs = const [],
     this.images = const [],
@@ -4536,6 +4542,9 @@ class _PageContent extends StatefulWidget {
   final VoidCallback onTapPrev;
   final VoidCallback onTapNext;
   final VoidCallback onTapCenter;
+
+  /// Runs on every tap on the reading page, before tap zones and links.
+  final VoidCallback? onTapPage;
   final int chapterStartFlat;
   final int? selectionStart;
   final int? selectionEnd;
@@ -4657,6 +4666,9 @@ class _PageContentState extends State<_PageContent> {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapUp: (details) {
+        // Any tap on the page dismisses a search highlight left behind after
+        // the search overlay closed.
+        widget.onTapPage?.call();
         // A tap on link text jumps to the link's target chapter instead of
         // flipping: the check runs before the tap zones so a link living in
         // the 30% prev/next bands is still tappable. Hit-testing maps the tap
