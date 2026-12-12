@@ -1,0 +1,99 @@
+import 'package:flutter/material.dart';
+
+/// The chapter chip and the page count on the reader's second chrome row.
+///
+/// The chip sits at the start and truncates with an ellipsis. The page count is
+/// pinned to the end of the row, never shrinks, and uses tabular digits so the
+/// number does not jitter while paging. Screen readers still hear the percent.
+class ReaderChapterProgress extends StatelessWidget {
+  const ReaderChapterProgress({
+    super.key,
+    required this.label,
+    required this.scheme,
+    required this.page,
+    required this.total,
+    required this.onTap,
+  });
+
+  final String label;
+  final ColorScheme scheme;
+  final int? page;
+  final int? total;
+  final VoidCallback onTap;
+
+  static const TextStyle _chipStyle = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0,
+  );
+
+  static const TextStyle _pageStyle = TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final heldPage = page;
+    final heldTotal = total;
+    final hasPages = heldPage != null && heldTotal != null && heldTotal > 0;
+    final clampedPage = hasPages ? heldPage.clamp(1, heldTotal) : 0;
+    final percent = hasPages
+        ? ((clampedPage / heldTotal) * 100).round().clamp(0, 100)
+        : 0;
+    final chipStyle = _chipStyle.copyWith(color: scheme.onSecondaryContainer);
+    final pageStyle = _pageStyle.copyWith(color: scheme.onSurfaceVariant);
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Flexible(
+          child: Semantics(
+            button: true,
+            label: 'Go to page',
+            child: Material(
+              color: scheme.secondaryContainer.withValues(alpha: 0.85),
+              shape: StadiumBorder(
+                side: BorderSide(
+                  color: scheme.outlineVariant.withValues(alpha: 0.5),
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                child: Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Center(
+                    widthFactor: 1,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: chipStyle,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (hasPages) ...[
+          const SizedBox(width: 12),
+          Semantics(
+            label: 'Page $clampedPage of $heldTotal, $percent percent',
+            child: ExcludeSemantics(
+              child: Text(
+                '$clampedPage / $heldTotal',
+                maxLines: 1,
+                softWrap: false,
+                style: pageStyle,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}

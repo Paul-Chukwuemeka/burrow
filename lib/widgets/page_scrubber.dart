@@ -19,6 +19,7 @@ class PageScrubber extends StatefulWidget {
     this.min = 0,
     this.chapterStarts = const <int>[],
     this.chapterTitles = const <String>[],
+    this.pageForValue,
     this.semanticLabel,
     this.semanticValueLabel,
     this.height = 24,
@@ -41,6 +42,9 @@ class PageScrubber extends StatefulWidget {
   /// shows the title of the chapter under the handle.
   final List<String> chapterTitles;
 
+  /// Resolves the drag position to a page number for the drag label.
+  final int Function(int value)? pageForValue;
+
   final String? semanticLabel;
   final String Function(int value)? semanticValueLabel;
 
@@ -60,6 +64,7 @@ class _PageScrubberState extends State<PageScrubber> {
   DateTime? _lastHaptic;
   OverlayEntry? _labelEntry;
   String? _labelTitle;
+  int? _labelPage;
 
   int get _displayValue => _previewValue ?? widget.value;
 
@@ -100,8 +105,10 @@ class _PageScrubberState extends State<PageScrubber> {
 
   void _showLabel(int value) {
     final title = _titleFor(value);
-    if (title == null) return;
+    final page = widget.pageForValue?.call(value);
+    if (title == null && page == null) return;
     _labelTitle = title;
+    _labelPage = page;
     if (_labelEntry == null) {
       final overlay = Overlay.of(context, rootOverlay: true);
       _labelEntry = OverlayEntry(builder: _buildLabel);
@@ -115,6 +122,7 @@ class _PageScrubberState extends State<PageScrubber> {
     _labelEntry?.remove();
     _labelEntry = null;
     _labelTitle = null;
+    _labelPage = null;
   }
 
   Widget _buildLabel(BuildContext context) {
@@ -149,16 +157,48 @@ class _PageScrubberState extends State<PageScrubber> {
                   horizontal: 12,
                   vertical: 6,
                 ),
-                child: Text(
-                  _labelTitle ?? '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0,
-                    color: widget.theme.text,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_labelTitle != null)
+                      Flexible(
+                        child: Text(
+                          _labelTitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0,
+                            color: widget.theme.text,
+                          ),
+                        ),
+                      ),
+                    if (_labelTitle != null && _labelPage != null)
+                      Text(
+                        ' · p. ${_labelPage!}',
+                        maxLines: 1,
+                        softWrap: false,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0,
+                          color: widget.theme.text,
+                        ),
+                      )
+                    else if (_labelPage != null)
+                      Text(
+                        'p. ${_labelPage!}',
+                        maxLines: 1,
+                        softWrap: false,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0,
+                          color: widget.theme.text,
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),

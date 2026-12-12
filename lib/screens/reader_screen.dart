@@ -58,6 +58,7 @@ import '../widgets/highlight_actions_sheet.dart';
 import '../widgets/linear_progress_indicator.dart';
 import '../widgets/page_scrubber.dart';
 import '../widgets/read_aloud_card.dart';
+import '../widgets/reader_chapter_progress.dart';
 import '../widgets/reader_circle_button.dart';
 import '../widgets/reader_glass_band.dart';
 import '../widgets/progressive_blur.dart';
@@ -2624,6 +2625,7 @@ class ReaderScreenState extends State<ReaderScreen>
               1,
               _pdfCtrl.pdfPageCount > 0 ? _pdfCtrl.pdfPageCount : 1,
             ),
+            scrubberPageForValue: (v) => v,
             scrubberSemanticLabel: 'Page scrubber',
             scrubberMin: 1,
             scrubberSemanticValueLabel: (v) =>
@@ -2815,6 +2817,7 @@ class ReaderScreenState extends State<ReaderScreen>
               1,
               _comicCtrl.comicPageCount > 0 ? _comicCtrl.comicPageCount : 1,
             ),
+            scrubberPageForValue: (v) => v,
             scrubberSemanticLabel: 'Page scrubber',
             scrubberMin: 1,
             scrubberSemanticValueLabel: (v) =>
@@ -2909,6 +2912,7 @@ class ReaderScreenState extends State<ReaderScreen>
               1,
               _comicCtrl.comicPageCount > 0 ? _comicCtrl.comicPageCount : 1,
             ),
+            scrubberPageForValue: (v) => v,
             scrubberSemanticLabel: 'Page scrubber',
             scrubberMin: 1,
             scrubberSemanticValueLabel: (v) =>
@@ -3224,6 +3228,33 @@ class ReaderScreenState extends State<ReaderScreen>
                 },
               ),
             ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom:
+                  math.max(
+                    MediaQuery.paddingOf(context).bottom,
+                    cutout.bottom,
+                  ) +
+                  6,
+              child: IgnorePointer(
+                child: AnimatedOpacity(
+                  opacity: _chromeVisible ? 0 : 1,
+                  duration: motionDuration(
+                    context,
+                    const Duration(milliseconds: 180),
+                  ),
+                  curve: Curves.easeOut,
+                  child: _buildHiddenProgressFooter(
+                    scheme: readerColorScheme(theme),
+                    page: _flatTotal > 0
+                        ? (_flatPage + 1).clamp(1, _flatTotal)
+                        : null,
+                    total: _flatTotal > 0 ? _flatTotal : null,
+                  ),
+                ),
+              ),
+            ),
             IgnorePointer(
               ignoring: !_chromeVisible,
               child: _chrome(
@@ -3234,6 +3265,11 @@ class ReaderScreenState extends State<ReaderScreen>
                 scrubberChapterTitles: _doc == null
                     ? const <String>[]
                     : [for (final c in _doc!.chapters) c.title],
+                progressPage: _flatTotal > 0
+                    ? (_flatPage + 1).clamp(1, _flatTotal)
+                    : null,
+                progressTotal: _flatTotal > 0 ? _flatTotal : null,
+                scrubberPageForValue: (v) => v + 1,
                 scrubberSemanticLabel: 'Page scrubber',
                 scrubberSemanticValueLabel: (v) =>
                     'Page ${v + 1} of $_flatPageCount',
@@ -3638,6 +3674,9 @@ class ReaderScreenState extends State<ReaderScreen>
     required ValueChanged<int> onSliderChanged,
     List<int> scrubberChapterStarts = const <int>[],
     List<String> scrubberChapterTitles = const <String>[],
+    int? progressPage,
+    int? progressTotal,
+    int Function(int value)? scrubberPageForValue,
     String? scrubberSemanticLabel,
     int scrubberMin = 0,
     String Function(int value)? scrubberSemanticValueLabel,
@@ -3725,7 +3764,13 @@ class ReaderScreenState extends State<ReaderScreen>
                 constraints: const BoxConstraints(
                   maxWidth: kReaderMeasureMaxWidth - 24,
                 ),
-                child: _buildChapterRow(scheme: scheme, label: chapterLabel),
+                child: ReaderChapterProgress(
+                  scheme: scheme,
+                  label: chapterLabel,
+                  page: progressPage,
+                  total: progressTotal,
+                  onTap: _showGoToPageDialog,
+                ),
               ),
             ),
           ),
@@ -3760,6 +3805,7 @@ class ReaderScreenState extends State<ReaderScreen>
                   sliderMin: scrubberMin,
                   chapterStarts: scrubberChapterStarts,
                   chapterTitles: scrubberChapterTitles,
+                  pageForValue: scrubberPageForValue,
                   semanticLabel: scrubberSemanticLabel,
                   semanticValueLabel: scrubberSemanticValueLabel,
                   onSliderChanged: onSliderChanged,
@@ -3785,49 +3831,34 @@ class ReaderScreenState extends State<ReaderScreen>
     );
   }
 
-  Widget _buildChapterRow({
+  Widget _buildHiddenProgressFooter({
     required ColorScheme scheme,
-    required String label,
+    required int? page,
+    required int? total,
   }) {
-    return Row(
-      children: [
-        Flexible(
-          child: Semantics(
-            button: true,
-            label: 'Go to page',
-            child: Material(
-              color: scheme.secondaryContainer.withValues(alpha: 0.85),
-              shape: StadiumBorder(
-                side: BorderSide(
-                  color: scheme.outlineVariant.withValues(alpha: 0.5),
-                ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: _showGoToPageDialog,
-                child: Container(
-                  height: 36,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Center(
-                    widthFactor: 1,
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0,
-                        color: scheme.onSecondaryContainer,
-                      ),
-                    ),
-                  ),
-                ),
+    if (page == null || total == null || total <= 0) {
+      return const SizedBox.shrink();
+    }
+    return Semantics(
+      label: 'Page $page of $total',
+      child: ExcludeSemantics(
+        child: Center(
+          child: Opacity(
+            opacity: 0.7,
+            child: Text(
+              '$page / $total',
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                letterSpacing: 0.3,
+                color: scheme.onSurfaceVariant,
               ),
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 
@@ -3978,6 +4009,7 @@ class ReaderScreenState extends State<ReaderScreen>
     required int sliderMin,
     required List<int> chapterStarts,
     required List<String> chapterTitles,
+    int Function(int value)? pageForValue,
     required String? semanticLabel,
     required String Function(int value)? semanticValueLabel,
     required ValueChanged<int> onSliderChanged,
@@ -4002,6 +4034,7 @@ class ReaderScreenState extends State<ReaderScreen>
           onChanged: onSliderChanged,
           chapterStarts: chapterStarts,
           chapterTitles: chapterTitles,
+          pageForValue: pageForValue,
           semanticLabel: semanticLabel,
           min: sliderMin,
           semanticValueLabel: semanticValueLabel,
