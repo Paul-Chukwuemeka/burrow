@@ -4061,12 +4061,6 @@ class ReaderScreenState extends State<ReaderScreen>
           label: 'Listen',
           onPressed: _toggleReadAloud,
         ),
-      if (_showToc)
-        ReaderCircleButton(
-          icon: const Icon(Icons.toc),
-          label: 'Contents',
-          onPressed: _showTocSheet,
-        ),
       if (_showBookmark)
         ReaderCircleButton(
           icon: Icon(marked ? Icons.bookmark : Icons.bookmark_border),
