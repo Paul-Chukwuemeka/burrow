@@ -8,7 +8,6 @@ import '../theme/breakpoints.dart';
 import '../theme/component_tokens.dart';
 import '../theme/burrow_tokens.dart';
 import '../theme/motion.dart';
-import '../theme/touch_target.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
@@ -282,6 +281,12 @@ class ReaderScreenState extends State<ReaderScreen>
 
   // Search state.
   late final ReaderSearchController _searchCtrl;
+  final ScrollController _searchResultsScroll = ScrollController();
+
+  /// Rough height of one result row plus its gap, used only to bring a match
+  /// selected with the prev/next pill roughly into view. The exact offset is
+  /// not needed because the page jump is the real navigation signal.
+  static const double _searchRowExtent = 104;
 
   // Read aloud only consumes reflowable chapter bodies (EPUB/TXT).
   late final ReadAloudPlayer _readAloud;
@@ -504,6 +509,7 @@ class ReaderScreenState extends State<ReaderScreen>
       _searchCtrl.onSearchTextChanged,
     );
     _searchCtrl.dispose();
+    _searchResultsScroll.dispose();
     _readAloudCheckpointDebounce?.cancel();
     _sleepTimer?.cancel();
     _readAloud.removeListener(_onReadAloudNotified);
@@ -1681,6 +1687,7 @@ class ReaderScreenState extends State<ReaderScreen>
 
   void _jumpToResult(int index) {
     _clearSelection();
+    _searchCtrl.searchFocusNode.unfocus();
     if (index < 0 || index >= _searchCtrl.searchResults.length) return;
     _searchCtrl.jumpToResult(index);
     if (!_isPdf) {
@@ -1701,41 +1708,96 @@ class ReaderScreenState extends State<ReaderScreen>
     }
   }
 
-  void _prevResult() {
-    if (_searchCtrl.searchResults.isEmpty) return;
-    if (_isPdf) {
-      _searchCtrl.pdfSearcher?.goToPrevMatch();
-      return;
+  void _prevResult() => _stepResult(-1);
+
+  void _nextResult() => _stepResult(1);
+
+  /// Move to the previous or next match, wrapping at either end. Uses the row
+  /// jump for both formats so the list and the page always change together.
+  void _stepResult(int delta) {
+    final results = _searchCtrl.searchResults;
+    if (results.isEmpty) return;
+    final current = _searchCtrl.currentResultIndex;
+    // Until a row is tapped the pill shows match 1 as current, so step from
+    // that displayed position even though no result is selected yet.
+    final shown = current < 0 ? 0 : current;
+    final int next;
+    if (delta < 0) {
+      next = shown <= 0 ? results.length - 1 : shown - 1;
+    } else {
+      next = shown >= results.length - 1 ? 0 : shown + 1;
     }
-    _searchCtrl.prevResult();
+    _jumpToResult(next);
+    _scrollSearchTo(next);
   }
 
-  void _nextResult() {
-    if (_searchCtrl.searchResults.isEmpty) return;
-    if (_isPdf) {
-      _searchCtrl.pdfSearcher?.goToNextMatch();
-      return;
+  /// Flat page number for a result, when that chapter has been paginated.
+  int? _searchPageFor(SearchResult result) {
+    if (_isPdf) return null;
+    if (result.chapter < 0 ||
+        result.chapter >= _flatStart.length ||
+        !_isChapterReady(result.chapter)) {
+      return null;
     }
-    _searchCtrl.nextResult();
+    return _flatIndexForPosition(result.chapter, result.offset) + 1;
+  }
+
+  /// Bold the query inside a result snippet.
+  List<TextSpan> _snippetSpans(
+    String snippet,
+    String query,
+    TextStyle base,
+    TextStyle match,
+  ) {
+    if (query.isEmpty) return [TextSpan(text: snippet, style: base)];
+    final lowerSnippet = snippet.toLowerCase();
+    final lowerQuery = query.toLowerCase();
+    final spans = <TextSpan>[];
+    var start = 0;
+    while (true) {
+      final index = lowerSnippet.indexOf(lowerQuery, start);
+      if (index < 0) break;
+      if (index > start) {
+        spans.add(TextSpan(text: snippet.substring(start, index), style: base));
+      }
+      spans.add(
+        TextSpan(
+          text: snippet.substring(index, index + lowerQuery.length),
+          style: match,
+        ),
+      );
+      start = index + lowerQuery.length;
+    }
+    if (start < snippet.length) {
+      spans.add(TextSpan(text: snippet.substring(start), style: base));
+    }
+    return spans.isEmpty ? [TextSpan(text: snippet, style: base)] : spans;
+  }
+
+  void _scrollSearchTo(int index) {
+    if (!_searchResultsScroll.hasClients) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_searchResultsScroll.hasClients) return;
+      final position = _searchResultsScroll.position;
+      final target = (index * _searchRowExtent).clamp(
+        0.0,
+        position.maxScrollExtent,
+      );
+      _searchResultsScroll.animateTo(
+        target,
+        duration: motionDuration(context, MotionTokens.standard),
+        curve: MotionTokens.spatialCurve,
+      );
+    });
   }
 
   Widget _buildSearchOverlay(ReaderTheme theme) {
-    final count = _searchCtrl.searchResults.length;
+    final scheme = readerColorScheme(theme);
+    final results = _searchCtrl.searchResults;
+    final count = results.length;
     final isDone = _searchCtrl.searchDone;
     final query = _searchCtrl.searchController.text.trim();
-    final truncated = _searchCtrl.isTruncated;
     final current = _searchCtrl.currentResultIndex;
-    final status = !isDone
-        ? (count == 0 ? 'Searching…' : 'Searching… ($count found)')
-        : count == 0
-        ? 'No matches found'
-        : truncated
-        ? current >= 0 && current < count
-              ? '${current + 1} of $count+ matches'
-              : '$count+ matches'
-        : current >= 0 && current < count
-        ? '${current + 1} of $count match${count == 1 ? '' : 'es'}'
-        : '$count match${count == 1 ? '' : 'es'}';
     return Positioned.fill(
       child: Material(
         key: const Key('reader-search-overlay'),
@@ -1744,167 +1806,263 @@ class ReaderScreenState extends State<ReaderScreen>
           minimum: displayCutoutInsets(MediaQuery.of(context)),
           child: Column(
             children: [
-              // Search input row.
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
-                child: Row(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                child: _buildSearchBar(theme, scheme),
+              ),
+              if (query.isNotEmpty && !isDone)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 10, 24, 0),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: BurrowLinearProgressIndicator(
+                      height: 6,
+                      color: scheme.primary,
+                      trackColor: scheme.primaryContainer,
+                      semanticsLabel: 'Searching in this book',
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: Stack(
                   children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _searchCtrl.searchController,
-                        focusNode: _searchCtrl.searchFocusNode,
-                        style: TextStyle(color: theme.text, fontSize: 15),
-                        decoration: InputDecoration(
-                          hintText: 'Search book…',
-                          hintStyle: TextStyle(color: theme.muted),
-                          border: InputBorder.none,
-                          prefixIcon: Icon(
-                            Icons.search,
-                            color: theme.muted,
-                            size: 20,
-                          ),
-                          suffixIcon:
-                              _searchCtrl.searchController.text.isNotEmpty
-                              ? IconButton(
-                                  icon: Icon(
-                                    Icons.clear,
-                                    color: theme.muted,
-                                    size: 20,
-                                  ),
-                                  onPressed: _searchCtrl.searchController.clear,
-                                )
-                              : null,
+                    if (count > 0)
+                      ListView.separated(
+                        controller: _searchResultsScroll,
+                        padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
+                        itemCount: count,
+                        separatorBuilder: (_, _) => const SizedBox(height: 8),
+                        itemBuilder: (context, i) => _buildSearchResult(
+                          theme,
+                          scheme,
+                          index: i,
+                          result: results[i],
+                          query: query,
+                          isCurrent: i == current,
                         ),
-                        textInputAction: TextInputAction.search,
-                        onSubmitted: (_) => _submitSearch(),
+                      )
+                    else if (query.isEmpty)
+                      Align(
+                        alignment: Alignment.topCenter,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 28),
+                          child: Text(
+                            'Search in this book',
+                            style: TextStyle(color: theme.muted, fontSize: 13),
+                          ),
+                        ),
+                      )
+                    else if (isDone)
+                      Align(
+                        alignment: Alignment.topCenter,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 28),
+                          child: Text(
+                            "No matches for '$query'",
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: theme.muted, fontSize: 13),
+                          ),
+                        ),
                       ),
-                    ),
-                    IconButton(
-                      icon: Icon(Icons.close, color: theme.muted, size: 20),
-                      tooltip: 'Close search',
-                      onPressed: _toggleSearch,
-                    ),
+                    if (count > 0)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 12,
+                        child: Center(
+                          child: _buildMatchPill(
+                            scheme,
+                            count: count,
+                            current: current,
+                            truncated: _searchCtrl.isTruncated,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
-              // Result count + prev/next. The row stays visible for every
-              // non-empty query so an in-progress or empty search is never
-              // mistaken for a broken one.
-              if (query.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
-                  child: Row(
-                    children: [
-                      if (!isDone) ...[
-                        SizedBox(
-                          width: 12,
-                          height: 12,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: theme.muted,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      Expanded(
-                        child: Text(
-                          status,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: theme.muted, fontSize: 12),
-                        ),
-                      ),
-                      if (count > 0) ...[
-                        IconButton(
-                          icon: Icon(
-                            Icons.keyboard_arrow_up,
-                            color: theme.text,
-                            size: 22,
-                          ),
-                          onPressed: _prevResult,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: kMinTouchTarget,
-                            minHeight: kMinTouchTarget,
-                          ),
-                        ),
-                        IconButton(
-                          icon: Icon(
-                            Icons.keyboard_arrow_down,
-                            color: theme.text,
-                            size: 22,
-                          ),
-                          onPressed: _nextResult,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: kMinTouchTarget,
-                            minHeight: kMinTouchTarget,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              if (count > 0)
-                Expanded(
-                  child: ListView.builder(
-                    itemCount: count,
-                    itemBuilder: (context, i) {
-                      final r = _searchCtrl.searchResults[i];
-                      final isCurrent = i == _searchCtrl.currentResultIndex;
-                      final chapterTitle =
-                          !_isPdf &&
-                              r.chapter >= 0 &&
-                              r.chapter < (_doc?.chapters.length ?? 0)
-                          ? _doc!.chapters[r.chapter].title
-                          : '';
-                      final label = _isPdf
-                          ? 'Page ${r.chapter}'
-                          : chapterTitle.isEmpty
-                          ? 'Chapter ${r.chapter + 1}'
-                          : chapterTitle;
-                      return InkWell(
-                        onTap: () => _jumpToResult(i),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 10,
-                          ),
-                          color: isCurrent
-                              ? theme.accent.withValues(alpha: 0.15)
-                              : null,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: theme.muted,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                r.snippet,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: theme.text,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchBar(ReaderTheme theme, ColorScheme scheme) {
+    final hasText = _searchCtrl.searchController.text.isNotEmpty;
+    return Material(
+      color: scheme.surfaceContainerLow.withValues(alpha: 0.92),
+      shape: StadiumBorder(
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        height: 56,
+        child: Row(
+          children: [
+            const SizedBox(width: 4),
+            ReaderCircleButton(
+              flat: true,
+              icon: const Icon(Icons.arrow_back, size: 22),
+              label: 'Close search',
+              onPressed: _toggleSearch,
+            ),
+            Expanded(
+              child: TextField(
+                controller: _searchCtrl.searchController,
+                focusNode: _searchCtrl.searchFocusNode,
+                style: TextStyle(color: theme.text, fontSize: 16),
+                textAlignVertical: TextAlignVertical.center,
+                decoration: InputDecoration(
+                  isCollapsed: true,
+                  hintText: 'Search book…',
+                  hintStyle: TextStyle(color: theme.muted, fontSize: 16),
+                  border: InputBorder.none,
+                ),
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => _submitSearch(),
+              ),
+            ),
+            if (hasText)
+              ReaderCircleButton(
+                flat: true,
+                icon: const Icon(Icons.close, size: 20),
+                label: 'Clear search',
+                onPressed: _searchCtrl.searchController.clear,
+              ),
+            const SizedBox(width: 4),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchResult(
+    ReaderTheme theme,
+    ColorScheme scheme, {
+    required int index,
+    required SearchResult result,
+    required String query,
+    required bool isCurrent,
+  }) {
+    final page = _searchPageFor(result);
+    final chapterTitle =
+        !_isPdf &&
+            result.chapter >= 0 &&
+            result.chapter < (_doc?.chapters.length ?? 0)
+        ? _doc!.chapters[result.chapter].title
+        : '';
+    final title = _isPdf
+        ? 'Page ${result.chapter}'
+        : chapterTitle.isEmpty
+        ? 'Chapter ${result.chapter + 1}'
+        : chapterTitle;
+    final location = _isPdf || page == null ? title : '$title · page $page';
+    final snippet = result.snippet.isEmpty
+        ? (_isPdf ? 'Match on this page' : '')
+        : result.snippet;
+    final base = TextStyle(color: theme.text, fontSize: 14, height: 1.4);
+    final match = base.copyWith(fontWeight: FontWeight.w700);
+    final semanticsLabel = _isPdf
+        ? 'Page ${result.chapter}: $snippet'
+        : 'Chapter ${result.chapter + 1}'
+              '${page == null ? '' : ', page $page'}: $snippet';
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(20),
+    );
+    return Semantics(
+      button: true,
+      label: semanticsLabel,
+      excludeSemantics: true,
+      child: Material(
+        color: isCurrent
+            ? scheme.secondaryContainer
+            : scheme.surfaceContainerLow,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          customBorder: shape,
+          onTap: () {
+            _jumpToResult(index);
+            _scrollSearchTo(index);
+          },
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    location,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: theme.muted,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text.rich(
+                    TextSpan(
+                      children: _snippetSpans(snippet, query, base, match),
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMatchPill(
+    ColorScheme scheme, {
+    required int count,
+    required int current,
+    required bool truncated,
+  }) {
+    final index = current >= 0 && current < count ? current + 1 : 1;
+    return Material(
+      color: scheme.surfaceContainerLow.withValues(alpha: 0.94),
+      elevation: 3,
+      shadowColor: Colors.black.withValues(alpha: 0.18),
+      shape: StadiumBorder(
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ReaderCircleButton(
+              icon: const Icon(Icons.keyboard_arrow_up, size: 22),
+              label: 'Previous match',
+              onPressed: _prevResult,
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Text(
+                '$index / $count${truncated ? '+' : ''}',
+                style: TextStyle(
+                  color: scheme.onSurface,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+            ReaderCircleButton(
+              icon: const Icon(Icons.keyboard_arrow_down, size: 22),
+              label: 'Next match',
+              onPressed: _nextResult,
+            ),
+          ],
         ),
       ),
     );
