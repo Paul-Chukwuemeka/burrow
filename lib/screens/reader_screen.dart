@@ -2622,9 +2622,6 @@ class ReaderScreenState extends State<ReaderScreen>
               1,
               _pdfCtrl.pdfPageCount > 0 ? _pdfCtrl.pdfPageCount : 1,
             ),
-            scrubberBookPercent: _pdfCtrl.pdfPageCount == 0
-                ? '-/-'
-                : '${((_pdfCtrl.pdfPage / _pdfCtrl.pdfPageCount) * 100).round()}%',
             scrubberSemanticLabel: 'Page scrubber',
             scrubberMin: 1,
             scrubberSemanticValueLabel: (v) =>
@@ -2816,9 +2813,6 @@ class ReaderScreenState extends State<ReaderScreen>
               1,
               _comicCtrl.comicPageCount > 0 ? _comicCtrl.comicPageCount : 1,
             ),
-            scrubberBookPercent: _comicCtrl.comicPageCount == 0
-                ? '-/-'
-                : '${(((_comicCtrl.comicPage + 1) / _comicCtrl.comicPageCount) * 100).round()}%',
             scrubberSemanticLabel: 'Page scrubber',
             scrubberMin: 1,
             scrubberSemanticValueLabel: (v) =>
@@ -2913,9 +2907,6 @@ class ReaderScreenState extends State<ReaderScreen>
               1,
               _comicCtrl.comicPageCount > 0 ? _comicCtrl.comicPageCount : 1,
             ),
-            scrubberBookPercent: _comicCtrl.comicPageCount == 0
-                ? '-/-'
-                : '${(((_comicCtrl.comicPage + 1) / _comicCtrl.comicPageCount) * 100).round()}%',
             scrubberSemanticLabel: 'Page scrubber',
             scrubberMin: 1,
             scrubberSemanticValueLabel: (v) =>
@@ -3241,9 +3232,6 @@ class ReaderScreenState extends State<ReaderScreen>
                 scrubberChapterTitles: _doc == null
                     ? const <String>[]
                     : [for (final c in _doc!.chapters) c.title],
-                scrubberBookPercent: _flatPageCount == 0
-                    ? '-/-'
-                    : '${((_flatPage + 1) / _flatPageCount * 100).round()}%',
                 scrubberSemanticLabel: 'Page scrubber',
                 scrubberSemanticValueLabel: (v) =>
                     'Page ${v + 1} of $_flatPageCount',
@@ -3648,7 +3636,6 @@ class ReaderScreenState extends State<ReaderScreen>
     required ValueChanged<int> onSliderChanged,
     List<int> scrubberChapterStarts = const <int>[],
     List<String> scrubberChapterTitles = const <String>[],
-    String? scrubberBookPercent,
     String? scrubberSemanticLabel,
     int scrubberMin = 0,
     String Function(int value)? scrubberSemanticValueLabel,
@@ -3686,7 +3673,6 @@ class ReaderScreenState extends State<ReaderScreen>
         : '$centerLabel · $issuesLabel';
     final topInset = math.max(systemPadding.top, cutout.top);
     final bottomInset = math.max(systemPadding.bottom, cutout.bottom);
-    final percentLabel = scrubberBookPercent;
     return AnimatedOpacity(
       opacity: _chromeVisible ? 1 : 0,
       duration: motionDuration(context, const Duration(milliseconds: 180)),
@@ -3715,12 +3701,7 @@ class ReaderScreenState extends State<ReaderScreen>
                 constraints: const BoxConstraints(
                   maxWidth: kReaderMeasureMaxWidth - 24,
                 ),
-                child: _buildChapterRow(
-                  theme: theme,
-                  scheme: scheme,
-                  label: chapterLabel,
-                  percentLabel: percentLabel,
-                ),
+                child: _buildChapterRow(scheme: scheme, label: chapterLabel),
               ),
             ),
           ),
@@ -3781,10 +3762,8 @@ class ReaderScreenState extends State<ReaderScreen>
   }
 
   Widget _buildChapterRow({
-    required ReaderTheme theme,
     required ColorScheme scheme,
     required String label,
-    required String? percentLabel,
   }) {
     return Row(
       children: [
@@ -3820,18 +3799,6 @@ class ReaderScreenState extends State<ReaderScreen>
             ),
           ),
         ),
-        if (percentLabel != null && percentLabel.isNotEmpty) ...[
-          const SizedBox(width: 6),
-          Text(
-            percentLabel,
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: theme.muted,
-            ),
-          ),
-        ],
       ],
     );
   }
