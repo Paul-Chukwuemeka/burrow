@@ -355,12 +355,7 @@ class _ScrubberPainter extends CustomPainter {
     double xFor(int v) => max <= 0 ? size.width / 2 : (v / max) * size.width;
     final centerY = size.height / 2;
     final trackTop = centerY - _trackHeight / 2;
-    final trackRect = Rect.fromLTWH(0, trackTop, size.width, _trackHeight);
-    final trackRadius = Radius.circular(_trackHeight / 2);
-    final trackRRect = RRect.fromRectAndRadius(trackRect, trackRadius);
     final trackPaint = Paint()..color = muted.withValues(alpha: 0.3);
-
-    canvas.drawRRect(trackRRect, trackPaint);
 
     // Keep the handle pill fully inside the track at both ends.
     final inset = _handleWidth / 2;
@@ -376,59 +371,53 @@ class _ScrubberPainter extends CustomPainter {
       size.width,
     );
 
-    // The current chapter reads as a distinct band inside the track, so it
-    // never changes the track height or the handle geometry.
-    // The current chapter tint is clipped to the track and has straight ends.
-    // A rounded cap here would sit next to the handle and read as a "D" shape.
-    // The gap and handle are cut out so the tint never peeks through them.
+    final activeRect = Rect.fromLTRB(
+      0,
+      trackTop,
+      activeEnd,
+      trackTop + _trackHeight,
+    );
+    final inactiveRect = Rect.fromLTRB(
+      inactiveStart,
+      trackTop,
+      size.width,
+      trackTop + _trackHeight,
+    );
+    final activeRRect = activeEnd > 0.01
+        ? _segment(activeRect, fullLeft: true)
+        : null;
+    final inactiveRRect = size.width - inactiveStart > 0.01
+        ? _segment(inactiveRect, fullLeft: false)
+        : null;
+
+    // The two segments are the whole track. Nothing is painted between them,
+    // so the handle sits in a real gap that shows the translucent capsule.
+    if (inactiveRRect != null) {
+      canvas.drawRRect(inactiveRRect, trackPaint);
+    }
+
+    // The current chapter tint is clipped to the inactive segment. It has a
+    // straight gap end, so no rounded cap can appear next to the handle. The
+    // active segment is opaque and covers its half anyway.
     final band = geometry.bandFor(value);
-    if (band != null && max > 0) {
+    if (band != null && max > 0 && inactiveRRect != null) {
       final start = xFor(band.start).clamp(0.0, size.width);
       final end = xFor(band.end + 1).clamp(0.0, size.width);
       if (end - start > 0.5) {
-        final bandRect = Rect.fromLTRB(
-          start,
-          trackTop,
-          end,
-          trackTop + _trackHeight,
+        canvas.save();
+        canvas.clipRRect(inactiveRRect);
+        canvas.drawRect(
+          Rect.fromLTRB(start, trackTop, end, trackTop + _trackHeight),
+          Paint()..color = accent.withValues(alpha: 0.16),
         );
-        final bandPaint = Paint()..color = accent.withValues(alpha: 0.16);
-        void drawBand(Rect clip) {
-          canvas.save();
-          canvas.clipRRect(trackRRect);
-          canvas.clipRect(clip);
-          canvas.drawRect(bandRect, bandPaint);
-          canvas.restore();
-        }
-
-        if (activeEnd > 0) {
-          drawBand(
-            Rect.fromLTRB(0, trackTop, activeEnd, trackTop + _trackHeight),
-          );
-        }
-        if (inactiveStart < size.width) {
-          drawBand(
-            Rect.fromLTRB(
-              inactiveStart,
-              trackTop,
-              size.width,
-              trackTop + _trackHeight,
-            ),
-          );
-        }
+        canvas.restore();
       }
     }
 
     // Active segment. Its right end stays square-ish so it can never curve
     // out past the handle gap.
-    if (activeEnd > 0.01) {
-      canvas.drawRRect(
-        _segment(
-          Rect.fromLTRB(0, trackTop, activeEnd, trackTop + _trackHeight),
-          fullLeft: true,
-        ),
-        Paint()..color = accent,
-      );
+    if (activeRRect != null) {
+      canvas.drawRRect(activeRRect, Paint()..color = accent);
     }
 
     for (final dotX in _stopOffsets(size, xFor)) {
