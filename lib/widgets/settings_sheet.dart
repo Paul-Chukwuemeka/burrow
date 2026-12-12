@@ -928,9 +928,9 @@ class _AutoChip extends StatelessWidget {
                   onTap: onTap,
                   customBorder: const StadiumBorder(),
                   child: SizedBox(
-                    height: 32,
+                    height: 36,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
