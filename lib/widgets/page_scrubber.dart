@@ -67,8 +67,7 @@ class _PageScrubberState extends State<PageScrubber> {
   void didUpdateWidget(covariant PageScrubber oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.value != widget.value) _lastCommitted = null;
-    if (oldWidget.chapterStarts != widget.chapterStarts ||
-        oldWidget.chapterTitles != widget.chapterTitles) {
+    if (oldWidget.chapterStarts != widget.chapterStarts) {
       _hideLabel();
     }
   }
@@ -137,6 +136,7 @@ class _PageScrubberState extends State<PageScrubber> {
         padding: const EdgeInsets.symmetric(horizontal: 8),
         child: Align(
           alignment: Alignment(fraction * 2 - 1, 0),
+          heightFactor: 1,
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: screenWidth * 0.7),
             child: Material(
