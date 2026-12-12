@@ -59,6 +59,8 @@ import '../widgets/linear_progress_indicator.dart';
 import '../widgets/page_scrubber.dart';
 import '../widgets/read_aloud_card.dart';
 import '../widgets/reader_circle_button.dart';
+import '../widgets/reader_glass_band.dart';
+import '../widgets/progressive_blur.dart';
 import '../widgets/scrubber_geometry.dart';
 import '../widgets/settings_sheet.dart';
 import '../widgets/toc_sheet.dart';
@@ -3680,6 +3682,28 @@ class ReaderScreenState extends State<ReaderScreen>
       child: Stack(
         children: [
           Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: ReaderGlassBand(
+              visible: _chromeVisible,
+              height: topInset + 130,
+              background: theme.background,
+              direction: ProgressiveBlurDirection.topToBottom,
+            ),
+          ),
+          Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            child: ReaderGlassBand(
+              visible: _chromeVisible,
+              height: bottomInset + 190,
+              background: theme.background,
+              direction: ProgressiveBlurDirection.bottomToTop,
+            ),
+          ),
+          Positioned(
             left: leftInset,
             right: rightInset,
             top: topInset + 16,
@@ -3772,8 +3796,12 @@ class ReaderScreenState extends State<ReaderScreen>
             button: true,
             label: 'Go to page',
             child: Material(
-              color: scheme.secondaryContainer,
-              shape: const StadiumBorder(),
+              color: scheme.secondaryContainer.withValues(alpha: 0.85),
+              shape: StadiumBorder(
+                side: BorderSide(
+                  color: scheme.outlineVariant.withValues(alpha: 0.5),
+                ),
+              ),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: _showGoToPageDialog,
@@ -3814,8 +3842,12 @@ class ReaderScreenState extends State<ReaderScreen>
         const SizedBox(width: 8),
         Expanded(
           child: Material(
-            color: scheme.secondaryContainer,
-            shape: const StadiumBorder(),
+            color: scheme.secondaryContainer.withValues(alpha: 0.85),
+            shape: StadiumBorder(
+              side: BorderSide(
+                color: scheme.outlineVariant.withValues(alpha: 0.5),
+              ),
+            ),
             clipBehavior: Clip.antiAlias,
             child: Container(
               height: 48,
@@ -3854,7 +3886,7 @@ class ReaderScreenState extends State<ReaderScreen>
                             fontSize: 12,
                             height: 1.15,
                             letterSpacing: 0,
-                            color: theme.muted,
+                            color: scheme.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -3950,10 +3982,12 @@ class ReaderScreenState extends State<ReaderScreen>
     required String Function(int value)? semanticValueLabel,
     required ValueChanged<int> onSliderChanged,
   }) => Material(
-    color: scheme.surfaceContainerLow,
+    color: scheme.surfaceContainerLow.withValues(alpha: 0.85),
     elevation: 3,
     shadowColor: Colors.black.withValues(alpha: 0.18),
-    shape: const StadiumBorder(),
+    shape: StadiumBorder(
+      side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+    ),
     clipBehavior: Clip.antiAlias,
     child: SizedBox(
       height: 44,
@@ -4036,10 +4070,12 @@ class ReaderScreenState extends State<ReaderScreen>
     ];
     return Center(
       child: Material(
-        color: scheme.surfaceContainerLow,
+        color: scheme.surfaceContainerLow.withValues(alpha: 0.85),
         elevation: 3,
         shadowColor: Colors.black.withValues(alpha: 0.18),
-        shape: const StadiumBorder(),
+        shape: StadiumBorder(
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+        ),
         clipBehavior: Clip.antiAlias,
         child: Padding(
           padding: const EdgeInsets.all(8),

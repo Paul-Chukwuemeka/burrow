@@ -50,9 +50,13 @@ class _ReaderCircleButtonState extends State<ReaderCircleButton> {
     if (widget.onPressed == null) {
       return scheme.surfaceContainerHighest.withValues(alpha: 0.38);
     }
-    if (widget.filled) return scheme.primary;
-    if (widget.selected) return scheme.primaryContainer;
-    return scheme.secondaryContainer;
+    if (widget.filled) {
+      return scheme.primary.withValues(alpha: 0.88);
+    }
+    if (widget.selected) {
+      return scheme.primaryContainer.withValues(alpha: 0.88);
+    }
+    return scheme.secondaryContainer.withValues(alpha: 0.88);
   }
 
   Color _foreground(ColorScheme scheme) {
@@ -84,10 +88,14 @@ class _ReaderCircleButtonState extends State<ReaderCircleButton> {
             duration: duration,
             curve: Curves.easeOut,
             builder: (context, radius, child) {
+              final side = BorderSide(
+                color: scheme.outlineVariant.withValues(alpha: 0.5),
+              );
               final shape = radius >= _restRadius - 0.1
-                  ? const CircleBorder()
+                  ? CircleBorder(side: side)
                   : RoundedSuperellipseBorder(
                       borderRadius: BorderRadius.circular(radius),
+                      side: side,
                     );
               return Material(
                 color: _background(scheme),
