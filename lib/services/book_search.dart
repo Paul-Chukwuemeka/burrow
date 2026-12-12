@@ -79,6 +79,11 @@ class BookSearch {
   bool _truncated = false;
   List<SearchResult> _allResults = [];
 
+  /// Locations already emitted for the current query. A scan visits each
+  /// chapter once, so this is a backstop against a future merge path adding
+  /// the same (chapter, offset) twice rather than part of the hot loop.
+  final Set<(int, int)> _seenLocations = {};
+
   /// Lower-cased chapter bodies, computed once per chapter for the lifetime
   /// of this search and reused by later queries.
   final Map<int, String> _lowerCache = {};
@@ -113,6 +118,7 @@ class BookSearch {
     _epoch++;
     _truncated = false;
     _allResults = [];
+    _seenLocations.clear();
     onResults(const []);
     if (q.isEmpty) return;
     _debounce = Timer(const Duration(milliseconds: 300), _requestScan);
@@ -128,6 +134,7 @@ class BookSearch {
     _epoch++;
     _truncated = false;
     _allResults = [];
+    _seenLocations.clear();
     onResults(const []);
     if (q.isEmpty) return;
     _requestScan();
@@ -145,6 +152,7 @@ class BookSearch {
     _epoch++;
     _truncated = false;
     _allResults = [];
+    _seenLocations.clear();
     onResults(const []);
   }
 
@@ -192,6 +200,10 @@ class BookSearch {
       if (_allResults.length + batch.length >= maxResults) break;
       final idx = lower.indexOf(queryLower, start);
       if (idx == -1) break;
+      if (!_seenLocations.add((chapterIndex, idx))) {
+        start = idx + queryLower.length;
+        continue;
+      }
 
       // Extract snippet: ~30 chars before + match + ~30 chars after, without
       // splitting a surrogate pair at either edge.

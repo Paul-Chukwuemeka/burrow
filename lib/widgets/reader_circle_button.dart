@@ -17,6 +17,7 @@ class ReaderCircleButton extends StatefulWidget {
     this.onPressed,
     this.filled = false,
     this.selected = false,
+    this.flat = false,
   });
 
   final Widget icon;
@@ -35,6 +36,11 @@ class ReaderCircleButton extends StatefulWidget {
   /// bookmark.
   final bool selected;
 
+  /// Draw no tonal container or outline, only the icon and its state layer.
+  /// Used for icon buttons that sit inside another pill, where a nested
+  /// container would read as a second control.
+  final bool flat;
+
   @override
   State<ReaderCircleButton> createState() => _ReaderCircleButtonState();
 }
@@ -47,6 +53,7 @@ class _ReaderCircleButtonState extends State<ReaderCircleButton> {
   bool _pressed = false;
 
   Color _background(ColorScheme scheme) {
+    if (widget.flat) return Colors.transparent;
     if (widget.onPressed == null) {
       return scheme.surfaceContainerHighest.withValues(alpha: 0.38);
     }
@@ -60,6 +67,11 @@ class _ReaderCircleButtonState extends State<ReaderCircleButton> {
   }
 
   Color _foreground(ColorScheme scheme) {
+    if (widget.flat) {
+      return widget.onPressed == null
+          ? scheme.onSurface.withValues(alpha: 0.38)
+          : scheme.onSurfaceVariant;
+    }
     if (widget.onPressed == null) {
       return scheme.onSurface.withValues(alpha: 0.38);
     }
@@ -88,9 +100,11 @@ class _ReaderCircleButtonState extends State<ReaderCircleButton> {
             duration: duration,
             curve: Curves.easeOut,
             builder: (context, radius, child) {
-              final side = BorderSide(
-                color: scheme.outlineVariant.withValues(alpha: 0.5),
-              );
+              final side = widget.flat
+                  ? BorderSide.none
+                  : BorderSide(
+                      color: scheme.outlineVariant.withValues(alpha: 0.5),
+                    );
               final shape = radius >= _restRadius - 0.1
                   ? CircleBorder(side: side)
                   : RoundedSuperellipseBorder(
