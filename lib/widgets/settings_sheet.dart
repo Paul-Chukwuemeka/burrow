@@ -478,15 +478,6 @@ class _ThemedSheetState extends State<_ThemedSheet> {
       scheme: scheme,
       onChanged: (v) => _update(() => settings.keepScreenOn = v),
     ),
-    _ToggleRow(
-      icon: Icons.volume_up,
-      label: 'Volume keys turn pages',
-      description: 'Use the volume buttons to flip pages.',
-      value: settings.volumeKeyTurns,
-      theme: theme,
-      scheme: scheme,
-      onChanged: (v) => _update(() => settings.volumeKeyTurns = v),
-    ),
   ];
 
   Widget _buildBehaviorGroup(
