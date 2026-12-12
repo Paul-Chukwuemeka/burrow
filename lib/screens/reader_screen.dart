@@ -3769,7 +3769,10 @@ class ReaderScreenState extends State<ReaderScreen>
                   label: chapterLabel,
                   page: progressPage,
                   total: progressTotal,
-                  onTap: _showGoToPageDialog,
+                  onTap: _showToc ? _showTocSheet : _showGoToPageDialog,
+                  semanticLabel: _showToc
+                      ? 'Contents, $chapterLabel'
+                      : 'Go to page, $chapterLabel',
                 ),
               ),
             ),

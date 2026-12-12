@@ -13,6 +13,7 @@ class ReaderChapterProgress extends StatelessWidget {
     required this.page,
     required this.total,
     required this.onTap,
+    required this.semanticLabel,
   });
 
   final String label;
@@ -20,6 +21,9 @@ class ReaderChapterProgress extends StatelessWidget {
   final int? page;
   final int? total;
   final VoidCallback onTap;
+
+  /// Action announced for the chip, matching what a tap actually opens.
+  final String semanticLabel;
 
   static const TextStyle _chipStyle = TextStyle(
     fontSize: 13,
@@ -51,7 +55,8 @@ class ReaderChapterProgress extends StatelessWidget {
         Flexible(
           child: Semantics(
             button: true,
-            label: 'Go to page',
+            label: semanticLabel,
+            excludeSemantics: true,
             child: Material(
               color: scheme.secondaryContainer.withValues(alpha: 0.85),
               shape: StadiumBorder(
