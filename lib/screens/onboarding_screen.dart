@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -9,6 +7,7 @@ import '../theme/burrow_tokens.dart';
 import '../theme/expressive_buttons.dart';
 import '../theme/motion.dart';
 import '../theme/onboarding_palette.dart';
+import '../widgets/onboarding/cookie_shape.dart';
 
 import '../services/library_service.dart';
 import '../services/onboarding_analytics.dart';
@@ -236,62 +235,76 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // Page bodies
   // -------------------------------------------------------------------------
 
-  /// Off-white welcome: the wordmark starts centred, then rises to the
-  /// upper fifth with its tagline underneath, above the book illustration.
+  /// First screen: a left-aligned welcome title, a slowly turning cookie
+  /// shape in the free space, and the tagline just above the sheet.
   Widget _welcomePage(BuildContext context) {
-    final duration = motionDuration(context, const Duration(milliseconds: 900));
     final palette = OnboardingPalette.of(context);
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final shapes = onboardingShapes();
     return ColoredBox(
       color: palette.surface,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          // Short or split-screen viewports scroll the welcome rather than
-          // clipping the wordmark under the fixed CTA panel.
-          final canvasHeight = math.max(constraints.maxHeight, 340.0);
+          final shapeSize = (constraints.maxWidth * 0.6).clamp(0.0, 280.0);
           return SingleChildScrollView(
-            child: SizedBox(
-              width: constraints.maxWidth,
-              height: canvasHeight,
-              child: Stack(
-                children: [
-                  TweenAnimationBuilder<AlignmentGeometry>(
-                    tween: Tween<AlignmentGeometry>(
-                      begin: Alignment.center,
-                      end: const Alignment(0, -0.6),
-                    ),
-                    duration: duration,
-                    curve: Easing.emphasizedDecelerate,
-                    builder: (context, alignment, child) =>
-                        Align(alignment: alignment, child: child),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _title(0),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: 'Fraunces',
-                            fontSize: 64,
-                            height: 1.0,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.5,
-                            color: palette.ink,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Welcome to your',
+                            style: TextStyle(
+                              color: palette.ink,
+                              fontSize: 30 * textScale.clamp(1.0, 2.0),
+                              height: 1.15,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 14),
-                        Text(
-                          _subtitle(0),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: palette.muted,
-                            fontSize: 15,
-                            height: 1.45,
+                          Text(
+                            'burrow',
+                            style: TextStyle(
+                              fontFamily: 'Fraunces',
+                              color: palette.ink,
+                              fontSize: 56 * textScale.clamp(1.0, 2.0),
+                              height: 1.05,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.5,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                    // The shape fills whatever room is left between the title
+                    // and the tagline; short/landscape viewports scroll.
+                    SizedBox(height: constraints.maxHeight > 560 ? 24 : 12),
+                    Center(
+                      child: AnimatedShapeMorph(
+                        radii: shapes[0],
+                        icon: const Icon(Icons.menu_book_rounded, size: 64),
+                        size: shapeSize,
+                      ),
+                    ),
+                    SizedBox(height: constraints.maxHeight > 560 ? 24 : 12),
+                    Center(
+                      child: Text(
+                        _subtitle(0),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: palette.muted,
+                          fontSize: 15,
+                          height: 1.45,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           );
@@ -559,8 +572,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final palette = OnboardingPalette.of(context);
     final panel = ClipRRect(
-      borderRadius: const BorderRadius.vertical(
-        top: Radius.circular(Burrow.shapeXl),
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(_ctrl.isFirstPage ? 40 : Burrow.shapeXl),
       ),
       child: ColoredBox(
         color: palette.panel,
@@ -607,6 +620,82 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       alignment: Alignment.bottomCenter,
       clipBehavior: Clip.hardEdge,
       child: panel,
+    );
+  }
+
+  /// A single white pill with a label and forward arrow. The whole pill is
+  /// tappable; its radius shortens briefly while pressed.
+  Widget _getStartedButton(BuildContext context, VoidCallback onTap) {
+    final palette = OnboardingPalette.of(context);
+    return Semantics(
+      button: true,
+      label: 'Get started',
+      child: Tooltip(
+        message: 'Get started',
+        excludeFromSemantics: true,
+        child: SizedBox(
+          height: 56,
+          child: _PressPill(
+            onTap: onTap,
+            color: palette.filledCta,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(
+                    'Get Started',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: palette.filledCtaInk,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.arrow_forward,
+                  color: palette.filledCtaInk,
+                  size: 20,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Active page is an elongated pill, inactive pages are small dots.
+  Widget _pageIndicator(BuildContext context, int count, int current) {
+    if (count <= 1) return const SizedBox.shrink();
+    final palette = OnboardingPalette.of(context);
+    return Semantics(
+      label: 'Page ${current + 1} of $count',
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (var i = 0; i < count; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            AnimatedContainer(
+              duration: motionDuration(
+                context,
+                const Duration(milliseconds: 200),
+              ),
+              width: i == current ? 24 : 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: i == current
+                    ? palette.panelInk
+                    : palette.panelInk.withValues(alpha: 0.4),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -705,8 +794,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   List<Widget> _ctas(BuildContext context) {
     return switch (_ctrl.currentPageIndex) {
       0 => [
+        _pageIndicator(context, _ctrl.pageCount, _ctrl.currentPageIndex),
+        const SizedBox(height: 12),
         _single(
-          buildCta(context, 'Tuck in', () {
+          _getStartedButton(context, () {
             _ctrl.nextPage();
           }),
         ),
@@ -804,5 +895,55 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       },
       _ => [_single(buildCta(context, 'Open your burrow', _finish))],
     };
+  }
+}
+
+/// A pill whose corners shrink briefly while pressed, with the ripple
+/// clipped to the pill shape.
+class _PressPill extends StatefulWidget {
+  const _PressPill({
+    required this.onTap,
+    required this.color,
+    required this.child,
+  });
+
+  final VoidCallback onTap;
+  final Color color;
+  final Widget child;
+
+  @override
+  State<_PressPill> createState() => _PressPillState();
+}
+
+class _PressPillState extends State<_PressPill> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = motionDuration(context, const Duration(milliseconds: 150));
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: _pressed ? 20 : 28),
+      duration: duration,
+      curve: Curves.easeOut,
+      builder: (context, radius, child) {
+        final shape = RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radius),
+        );
+        return Material(
+          color: widget.color,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: widget.onTap,
+            onHighlightChanged: (value) {
+              if (_pressed == value) return;
+              setState(() => _pressed = value);
+            },
+            customBorder: shape,
+            child: Center(child: widget.child),
+          ),
+        );
+      },
+    );
   }
 }
