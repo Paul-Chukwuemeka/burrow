@@ -614,48 +614,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
       child: ColoredBox(
         color: palette.panel,
-        child: ConstrainedBox(
-          key: const Key('onboarding-cta-panel'),
-          constraints: const BoxConstraints(minHeight: 168),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(24, 20, 24, 20 + bottomInset),
-            child: Center(
-              child: AnimatedSwitcher(
-                duration: motionDuration(
-                  context,
-                  const Duration(milliseconds: 280),
-                ),
-                switchInCurve: Curves.easeOutCubic,
-                switchOutCurve: Curves.easeInCubic,
-                transitionBuilder: (child, animation) => FadeTransition(
-                  opacity: animation,
-                  child: SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(0, 0.035),
-                      end: Offset.zero,
-                    ).animate(animation),
-                    child: child,
-                  ),
-                ),
-                child: KeyedSubtree(
-                  key: ValueKey<int>(_ctrl.currentPageIndex),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: _ctas(context),
-                  ),
-                ),
-              ),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(24, 20, 24, 20 + bottomInset),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: _ctas(context),
             ),
           ),
         ),
       ),
     );
-    if (shouldReduceMotion(context)) return panel;
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-      alignment: Alignment.bottomCenter,
-      clipBehavior: Clip.hardEdge,
+    return _AnimatedPanelHeight(
+      duration: motionDuration(context, const Duration(milliseconds: 280)),
+      panelKey: const Key('onboarding-cta-panel'),
       child: panel,
     );
   }
@@ -978,6 +950,113 @@ class _PressPillState extends State<_PressPill> {
             },
             customBorder: shape,
             child: Center(child: widget.child),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Animates its child's height between the old and new content heights.
+///
+/// AnimatedSize cannot be used here: the child is rebuilt with different CTA
+/// content on every step, and its measured size jumps in a single frame. This
+/// measures the child after each build and tweens between the two heights.
+class _AnimatedPanelHeight extends StatefulWidget {
+  const _AnimatedPanelHeight({
+    required this.duration,
+    required this.child,
+    this.panelKey,
+  });
+
+  final Duration duration;
+  final Widget child;
+  final Key? panelKey;
+
+  @override
+  State<_AnimatedPanelHeight> createState() => _AnimatedPanelHeightState();
+}
+
+class _AnimatedPanelHeightState extends State<_AnimatedPanelHeight>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: widget.duration,
+  );
+  final GlobalKey _childKey = GlobalKey();
+  double? _height;
+  double _from = 0;
+  double _to = 0;
+  bool _measuring = false;
+
+  @override
+  void didUpdateWidget(covariant _AnimatedPanelHeight oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _controller.duration = widget.duration;
+    _measureAfterFrame();
+  }
+
+  void _measureAfterFrame() {
+    if (_measuring) return;
+    _measuring = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _measuring = false;
+      if (!mounted) return;
+      final size = _childKey.currentContext?.size;
+      if (size == null) return;
+      final target = size.height;
+      if (_height == null) {
+        setState(() {
+          _height = target;
+          _from = target;
+          _to = target;
+        });
+        return;
+      }
+      if ((target - _to).abs() < 0.5) return;
+      setState(() {
+        _from = _height!;
+        _to = target;
+        _controller
+          ..reset()
+          ..forward();
+      });
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _measureAfterFrame();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final height = _height;
+    final measured = KeyedSubtree(key: _childKey, child: widget.child);
+    if (height == null || widget.duration == Duration.zero) {
+      return KeyedSubtree(key: widget.panelKey, child: measured);
+    }
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final t = Curves.easeInOutCubic.transform(_controller.value);
+        final current = _from + (_to - _from) * t;
+        return ClipRect(
+          child: SizedBox(
+            key: widget.panelKey,
+            height: current,
+            child: OverflowBox(
+              alignment: Alignment.bottomCenter,
+              maxHeight: double.infinity,
+              child: measured,
+            ),
           ),
         );
       },
