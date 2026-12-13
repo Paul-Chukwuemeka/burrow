@@ -245,67 +245,104 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       color: palette.surface,
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final landscape = constraints.maxWidth > constraints.maxHeight;
           final shapeSize = (constraints.maxWidth * 0.6).clamp(0.0, 280.0);
-          return SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          final scaledSize = landscape ? shapeSize * 0.7 : shapeSize;
+          final title = Semantics(
+            header: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Welcome to your',
+                  style: TextStyle(
+                    color: palette.ink,
+                    fontSize: 30 * textScale.clamp(1.0, 2.0),
+                    height: 1.15,
+                  ),
+                ),
+                Text(
+                  'burrow',
+                  style: TextStyle(
+                    fontFamily: 'Fraunces',
+                    color: palette.ink,
+                    fontSize: 56 * textScale.clamp(1.0, 2.0),
+                    height: 1.05,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+              ],
+            ),
+          );
+          final art = AnimatedShapeMorph(
+            radii: shapes[0],
+            icon: Icon(
+              Icons.menu_book_rounded,
+              size: (scaledSize * 0.27).clamp(32.0, 64.0),
+            ),
+            size: scaledSize,
+          );
+          final tagline = Text(
+            _subtitle(0),
+            textAlign: TextAlign.center,
+            style: TextStyle(color: palette.muted, fontSize: 15, height: 1.45),
+          );
+
+          // Landscape puts the title beside the shape so a short viewport
+          // does not squeeze them into a scrollable column.
+          if (landscape) {
+            return SingleChildScrollView(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Semantics(
-                      header: true,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Welcome to your',
-                            style: TextStyle(
-                              color: palette.ink,
-                              fontSize: 30 * textScale.clamp(1.0, 2.0),
-                              height: 1.15,
-                            ),
-                          ),
-                          Text(
-                            'burrow',
-                            style: TextStyle(
-                              fontFamily: 'Fraunces',
-                              color: palette.ink,
-                              fontSize: 56 * textScale.clamp(1.0, 2.0),
-                              height: 1.05,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.5,
-                            ),
-                          ),
-                        ],
-                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Flexible(child: title),
+                        const SizedBox(width: 12),
+                        art,
+                      ],
                     ),
-                    // The shape fills whatever room is left between the title
-                    // and the tagline; short/landscape viewports scroll.
-                    SizedBox(height: constraints.maxHeight > 560 ? 24 : 12),
-                    Center(
-                      child: AnimatedShapeMorph(
-                        radii: shapes[0],
-                        icon: const Icon(Icons.menu_book_rounded, size: 64),
-                        size: shapeSize,
-                      ),
-                    ),
-                    SizedBox(height: constraints.maxHeight > 560 ? 24 : 12),
-                    Center(
-                      child: Text(
-                        _subtitle(0),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: palette.muted,
-                          fontSize: 15,
-                          height: 1.45,
-                        ),
-                      ),
-                    ),
+                    const SizedBox(height: 16),
+                    tagline,
                   ],
                 ),
               ),
+            );
+          }
+
+          // A bounded height lets Expanded centre the group in the free
+          // space. Very short screens keep scrolling instead of overflowing.
+          final needsScroll = constraints.maxHeight < 420;
+          final body = Padding(
+            padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                title,
+                if (needsScroll)
+                  const SizedBox(height: 24)
+                else
+                  Expanded(
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [art, const SizedBox(height: 24), tagline],
+                      ),
+                    ),
+                  ),
+                if (needsScroll) ...[art, const SizedBox(height: 24), tagline],
+              ],
+            ),
+          );
+          return SingleChildScrollView(
+            child: SizedBox(
+              width: constraints.maxWidth,
+              height: needsScroll ? null : constraints.maxHeight,
+              child: body,
             ),
           );
         },
