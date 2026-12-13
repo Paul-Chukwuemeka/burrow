@@ -21,12 +21,16 @@ class CookiePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // The paint area is square. R is chosen so the largest sampled radius
+    // (R * max(radii)) fits exactly inside it: no clipped, flattened lobes.
+    final side = math.min(size.width, size.height);
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.min(size.width, size.height) / 2;
+    final maxRadius = radii.reduce(math.max);
+    final r0 = side / 2 / maxRadius;
     final path = Path();
     for (var i = 0; i < kCookieSamples; i++) {
       final angle = (i / kCookieSamples) * math.pi * 2;
-      final r = radius * radii[i];
+      final r = r0 * radii[i];
       final point = center + Offset(math.cos(angle) * r, math.sin(angle) * r);
       if (i == 0) {
         path.moveTo(point.dx, point.dy);
@@ -105,15 +109,18 @@ class _AnimatedCookieState extends State<AnimatedCookie>
         MediaQuery.disableAnimationsOf(context) ||
         !enableContinuousOnboardingMotion;
 
-    final shape = SizedBox(
-      width: widget.size,
-      height: widget.size,
-      child: CustomPaint(
-        painter: CookiePainter(
-          radii: widget.radii,
-          color: palette.accent,
-          // Only the painter repaints on each rotation frame.
-          repaint: reduceMotion ? null : _rotation,
+    final shape = AspectRatio(
+      aspectRatio: 1,
+      child: SizedBox(
+        width: widget.size,
+        height: widget.size,
+        child: CustomPaint(
+          painter: CookiePainter(
+            radii: widget.radii,
+            color: palette.accent,
+            // Only the painter repaints on each rotation frame.
+            repaint: reduceMotion ? null : _rotation,
+          ),
         ),
       ),
     );
@@ -225,6 +232,42 @@ class _AnimatedShapeMorphState extends State<AnimatedShapeMorph> {
         icon: widget.icon,
         iconKey: _generation,
         size: widget.size,
+      ),
+    );
+  }
+}
+
+/// A static cookie at a fixed angle, useful for golden tests and manual
+/// visual checks of lobe regularity. No animation and no icon.
+class CookieAtAngle extends StatelessWidget {
+  const CookieAtAngle({
+    super.key,
+    required this.angle,
+    required this.radii,
+    required this.color,
+    this.size = 280,
+  });
+
+  final double angle;
+  final ShapeRadii radii;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Transform.rotate(
+          angle: angle,
+          child: AspectRatio(
+            aspectRatio: 1,
+            child: CustomPaint(
+              painter: CookiePainter(radii: radii, color: color),
+            ),
+          ),
+        ),
       ),
     );
   }
