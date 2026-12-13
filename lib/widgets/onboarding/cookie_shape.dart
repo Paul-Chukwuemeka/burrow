@@ -140,6 +140,8 @@ class _AnimatedCookieState extends State<AnimatedCookie>
     );
     final icon = AnimatedSwitcher(
       duration: motionDuration(context, const Duration(milliseconds: 500)),
+      switchInCurve: Curves.easeInOutCubic,
+      switchOutCurve: Curves.easeInOutCubic,
       child: KeyedSubtree(
         key: ValueKey<Object?>(widget.iconKey),
         child: themedIcon,
@@ -176,6 +178,10 @@ class _AnimatedCookieState extends State<AnimatedCookie>
 }
 
 /// Morphs between onboarding shapes by lerping their sampled radii.
+///
+/// The morph is time-based and owns one persistent controller. If the page
+/// changes again mid-morph, the next tween starts from the radii currently on
+/// screen, so the shape never snaps back to the previous page's outline.
 class AnimatedShapeMorph extends StatefulWidget {
   const AnimatedShapeMorph({
     super.key,
@@ -192,47 +198,75 @@ class AnimatedShapeMorph extends StatefulWidget {
   State<AnimatedShapeMorph> createState() => _AnimatedShapeMorphState();
 }
 
-class _AnimatedShapeMorphState extends State<AnimatedShapeMorph> {
+class _AnimatedShapeMorphState extends State<AnimatedShapeMorph>
+    with SingleTickerProviderStateMixin {
+  static const Duration _morphDuration = Duration(milliseconds: 500);
+
+  late final AnimationController _morph = AnimationController(
+    vsync: this,
+    duration: _morphDuration,
+  );
+
+  /// The last target. Used to detect a new page in didUpdateWidget.
+  late ShapeRadii _target = widget.radii;
+
+  /// The radii at the start of the current morph.
   late ShapeRadii _from = widget.radii;
-  late ShapeRadii _to = widget.radii;
-  int _generation = 0;
+
+  /// The radii actually shown right now, including any mid-morph value.
+  late ShapeRadii _displayed = widget.radii;
 
   @override
-  void didUpdateWidget(covariant AnimatedShapeMorph oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.radii != widget.radii) {
-      _from = _to;
-      _to = widget.radii;
-      _generation++;
+  void initState() {
+    super.initState();
+    _morph.addListener(_onMorphTick);
+  }
+
+  void _onMorphTick() {
+    final next = _from.lerpTo(
+      _target,
+      Curves.easeInOutCubic.transform(_morph.value),
+    );
+    if (next != _displayed) {
+      setState(() => _displayed = next);
     }
   }
 
   @override
+  void didUpdateWidget(covariant AnimatedShapeMorph oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.radii == widget.radii) return;
+    // Always start from what is currently painted, not from the previous
+    // page's shape, so a mid-morph interruption is seamless.
+    _from = _displayed;
+    _target = widget.radii;
+    _morph
+      ..reset()
+      ..forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _morph.duration = motionDuration(context, _morphDuration);
+  }
+
+  @override
+  void dispose() {
+    _morph
+      ..removeListener(_onMorphTick)
+      ..dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final reduceMotion =
-        MediaQuery.disableAnimationsOf(context) ||
-        !enableContinuousOnboardingMotion;
-    if (reduceMotion || _from == _to) {
-      return AnimatedCookie(
-        radii: _to,
-        icon: widget.icon,
-        iconKey: _generation,
-        size: widget.size,
-      );
-    }
-    // A new Key restarts the tween on each page change while the rotation
-    // keeps running inside AnimatedCookie.
-    return TweenAnimationBuilder<double>(
-      key: ValueKey<int>(_generation),
-      tween: Tween<double>(begin: 0, end: 1),
-      duration: motionDuration(context, const Duration(milliseconds: 500)),
-      curve: Curves.easeInOutCubic,
-      builder: (context, t, _) => AnimatedCookie(
-        radii: _from.lerpTo(_to, t),
-        icon: widget.icon,
-        iconKey: _generation,
-        size: widget.size,
-      ),
+    return AnimatedCookie(
+      radii: _displayed,
+      icon: widget.icon,
+      // AnimatedCookie crossfades the icon over the same 500ms.
+      iconKey: ValueKey<Widget>(widget.icon),
+      size: widget.size,
     );
   }
 }

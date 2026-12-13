@@ -65,6 +65,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _analytics = OnboardingAnalytics.instance;
   DateTime? _flowStartedAt;
 
+  /// Measured height of the welcome title block. The hoisted shape layer uses
+  /// it to centre the shape in the space below the title.
+  double _titleHeight = 0;
+  final GlobalKey _titleKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -81,6 +86,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _ctrl.addListener(_onControllerUpdate);
     _analytics.onboardingStarted();
     _analytics.pageViewed(0, 'welcome');
+    _measureTitle();
   }
 
   @override
@@ -88,6 +94,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _ctrl.removeListener(_onControllerUpdate);
     _ctrl.dispose();
     super.dispose();
+  }
+
+  void _measureTitle() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final height = _titleKey.currentContext?.size?.height;
+      if (height == null || (height - _titleHeight).abs() < 0.5) return;
+      setState(() => _titleHeight = height);
+    });
   }
 
   void _onControllerUpdate() {
@@ -150,37 +165,88 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               children: [
                 _topBar(context),
                 Expanded(
-                  child: KeyedSubtree(
-                    key: const Key('onboarding-step-body'),
-                    // The welcome page and the step stack swap with a fade.
-                    // Inside the step stack the ring stays put while only the
-                    // step content changes, so progress never flickers.
-                    child: AnimatedSwitcher(
-                      duration: motionDuration(
-                        context,
-                        const Duration(milliseconds: 220),
-                      ),
-                      switchInCurve: Curves.easeOutCubic,
-                      switchOutCurve: Curves.easeInCubic,
-                      transitionBuilder: (child, animation) => FadeTransition(
-                        opacity: animation,
-                        child: SlideTransition(
-                          position: Tween<Offset>(
-                            begin: const Offset(0, 0.02),
-                            end: Offset.zero,
-                          ).animate(animation),
-                          child: child,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    alignment: Alignment.center,
+                    children: [
+                      KeyedSubtree(
+                        key: const Key('onboarding-step-body'),
+                        // The welcome page and the step stack swap with a fade.
+                        // Inside the step stack the ring stays put while only the
+                        // step content changes, so progress never flickers.
+                        child: AnimatedSwitcher(
+                          duration: motionDuration(
+                            context,
+                            const Duration(milliseconds: 220),
+                          ),
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          transitionBuilder: (child, animation) =>
+                              FadeTransition(
+                                opacity: animation,
+                                child: SlideTransition(
+                                  position: Tween<Offset>(
+                                    begin: const Offset(0, 0.02),
+                                    end: Offset.zero,
+                                  ).animate(animation),
+                                  child: child,
+                                ),
+                              ),
+                          child: KeyedSubtree(
+                            key: ValueKey<String>(
+                              _ctrl.currentPageIndex == 0 ? 'welcome' : 'steps',
+                            ),
+                            child: _ctrl.currentPageIndex == 0
+                                ? _welcomePage(context)
+                                : _stepLayout(context),
+                          ),
                         ),
                       ),
-                      child: KeyedSubtree(
-                        key: ValueKey<String>(
-                          _ctrl.currentPageIndex == 0 ? 'welcome' : 'steps',
+                      // The shape lives outside the switching content so its
+                      // rotation controller and its morph survive page changes.
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: AnimatedOpacity(
+                            opacity: _ctrl.isFirstPage ? 1 : 0,
+                            duration: motionDuration(
+                              context,
+                              const Duration(milliseconds: 220),
+                            ),
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                final landscape =
+                                    constraints.maxWidth >
+                                    constraints.maxHeight;
+                                final size = (constraints.maxWidth * 0.6).clamp(
+                                  0.0,
+                                  280.0,
+                                );
+                                final scaled = landscape ? size * 0.7 : size;
+                                return SingleChildScrollView(
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      24,
+                                      24,
+                                      24,
+                                      16,
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        SizedBox(height: _titleHeight),
+                                        _shape(scaled),
+                                        const SizedBox(height: 46),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
                         ),
-                        child: _ctrl.currentPageIndex == 0
-                            ? _welcomePage(context)
-                            : _stepLayout(context),
                       ),
-                    ),
+                    ],
                   ),
                 ),
                 _scanStatus(context),
@@ -235,12 +301,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // Page bodies
   // -------------------------------------------------------------------------
 
-  /// First screen: a left-aligned welcome title, a slowly turning cookie
-  /// shape in the free space, and the tagline just above the sheet.
+  /// The shape is built by a single widget instance that lives outside the
+  /// page AnimatedSwitcher, so its rotation and morph controllers survive
+  /// page changes. Each page supplies its own radii and icon.
+  Widget _shape(double size) {
+    final shapes = onboardingShapes();
+    final i = _ctrl.currentPageIndex.clamp(0, shapes.length - 1);
+    return AnimatedShapeMorph(
+      radii: shapes[i],
+      icon: Icon(
+        Icons.menu_book_rounded,
+        size: (size * 0.27).clamp(32.0, 64.0),
+      ),
+      size: size,
+    );
+  }
+
+  /// First screen: a left-aligned welcome title and its tagline. The cookie
+  /// shape is drawn by the hoisted layer above the page switcher.
   Widget _welcomePage(BuildContext context) {
     final palette = OnboardingPalette.of(context);
     final textScale = MediaQuery.textScalerOf(context).scale(1);
-    final shapes = onboardingShapes();
     return ColoredBox(
       color: palette.surface,
       child: LayoutBuilder(
@@ -249,6 +330,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           final shapeSize = (constraints.maxWidth * 0.6).clamp(0.0, 280.0);
           final scaledSize = landscape ? shapeSize * 0.7 : shapeSize;
           final title = Semantics(
+            key: _titleKey,
             header: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -276,14 +358,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ],
             ),
           );
-          final art = AnimatedShapeMorph(
-            radii: shapes[0],
-            icon: Icon(
-              Icons.menu_book_rounded,
-              size: (scaledSize * 0.27).clamp(32.0, 64.0),
-            ),
-            size: scaledSize,
-          );
+          // Reserve the shape's space in the page body; the real shape is
+          // painted by the hoisted layer so its controllers survive switches.
+          final art = SizedBox(width: scaledSize, height: scaledSize);
           final tagline = Text(
             _subtitle(0),
             textAlign: TextAlign.center,
