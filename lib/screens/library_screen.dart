@@ -1278,93 +1278,75 @@ class _LibraryScreenState extends State<LibraryScreen>
     }
   }
 
-  /// Floating bottom action pill shown while books are selected. Slides up
+  /// Floating action button group shown while books are selected. Slides up
   /// from the bottom on enter and slides back down on exit.
   Widget _selectionToolbar() {
     final scheme = Theme.of(context).colorScheme;
+    const actionConstraints = BoxConstraints(
+      minWidth: kMinTouchTarget,
+      minHeight: kMinTouchTarget,
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: SafeArea(
         top: false,
         child: Center(
           heightFactor: 1,
-          child: Material(
-            color: scheme.surfaceContainerHigh,
-            elevation: 3,
-            shape: const StadiumBorder(),
-            clipBehavior: Clip.antiAlias,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, kMinTouchTarget),
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                      ),
-                      onPressed: () =>
-                          _showAddBooksToCollectionSheet(_selectedBooks),
-                      icon: const Icon(Icons.collections_bookmark_outlined),
-                      label: const Text('Collect'),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Semantics(
+              container: true,
+              label: 'Selection actions',
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton.filledTonal(
+                    icon: const Icon(Icons.close_rounded),
+                    tooltip: 'Cancel selection',
+                    onPressed: _selection.clear,
+                    constraints: actionConstraints,
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.collections_bookmark_outlined),
+                    tooltip: 'Collect',
+                    onPressed: () =>
+                        _showAddBooksToCollectionSheet(_selectedBooks),
+                    constraints: actionConstraints,
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.done_all_rounded),
+                    tooltip: 'Mark as read',
+                    onPressed: _markSelectedRead,
+                    constraints: actionConstraints,
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.archive_outlined),
+                    tooltip: 'Archive',
+                    onPressed: () =>
+                        _archiveBooks(_selectedBooks.map((b) => b.id)),
+                    constraints: actionConstraints,
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline_rounded),
+                    tooltip: 'Delete',
+                    style: IconButton.styleFrom(
+                      backgroundColor: scheme.errorContainer,
+                      foregroundColor: scheme.onErrorContainer,
                     ),
-                    const SizedBox(width: 4),
-                    IconButton(
-                      icon: const Icon(Icons.download_rounded),
-                      tooltip: 'Download',
-                      onPressed: _downloadSelected,
-                      constraints: const BoxConstraints(
-                        minWidth: kMinTouchTarget,
-                        minHeight: kMinTouchTarget,
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.done_all_rounded),
-                      tooltip: 'Mark as read',
-                      onPressed: _markSelectedRead,
-                      constraints: const BoxConstraints(
-                        minWidth: kMinTouchTarget,
-                        minHeight: kMinTouchTarget,
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.archive_outlined),
-                      tooltip: 'Archive',
-                      onPressed: () =>
-                          _archiveBooks(_selectedBooks.map((b) => b.id)),
-                      constraints: const BoxConstraints(
-                        minWidth: kMinTouchTarget,
-                        minHeight: kMinTouchTarget,
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded),
-                      tooltip: 'Delete',
-                      style: IconButton.styleFrom(
-                        backgroundColor: scheme.errorContainer,
-                        foregroundColor: scheme.onErrorContainer,
-                      ),
-                      onPressed: () => _showRemoveBooksSheet(_selectedBooks),
-                      constraints: const BoxConstraints(
-                        minWidth: kMinTouchTarget,
-                        minHeight: kMinTouchTarget,
-                      ),
-                    ),
-                  ],
-                ),
+                    onPressed: () => _showRemoveBooksSheet(_selectedBooks),
+                    constraints: actionConstraints,
+                  ),
+                ],
               ),
             ),
           ),
         ),
       ),
     );
-  }
-
-  void _downloadSelected() {
-    if (_selectedBooks.isEmpty) return;
-    _snack('Selected books are already available offline');
   }
 
   Future<void> _markSelectedRead() async {
