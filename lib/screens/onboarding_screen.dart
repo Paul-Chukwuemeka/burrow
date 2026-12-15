@@ -397,10 +397,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   }
 
   String _stepLabel(int i) => switch (i) {
-    1 => 'find books',
-    2 => 'scan books',
-    3 => 'your style',
-    4 => 'ready',
+    1 => 'Find books',
+    2 => 'Scan books',
+    3 => 'Your style',
+    4 => 'Ready',
     _ => '',
   };
 
@@ -421,51 +421,60 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: constraints.maxHeight),
           child: Column(
-            key: const Key('onboarding-step-group'),
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (showRing) _progressHeader(context),
-              if (showRing) const SizedBox(height: 18),
-              if (shouldReduceMotion(context))
-                _stepContent(context, i)
-              else
-                AnimatedSize(
-                  duration: transitionDuration,
-                  curve: Curves.easeInOutCubicEmphasized,
-                  alignment: Alignment.topCenter,
-                  clipBehavior: Clip.hardEdge,
-                  child: AnimatedSwitcher(
-                    duration: transitionDuration,
-                    reverseDuration: transitionDuration,
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    layoutBuilder: (currentChild, previousChildren) => Stack(
-                      alignment: Alignment.topCenter,
-                      children: [...previousChildren, ?currentChild],
-                    ),
-                    transitionBuilder: (child, animation) {
-                      final isIncoming = child.key == ValueKey<int>(i);
-                      final direction = movingForward ? 1.0 : -1.0;
-                      final start = isIncoming
-                          ? Offset(0, 0.055 * direction)
-                          : Offset(0, -0.035 * direction);
-                      return FadeTransition(
-                        opacity: animation,
-                        child: SlideTransition(
-                          position: Tween<Offset>(
-                            begin: start,
-                            end: Offset.zero,
-                          ).animate(animation),
-                          child: child,
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Column(
+                  key: const Key('onboarding-step-group'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (showRing) _progressHeader(context),
+                    if (showRing) const SizedBox(height: 18),
+                    if (shouldReduceMotion(context))
+                      _stepContent(context, i)
+                    else
+                      AnimatedSize(
+                        duration: transitionDuration,
+                        curve: Curves.easeInOutCubicEmphasized,
+                        alignment: Alignment.topCenter,
+                        clipBehavior: Clip.hardEdge,
+                        child: AnimatedSwitcher(
+                          duration: transitionDuration,
+                          reverseDuration: transitionDuration,
+                          switchInCurve: Curves.easeOutCubic,
+                          switchOutCurve: Curves.easeInCubic,
+                          layoutBuilder: (currentChild, previousChildren) =>
+                              Stack(
+                                alignment: Alignment.topCenter,
+                                children: [...previousChildren, ?currentChild],
+                              ),
+                          transitionBuilder: (child, animation) {
+                            final isIncoming = child.key == ValueKey<int>(i);
+                            final direction = movingForward ? 1.0 : -1.0;
+                            final start = isIncoming
+                                ? Offset(0, 0.055 * direction)
+                                : Offset(0, -0.035 * direction);
+                            return FadeTransition(
+                              opacity: animation,
+                              child: SlideTransition(
+                                position: Tween<Offset>(
+                                  begin: start,
+                                  end: Offset.zero,
+                                ).animate(animation),
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: KeyedSubtree(
+                            key: ValueKey<int>(i),
+                            child: _stepContent(context, i),
+                          ),
                         ),
-                      );
-                    },
-                    child: KeyedSubtree(
-                      key: ValueKey<int>(i),
-                      child: _stepContent(context, i),
-                    ),
-                  ),
+                      ),
+                  ],
                 ),
+              ),
             ],
           ),
         ),
@@ -481,7 +490,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         _headline(context, i),
         const SizedBox(height: 12),
         _body(context, i),
-        const SizedBox(height: 28),
+        const SizedBox(height: 24),
         if (i == 3) _preferences(context),
         if (i == 4) _importBody(context),
         _secondaryActions(context, i),
@@ -491,48 +500,61 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
   String _title(int i) => switch (i) {
     0 => 'burrow',
-    1 => 'let burrow find\nyour books',
+    1 => 'Let Burrow find\nyour books',
     2 => switch (_ctrl.scanStatus) {
-      ScanStatus.running => 'scanning your documents…',
+      ScanStatus.running => 'Scanning your device…',
       ScanStatus.done =>
         _ctrl.scanPaths.isEmpty
-            ? 'no new documents found'
-            : _count(_ctrl.scanPaths.length, 'document', 'documents'),
-      ScanStatus.error => 'scan interrupted',
-      ScanStatus.none => 'find your documents',
+            ? 'No new books found'
+            : _count(_ctrl.scanPaths.length, 'book', 'books'),
+      ScanStatus.error => 'Scan interrupted',
+      ScanStatus.none => 'Scan your device',
     },
-    3 => 'make it yours',
+    3 => 'Make it yours',
     4 => switch (_ctrl.scanStatus) {
-      ScanStatus.running => 'settling in…',
-      ScanStatus.done => 'your burrow is ready',
-      ScanStatus.error => 'something went wrong',
-      ScanStatus.none => 'your den is waiting',
+      ScanStatus.running => 'Adding your books…',
+      ScanStatus.done => 'Your burrow is ready',
+      ScanStatus.error => 'Something went wrong',
+      ScanStatus.none => 'Your burrow is waiting',
     },
     _ => '',
   };
 
   String _count(int n, String singular, String plural) =>
-      n == 1 ? 'found 1 $singular' : 'found $n $plural';
+      n == 1 ? 'Found 1 $singular' : 'Found $n $plural';
 
   String _subtitle(int i) => switch (i) {
-    0 => 'a cozy den for all your books.',
-    1 => 'we only look for your books — nothing leaves your device.',
+    0 => 'A cozy den for all your books.',
+    1 => 'Choose where to look. Nothing leaves your device.',
     2 => switch (_ctrl.scanStatus) {
-      ScanStatus.running => 'stay right here until the scan finishes.',
-      ScanStatus.done =>
-        '${_ctrl.added} added${_ctrl.failed > 0 ? ' · ${_ctrl.failed} unreadable' : ''}.',
-      ScanStatus.error => 'you can still add books one at a time.',
-      ScanStatus.none => 'we will look through your device for documents.',
+      ScanStatus.running =>
+        'Keep this screen open while Burrow looks for books and documents.',
+      ScanStatus.done => _scanResultSubtitle(),
+      ScanStatus.error => 'You can try again, or add books one at a time.',
+      ScanStatus.none =>
+        'Burrow will look through this device for books and documents.',
     },
-    3 => 'what feels like reading?',
+    3 => 'Set the mood for your pages.',
     4 => switch (_ctrl.scanStatus) {
-      ScanStatus.running => 'scanning your device…',
+      ScanStatus.running => 'This will only take a moment.',
       ScanStatus.done => _readySubtitle(),
-      ScanStatus.error => 'you can still add books one at a time.',
-      ScanStatus.none => 'add one book and make it yours.',
+      ScanStatus.error => 'You can still add books one at a time.',
+      ScanStatus.none => 'Add a book to make it yours.',
     },
     _ => '',
   };
+
+  String _scanResultSubtitle() {
+    final added = _ctrl.added;
+    final failed = _ctrl.failed;
+    if (added == 0 && failed == 0) {
+      return _ctrl.scanPaths.isEmpty
+          ? 'Nothing new to add.'
+          : 'Nothing new was added.';
+    }
+    final addedCopy = added == 1 ? '1 book added' : '$added books added';
+    return failed > 0 ? '$addedCopy · $failed skipped.' : '$addedCopy.';
+  }
 
   String _readySubtitle() {
     final added = _ctrl.added;
@@ -542,35 +564,43 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           : '$added books are waiting for you.';
     }
     final total = _lib.books.length;
-    if (total == 0) return 'add a book whenever you like.';
+    if (total == 0) return 'Add a book whenever you like.';
     return total == 1
         ? '1 book is in your library.'
         : '$total books are in your library.';
   }
 
   Widget _headline(BuildContext context, int i) {
-    return Text(
-      _title(i),
-      textAlign: TextAlign.center,
-      style: TextStyle(
-        fontFamily: 'Fraunces',
-        fontSize: 32,
-        height: 1.15,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.2,
-        color: OnboardingPalette.of(context).ink,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 420),
+      child: Text(
+        _title(i),
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontFamily: 'Fraunces',
+          fontSize: 32,
+          height: 1.12,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.2,
+          color: OnboardingPalette.of(context).ink,
+        ),
       ),
     );
   }
 
   Widget _body(BuildContext context, int i) {
-    return Text(
-      _subtitle(i),
-      textAlign: TextAlign.center,
-      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-        color: OnboardingPalette.of(context).muted,
-        fontSize: 15,
-        height: 1.45,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 380),
+      child: Text(
+        _subtitle(i),
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: OnboardingPalette.of(context).muted,
+          fontSize: 15,
+          height: 1.5,
+          letterSpacing: 0.1,
+          fontWeight: FontWeight.w400,
+        ),
       ),
     );
   }
@@ -643,9 +673,11 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         },
       ),
       1 => (
-        label: _bookSource == _BookSource.folder
-            ? 'Choose a folder'
-            : 'Find my books',
+        label: switch (_bookSource) {
+          _BookSource.device => 'Find my books',
+          _BookSource.folder => 'Choose a folder',
+          null => 'Choose where to look',
+        },
         onTap: _bookSource == null ? null : _startSelectedSource,
       ),
       2 => switch (_ctrl.scanStatus) {
@@ -663,14 +695,14 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           },
         ),
         ScanStatus.none => (
-          label: 'Scan documents',
+          label: 'Scan device',
           onTap: () {
             _ctrl.startDeviceScan();
           },
         ),
       },
       3 => (
-        label: 'Next',
+        label: 'Continue',
         onTap: () {
           _ctrl.nextPage();
         },
@@ -688,7 +720,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         ScanStatus.done ||
         ScanStatus.error => (label: 'Open your burrow', onTap: _finish),
         ScanStatus.none => (
-          label: 'Add your first book',
+          label: 'Add a book',
           onTap: () async {
             // Pick-file is not a scan: import, open the first book and
             // leave onboarding immediately.
@@ -709,7 +741,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         const SizedBox(height: 10),
         _openFileButton(context),
         const SizedBox(height: 10),
-        _bodyPrimaryButton(context, 'set up later', _finish),
+        _bodyPrimaryButton(context, 'Set up later', _finish),
       ],
       2 =>
         _ctrl.scanStatus == ScanStatus.running
@@ -727,7 +759,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     };
     if (actions.isEmpty) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(top: 20),
+      padding: const EdgeInsets.only(top: 16),
       child: Column(mainAxisSize: MainAxisSize.min, children: actions),
     );
   }
@@ -750,7 +782,11 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       style: TextButton.styleFrom(
         minimumSize: const Size.fromHeight(ExpressiveButtons.smallHeight),
         foregroundColor: palette.accent,
-        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(
+          fontSize: 15,
+          height: 1.25,
+          fontWeight: FontWeight.w600,
+        ),
       ),
       child: Text(label),
     );
@@ -819,7 +855,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   ? BorderSide.none
                   : BorderSide(color: palette.cardBorder),
               textStyle: const TextStyle(
-                fontSize: 14,
+                fontSize: 15,
+                height: 1.2,
                 fontWeight: FontWeight.w700,
               ),
               padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -866,7 +903,11 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         foregroundColor: palette.accent,
         side: BorderSide(color: palette.cardBorder),
         shape: const StadiumBorder(),
-        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        textStyle: const TextStyle(
+          fontSize: 15,
+          height: 1.2,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
