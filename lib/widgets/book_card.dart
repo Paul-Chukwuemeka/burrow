@@ -77,55 +77,55 @@ class _BookCardState extends State<BookCard> {
                         radius: radius + 4.5,
                       )
                     : null,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(radius),
-                  child: Stack(
-                    children: [
-                      PressableScale(
-                        child: Material(
-                          type: MaterialType.transparency,
-                          child: InkWell(
-                            onTap: widget.onTap,
-                            onLongPress: widget.onLongPress,
-                            borderRadius: BorderRadius.circular(radius),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                AspectRatio(
-                                  aspectRatio: Burrow.coverAspectRatio,
-                                  child: _CoverArea(
-                                    book: book,
-                                    subtitle: widget.subtitle,
-                                    borderRadius: radius,
-                                  ),
+                child: Stack(
+                  children: [
+                    PressableScale(
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: InkWell(
+                          onTap: widget.onTap,
+                          onLongPress: widget.onLongPress,
+                          borderRadius: BorderRadius.circular(radius),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              AspectRatio(
+                                aspectRatio: Burrow.coverAspectRatio,
+                                child: _CoverArea(
+                                  book: book,
+                                  subtitle: widget.subtitle,
+                                  borderRadius: radius,
                                 ),
-                                _BookCaption(book: book),
-                              ],
-                            ),
+                              ),
+                              _BookCaption(book: book),
+                            ],
                           ),
                         ),
                       ),
-                      if (showScrim)
-                        Positioned.fill(
-                          child: IgnorePointer(
+                    ),
+                    if (showScrim)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(radius),
                             child: ColoredBox(
                               color: scheme.scrim.withValues(alpha: 0.55),
                             ),
                           ),
                         ),
-                      if (showBadge)
-                        Positioned(
-                          top: 8,
-                          left: 8,
-                          child: IgnorePointer(
-                            child: _SelectionBadge(
-                              selected: widget.selected,
-                              ringColor: ringColor,
-                            ),
+                      ),
+                    if (showBadge)
+                      Positioned(
+                        top: 8,
+                        left: 8,
+                        child: IgnorePointer(
+                          child: _SelectionBadge(
+                            selected: widget.selected,
+                            ringColor: ringColor,
                           ),
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
               ),
             );
