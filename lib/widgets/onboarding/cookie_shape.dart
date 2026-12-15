@@ -13,7 +13,7 @@ export 'shape_radii.dart' show onboardingShapes, ShapeRadii;
 bool enableContinuousOnboardingMotion = true;
 
 /// Diameter of the outer cookie relative to the hero cookie.
-const double outerScale = 1.10;
+const double outerScale = 1.20;
 
 /// One full turn of the outer cookie, in the direction opposite to the hero.
 const Duration outerRotationDuration = Duration(seconds: 60);
@@ -326,15 +326,16 @@ class _AnimatedCookieState extends State<AnimatedCookie>
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Center(
-                child: SizedBox(
-                  width: widget.size * outerScale,
-                  height: widget.size * outerScale,
-                  child: _OuterCookie(
-                    radii: widget.radii,
-                    size: widget.size,
-                    color: Theme.of(context).colorScheme.primaryContainer,
-                  ),
+              OverflowBox(
+                alignment: Alignment.center,
+                minWidth: widget.size * outerScale,
+                maxWidth: widget.size * outerScale,
+                minHeight: widget.size * outerScale,
+                maxHeight: widget.size * outerScale,
+                child: _OuterCookie(
+                  radii: widget.radii,
+                  size: widget.size,
+                  color: Theme.of(context).colorScheme.primaryContainer,
                 ),
               ),
               rotating,
