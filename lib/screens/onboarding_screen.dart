@@ -238,6 +238,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           final width = constraints.maxWidth;
           final height = constraints.maxHeight;
           final landscape = width > height;
+          final tablet = MediaQuery.sizeOf(context).shortestSide >= 600;
           final medium = width >= 600;
           final expanded = width >= 840;
           final horizontal = expanded
@@ -310,7 +311,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           // Landscape puts the title beside the shape so a short viewport
           // does not squeeze them into a scrollable column. The pair stays
           // centred in a bounded measure instead of hugging the left edge.
-          if (landscape) {
+          if (landscape && !tablet) {
             final gap = medium ? 32.0 : 20.0;
             return SingleChildScrollView(
               child: ConstrainedBox(
