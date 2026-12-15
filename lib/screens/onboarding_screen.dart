@@ -311,19 +311,16 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: height),
                 child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: horizontal,
-                    vertical: 24,
-                  ),
+                  padding: EdgeInsets.fromLTRB(horizontal, 20, horizontal, 24),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisAlignment: MainAxisAlignment.start,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 700),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Flexible(child: title),
                             SizedBox(width: gap),
