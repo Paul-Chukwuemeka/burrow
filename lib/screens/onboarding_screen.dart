@@ -899,7 +899,7 @@ class _BottomControlsState extends State<_BottomControls>
     with SingleTickerProviderStateMixin {
   late final AnimationController _morph = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 520),
+    duration: const Duration(milliseconds: 900),
     value: widget.isWelcome ? 0 : 1,
   );
 
@@ -908,7 +908,7 @@ class _BottomControlsState extends State<_BottomControls>
     super.didChangeDependencies();
     _morph.duration = motionDuration(
       context,
-      const Duration(milliseconds: 520),
+      const Duration(milliseconds: 900),
     );
   }
 
@@ -1003,6 +1003,7 @@ class _BottomControlsState extends State<_BottomControls>
                       children: [
                         if (t > 0.001)
                           Positioned(
+                            key: const ValueKey<String>('onboarding-back'),
                             left: 0,
                             top: 0,
                             width: diameter,
@@ -1035,6 +1036,7 @@ class _BottomControlsState extends State<_BottomControls>
                             ),
                           ),
                         Positioned(
+                          key: const ValueKey<String>('onboarding-forward'),
                           right: 0,
                           top: 0,
                           width: pillWidth,
