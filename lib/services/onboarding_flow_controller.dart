@@ -56,7 +56,7 @@ class OnboardingFlowController extends ChangeNotifier {
   final ImportPathsFn importPaths;
 
   int _currentPageIndex = 0;
-  static const int _pageCount = 5;
+  static const int _pageCount = 4;
 
   // Scan state
   ScanStatus scanStatus = ScanStatus.none;
@@ -115,7 +115,7 @@ class OnboardingFlowController extends ChangeNotifier {
 
   Future<void> grantAndProceed() async {
     final granted = await requestStoragePermission();
-    if (granted) goTo(2); // advance to the scan step
+    if (granted) goTo(2); // continue to the personalization step
   }
 
   /// Ask for storage access and stay on the current step. Returns whether the
@@ -143,7 +143,7 @@ class OnboardingFlowController extends ChangeNotifier {
     scanStatus = ScanStatus.running;
     permissionDenied = false;
     notifyListeners();
-    goTo(2); // show the scan step and its live results
+    goTo(2); // continue to personalization while the scan runs
     await _startScan(
       scanFolder ?? () => ScanService.scanFolder(dir, knownPaths: _knownPaths),
     );

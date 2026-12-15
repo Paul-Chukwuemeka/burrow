@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -215,9 +217,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   String _pageName(int i) => switch (i) {
     0 => 'welcome',
     1 => 'permission',
-    2 => 'scan',
-    3 => 'theme',
-    4 => 'ready',
+    2 => 'theme',
+    3 => 'ready',
     _ => 'unknown',
   };
 
@@ -388,25 +389,24 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     return buildStage(
       context,
       progress: _stepProgress(i),
-      active: _ctrl.isScanRunning && i == 2,
-      showCompletion: i == 4 && _ctrl.scanStatus == ScanStatus.done,
+      active: false,
+      showCompletion: i == 3 && _ctrl.scanStatus == ScanStatus.done,
       ringSize: ringSize,
       strokeWidth: compact ? 12 : 16,
-      stepValue: '$i / 4',
+      stepValue: '$i / 3',
       stepLabel: _stepLabel(i),
     );
   }
 
   String _stepLabel(int i) => switch (i) {
     1 => 'Find books',
-    2 => 'Scan books',
-    3 => 'Your style',
-    4 => 'Ready',
+    2 => 'Your style',
+    3 => 'Ready',
     _ => '',
   };
 
-  /// Four equal steps; the check waits for the final ready page.
-  double _stepProgress(int i) => i / 4;
+  /// Three equal steps; the check waits for the final ready page.
+  double _stepProgress(int i) => i / 3;
 
   Widget _stepLayout(BuildContext context) {
     final i = _ctrl.currentPageIndex;
@@ -492,8 +492,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         const SizedBox(height: 12),
         _body(context, i),
         const SizedBox(height: 24),
-        if (i == 3) _preferences(context),
-        if (i == 4) _importBody(context),
+        if (i == 2) _preferences(context),
+        if (i == 3) _importBody(context),
         _secondaryActions(context, i),
       ],
     );
@@ -502,17 +502,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   String _title(int i) => switch (i) {
     0 => 'burrow',
     1 => 'Let Burrow find\nyour books',
-    2 => switch (_ctrl.scanStatus) {
-      ScanStatus.running => 'Scanning your device…',
-      ScanStatus.done =>
-        _ctrl.scanPaths.isEmpty
-            ? 'No new books found'
-            : _count(_ctrl.scanPaths.length, 'book', 'books'),
-      ScanStatus.error => 'Scan interrupted',
-      ScanStatus.none => 'Scan your device',
-    },
-    3 => 'Make it yours',
-    4 => switch (_ctrl.scanStatus) {
+    2 => 'Make it yours',
+    3 => switch (_ctrl.scanStatus) {
       ScanStatus.running => 'Adding your books…',
       ScanStatus.done => 'Your burrow is ready',
       ScanStatus.error => 'Something went wrong',
@@ -521,22 +512,11 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     _ => '',
   };
 
-  String _count(int n, String singular, String plural) =>
-      n == 1 ? 'Found 1 $singular' : 'Found $n $plural';
-
   String _subtitle(int i) => switch (i) {
     0 => 'A cozy den for all your books.',
     1 => 'Choose where to look. Nothing leaves your device.',
-    2 => switch (_ctrl.scanStatus) {
-      ScanStatus.running =>
-        'Keep this screen open while Burrow looks for books and documents.',
-      ScanStatus.done => _scanResultSubtitle(),
-      ScanStatus.error => 'You can try again, or add books one at a time.',
-      ScanStatus.none =>
-        'Burrow will look through this device for books and documents.',
-    },
-    3 => 'Set the mood for your pages.',
-    4 => switch (_ctrl.scanStatus) {
+    2 => 'Set the mood for your pages.',
+    3 => switch (_ctrl.scanStatus) {
       ScanStatus.running => 'This will only take a moment.',
       ScanStatus.done => _readySubtitle(),
       ScanStatus.error => 'You can still add books one at a time.',
@@ -544,18 +524,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     },
     _ => '',
   };
-
-  String _scanResultSubtitle() {
-    final added = _ctrl.added;
-    final failed = _ctrl.failed;
-    if (added == 0 && failed == 0) {
-      return _ctrl.scanPaths.isEmpty
-          ? 'Nothing new to add.'
-          : 'Nothing new was added.';
-    }
-    final addedCopy = added == 1 ? '1 book added' : '$added books added';
-    return failed > 0 ? '$addedCopy · $failed skipped.' : '$addedCopy.';
-  }
 
   String _readySubtitle() {
     final added = _ctrl.added;
@@ -681,34 +649,13 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         },
         onTap: _bookSource == null ? null : _startSelectedSource,
       ),
-      2 => switch (_ctrl.scanStatus) {
-        ScanStatus.running => (
-          label: 'Browse library',
-          onTap: () {
-            _ctrl.handOffScanToLibrary();
-            _finishOnce();
-          },
-        ),
-        ScanStatus.done || ScanStatus.error => (
-          label: 'Continue',
-          onTap: () {
-            _ctrl.nextPage();
-          },
-        ),
-        ScanStatus.none => (
-          label: 'Scan device',
-          onTap: () {
-            _ctrl.startDeviceScan();
-          },
-        ),
-      },
-      3 => (
+      2 => (
         label: 'Continue',
         onTap: () {
           _ctrl.nextPage();
         },
       ),
-      4 => switch (_ctrl.scanStatus) {
+      3 => switch (_ctrl.scanStatus) {
         ScanStatus.running => (
           label: 'Browse library',
           onTap: () {
@@ -745,14 +692,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         _bodyPrimaryButton(context, 'Set up later', () {
           // Defer book setup but keep the onboarding flow going: skip only the
           // scan step and continue to the personalization step.
-          _ctrl.goTo(3);
+          _ctrl.goTo(2);
         }),
       ],
-      2 =>
-        _ctrl.scanStatus == ScanStatus.running
-            ? <Widget>[_statusNote(palette, 'Scanning…')]
-            : <Widget>[],
-      4 => switch (_ctrl.scanStatus) {
+      3 => switch (_ctrl.scanStatus) {
         ScanStatus.running => <Widget>[_statusNote(palette, 'Scanning…')],
         ScanStatus.none => <Widget>[
           const SizedBox(height: 4),
@@ -948,17 +891,18 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       return;
     }
     if (source != _BookSource.device) return;
-    if (_ctrl.permissionGranted) {
-      _ctrl.nextPage();
-      return;
+    if (!_ctrl.permissionGranted) {
+      final granted = await _ctrl.requestStoragePermission();
+      if (granted) {
+        _analytics.permissionGranted();
+      } else {
+        _analytics.permissionDenied();
+        return;
+      }
     }
-    final granted = await _ctrl.requestStoragePermission();
-    if (granted) {
-      _analytics.permissionGranted();
-      _ctrl.nextPage();
-    } else {
-      _analytics.permissionDenied();
-    }
+    final shouldScan = _ctrl.scanStatus == ScanStatus.none;
+    _ctrl.nextPage();
+    if (shouldScan) unawaited(_ctrl.startDeviceScan());
   }
 
   Future<void> _openFile() async {
