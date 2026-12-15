@@ -25,6 +25,15 @@ export '../services/onboarding_flow_controller.dart'
 
 enum _BookSource { device, folder }
 
+/// Vertical gap between controls on the Find books step.
+const double kFindBooksControlGap = 10;
+
+/// Spring timing for the Find books segmented toggle.
+const Duration kSourceToggleSpringDuration = Duration(milliseconds: 350);
+
+/// Slight overshoot curve for the moving selected segment pill.
+const Curve kSourceToggleSpringCurve = Cubic(0.2, 1.3, 0.4, 1.0);
+
 /// First-run welcome flow. Establishes the app's personality, seeds reader
 /// preferences (theme + typeface) and gets the user to their first book with
 /// as little friction as possible. Every step is completed in order; the whole
@@ -627,7 +636,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       isWelcome: _ctrl.isFirstPage,
       primaryLabel: primary.label,
       onPrimary: primary.onTap,
-      onBack: _ctrl.goBack,
+      onBack: _ctrl.currentPageIndex == 1 ? null : _ctrl.goBack,
     );
   }
 
@@ -686,10 +695,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     final actions = switch (i) {
       1 => <Widget>[
         _sourceSelector(context),
-        const SizedBox(height: 10),
+        const SizedBox(height: kFindBooksControlGap),
         _openFileButton(context),
-        const SizedBox(height: 10),
-        _bodyPrimaryButton(context, 'Set up later', () {
+        const SizedBox(height: kFindBooksControlGap),
+        _bodyTextButton(context, 'Set up later', () {
           // Defer book setup but keep the onboarding flow going: skip only the
           // scan step and continue to the personalization step.
           _ctrl.goTo(2);
@@ -724,122 +733,41 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     String label,
     VoidCallback? onTap,
   ) {
-    final palette = OnboardingPalette.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return TextButton(
       onPressed: onTap,
       style: TextButton.styleFrom(
         minimumSize: const Size.fromHeight(ExpressiveButtons.smallHeight),
-        foregroundColor: palette.accent,
-        textStyle: const TextStyle(
+        foregroundColor: scheme.primary,
+        textStyle: theme.textTheme.labelLarge?.copyWith(
           fontSize: 15,
           height: 1.25,
           fontWeight: FontWeight.w600,
         ),
       ),
-      child: Text(label),
+      child: Text(label, textAlign: TextAlign.center),
     );
   }
 
   Widget _sourceSelector(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _sourceOption(
-            context,
-            _BookSource.device,
-            'Full device',
-            Icons.smartphone_rounded,
-            leading: true,
-          ),
-        ),
-        const SizedBox(width: 2),
-        Expanded(
-          child: _sourceOption(
-            context,
-            _BookSource.folder,
-            'Folder',
-            Icons.folder_rounded,
-            leading: false,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _sourceOption(
-    BuildContext context,
-    _BookSource source,
-    String label,
-    IconData icon, {
-    required bool leading,
-  }) {
-    final palette = OnboardingPalette.of(context);
-    final selected = _bookSource == source;
-    const outer = Burrow.shapeLg;
-    const inner = 8.0;
-    OutlinedBorder segment({required double left, required double right}) {
-      return RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.horizontal(
-          left: Radius.circular(left),
-          right: Radius.circular(right),
-        ),
-      );
-    }
-
-    return Semantics(
-      selected: selected,
-      child: FilledButton(
-        onPressed: () {
-          setState(() => _bookSource = source);
-        },
-        style:
-            FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(
-                ExpressiveButtons.mediumHeight,
-              ),
-              backgroundColor: selected ? palette.accent : palette.card,
-              foregroundColor: selected ? palette.onAccent : palette.ink,
-              side: selected
-                  ? BorderSide.none
-                  : BorderSide(color: palette.cardBorder),
-              textStyle: const TextStyle(
-                fontSize: 15,
-                height: 1.2,
-                fontWeight: FontWeight.w700,
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-            ).copyWith(
-              shape: WidgetStateProperty.resolveWith<OutlinedBorder>(
-                (states) => segment(
-                  left: leading
-                      ? (states.contains(WidgetState.pressed) ? 16 : outer)
-                      : inner,
-                  right: leading
-                      ? inner
-                      : (states.contains(WidgetState.pressed) ? 16 : outer),
-                ),
-              ),
-            ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(selected ? Icons.check_rounded : icon, size: 20),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-          ],
-        ),
-      ),
+    return _SourceToggle(
+      selected: _bookSource,
+      onChanged: (source) => setState(() => _bookSource = source),
     );
   }
 
   Widget _openFileButton(BuildContext context) {
-    final palette = OnboardingPalette.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final foreground = scheme.onSecondaryContainer;
     return FilledButton.icon(
       onPressed: _openFile,
-      icon: const Icon(Icons.file_open_outlined, size: 20),
+      icon: Icon(
+        Icons.file_open_outlined,
+        size: ExpressiveButtons.iconSize,
+        color: foreground,
+      ),
       label: const Text(
         'Open file',
         maxLines: 1,
@@ -847,39 +775,15 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       ),
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(ExpressiveButtons.mediumHeight),
-        backgroundColor: palette.card,
-        foregroundColor: palette.accent,
-        side: BorderSide(color: palette.cardBorder),
+        backgroundColor: scheme.secondaryContainer,
+        foregroundColor: foreground,
         shape: const StadiumBorder(),
-        textStyle: const TextStyle(
+        textStyle: theme.textTheme.labelLarge?.copyWith(
           fontSize: 15,
           height: 1.2,
           fontWeight: FontWeight.w700,
+          color: foreground,
         ),
-      ),
-    );
-  }
-
-  Widget _bodyPrimaryButton(
-    BuildContext context,
-    String label,
-    VoidCallback onTap,
-  ) {
-    final palette = OnboardingPalette.of(context);
-    return FilledButton(
-      onPressed: onTap,
-      style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(ExpressiveButtons.mediumHeight),
-        backgroundColor: palette.accent,
-        foregroundColor: palette.onAccent,
-        shape: const StadiumBorder(),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        textAlign: TextAlign.center,
       ),
     );
   }
@@ -908,6 +812,200 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   Future<void> _openFile() async {
     final opened = await _ctrl.pickAndImport();
     if (opened != null) _finishOnce(openBook: opened);
+  }
+}
+
+/// Segmented choice for where Burrow looks for books.
+///
+/// Both segments sit on a secondary-container track; the selected primary pill
+/// slides between them with a slight spring overshoot. The icon and label of
+/// each segment always share the same role-based foreground colour.
+class _SourceToggle extends StatefulWidget {
+  const _SourceToggle({required this.selected, required this.onChanged});
+
+  final _BookSource? selected;
+  final ValueChanged<_BookSource> onChanged;
+
+  @override
+  State<_SourceToggle> createState() => _SourceToggleState();
+}
+
+class _SourceToggleState extends State<_SourceToggle>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _position = AnimationController(
+    vsync: this,
+    duration: kSourceToggleSpringDuration,
+    value: _target,
+  );
+  bool _reduceMotion = false;
+
+  double get _target => widget.selected == _BookSource.folder ? 1.0 : 0.0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion) _position.value = _target;
+  }
+
+  @override
+  void didUpdateWidget(covariant _SourceToggle oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selected == oldWidget.selected) return;
+    if (widget.selected == null) {
+      _position.stop();
+      return;
+    }
+    if (oldWidget.selected == null || _reduceMotion) {
+      _position.value = _target;
+    } else {
+      _position.animateTo(
+        _target,
+        duration: kSourceToggleSpringDuration,
+        curve: kSourceToggleSpringCurve,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _position.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final labelStyle = theme.textTheme.labelLarge?.copyWith(
+      fontSize: 15,
+      height: 1.2,
+      fontWeight: FontWeight.w700,
+    );
+    final radius = BorderRadius.circular(ExpressiveButtons.mediumHeight / 2);
+    return Semantics(
+      container: true,
+      label: 'Where to look',
+      child: Container(
+        height: ExpressiveButtons.mediumHeight,
+        decoration: BoxDecoration(
+          color: scheme.secondaryContainer,
+          borderRadius: radius,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: AnimatedBuilder(
+          animation: _position,
+          builder: (context, _) {
+            final position = _position.value;
+            final visible = widget.selected != null;
+            final deviceWeight = visible ? (1 - position).clamp(0.0, 1.0) : 0.0;
+            final folderWeight = visible ? position.clamp(0.0, 1.0) : 0.0;
+            final deviceForeground = Color.lerp(
+              scheme.onSecondaryContainer,
+              scheme.onPrimary,
+              deviceWeight,
+            )!;
+            final folderForeground = Color.lerp(
+              scheme.onSecondaryContainer,
+              scheme.onPrimary,
+              folderWeight,
+            )!;
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final half = constraints.maxWidth / 2;
+                return Stack(
+                  children: [
+                    if (visible)
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        bottom: 0,
+                        width: half,
+                        child: Transform.translate(
+                          offset: Offset(position * half, 0),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: scheme.primary,
+                              borderRadius: radius,
+                            ),
+                          ),
+                        ),
+                      ),
+                    Positioned.fill(
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _segment(
+                                source: _BookSource.device,
+                                label: 'Full device',
+                                icon: Icons.smartphone_rounded,
+                                foreground: deviceForeground,
+                                labelStyle: labelStyle,
+                              ),
+                            ),
+                            Expanded(
+                              child: _segment(
+                                source: _BookSource.folder,
+                                label: 'Folder',
+                                icon: Icons.folder_rounded,
+                                foreground: folderForeground,
+                                labelStyle: labelStyle,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _segment({
+    required _BookSource source,
+    required String label,
+    required IconData icon,
+    required Color foreground,
+    required TextStyle? labelStyle,
+  }) {
+    final selected = widget.selected == source;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        onTap: () => widget.onChanged(source),
+        customBorder: const StadiumBorder(),
+        child: Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                selected ? Icons.check_rounded : icon,
+                size: ExpressiveButtons.iconSize,
+                color: foreground,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: labelStyle?.copyWith(color: foreground),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -974,7 +1072,7 @@ class _BottomControls extends StatefulWidget {
   final bool isWelcome;
   final String primaryLabel;
   final VoidCallback? onPrimary;
-  final VoidCallback onBack;
+  final VoidCallback? onBack;
 
   @override
   State<_BottomControls> createState() => _BottomControlsState();
@@ -1118,13 +1216,16 @@ class _BottomControlsState extends State<_BottomControls>
                                 width: diameter,
                                 height: diameter,
                                 child: IgnorePointer(
-                                  ignoring: t < 0.5,
+                                  ignoring: t < 0.5 || widget.onBack == null,
                                   child: Opacity(
-                                    opacity: backOpacity,
+                                    opacity:
+                                        backOpacity *
+                                        (widget.onBack == null ? 0.38 : 1.0),
                                     child: Transform.scale(
                                       scale: _lerp(0.85, 1, backOpacity),
                                       child: Semantics(
                                         button: true,
+                                        enabled: widget.onBack != null,
                                         label: 'Back',
                                         child: Tooltip(
                                           message: 'Back',
