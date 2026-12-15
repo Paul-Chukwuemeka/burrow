@@ -15,6 +15,7 @@ import 'package:pdfrx/pdfrx.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../config/features.dart';
 import '../controllers/bookmark_helper.dart';
 import '../controllers/comic_controller.dart';
 import '../controllers/highlight_controller.dart';
@@ -321,7 +322,7 @@ class ReaderScreenState extends State<ReaderScreen>
   bool get _showSearch => !_isComic;
   bool get _showToc => !_isComic;
   bool get _showBookmark => !_isComic;
-  bool get _showReadAloud => !_isPdf && !_isComic;
+  bool get _showReadAloud => Features.readAloud && !_isPdf && !_isComic;
 
   @override
   void initState() {
