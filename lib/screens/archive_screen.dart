@@ -4,10 +4,15 @@ import 'package:flutter/material.dart';
 
 import '../controllers/book_selection.dart';
 import '../models/book.dart';
+import '../models/library_enums.dart';
 import '../services/library_service.dart';
 import '../theme/burrow_tokens.dart';
 import '../utils/book_title.dart';
 import '../widgets/book_card.dart';
+import '../widgets/library_control_button.dart';
+import '../widgets/library_filter_widgets.dart';
+import '../widgets/library_state_widgets.dart';
+import '../widgets/sort_popup.dart';
 import '../widgets/toast.dart';
 import 'reader_screen.dart';
 
@@ -35,6 +40,14 @@ class ArchiveScreen extends StatefulWidget {
 
 class _ArchiveScreenState extends State<ArchiveScreen> {
   final _selection = BookSelection();
+  final GlobalKey _sortChipKey = GlobalKey();
+
+  SortMode _sort = SortMode.recent;
+  bool _descending = true;
+  Set<BookFormat> _formatFilters = {};
+  ReadingStatus _statusFilter = ReadingStatus.all;
+  String? _genreFilter;
+  String? _seriesFilter;
 
   List<Book> get _books => widget.library.archivedBooks;
 
@@ -42,6 +55,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
   void initState() {
     super.initState();
     _selection.addListener(_onSelectionChanged);
+    _loadFilters();
   }
 
   @override
@@ -54,6 +68,193 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
 
   void _onSelectionChanged() {
     if (mounted) setState(() {});
+  }
+
+  Future<void> _loadFilters() async {
+    final data = await widget.library.loadArchiveFilters();
+    if (data == null || !mounted) return;
+    setState(() {
+      final sortName = data['sort'] as String?;
+      if (sortName != null) {
+        _sort = SortMode.values.firstWhere(
+          (e) => e.name == sortName,
+          orElse: () => SortMode.recent,
+        );
+      }
+      final descending = data['descending'];
+      if (descending is bool) _descending = descending;
+      final statusName = data['status'] as String?;
+      if (statusName != null) {
+        _statusFilter = ReadingStatus.values.firstWhere(
+          (e) => e.name == statusName,
+          orElse: () => ReadingStatus.all,
+        );
+      }
+      _genreFilter = data['genre'] as String?;
+      _seriesFilter = data['series'] as String?;
+      final formatNames = data['formats'] as List<dynamic>?;
+      if (formatNames != null) {
+        _formatFilters = {
+          for (final f in formatNames)
+            for (final match in BookFormat.values.where((e) => e.name == f))
+              match,
+        };
+      }
+    });
+  }
+
+  void _saveFilters() {
+    widget.library.saveArchiveFilters(
+      sort: _sort.name,
+      descending: _descending,
+      status: _statusFilter.name,
+      genre: _genreFilter,
+      series: _seriesFilter,
+      formats: [for (final f in _formatFilters) f.name],
+    );
+  }
+
+  String _sortLabelFor(SortMode mode) => switch (mode) {
+    SortMode.recent => 'Recent',
+    SortMode.added => 'Added',
+    SortMode.title => 'A–Z',
+  };
+
+  IconData _sortIconFor(SortMode mode) => switch (mode) {
+    SortMode.recent => Icons.history_rounded,
+    SortMode.added => Icons.calendar_today_rounded,
+    SortMode.title => Icons.sort_by_alpha_rounded,
+  };
+
+  Future<void> _showSortMenu() async {
+    await showSortPopup<SortMode>(
+      context: context,
+      anchorKey: _sortChipKey,
+      selected: _sort,
+      descending: _descending,
+      options: [
+        for (final mode in SortMode.values)
+          SortOption(
+            value: mode,
+            label: _sortLabelFor(mode),
+            icon: _sortIconFor(mode),
+          ),
+      ],
+      onSelected: (mode) {
+        setState(() => _sort = mode);
+        _saveFilters();
+      },
+      onDescendingChanged: (descending) {
+        setState(() => _descending = descending);
+        _saveFilters();
+      },
+    );
+  }
+
+  int get _activeFilterCount {
+    var count = _formatFilters.length;
+    if (_statusFilter != ReadingStatus.all) count++;
+    if (_genreFilter != null) count++;
+    if (_seriesFilter != null) count++;
+    return count;
+  }
+
+  Future<void> _showFilterSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: false,
+      builder: (context) => FilterSheet(
+        statusFilter: _statusFilter,
+        genreFilter: _genreFilter,
+        seriesFilter: _seriesFilter,
+        formatFilters: _formatFilters,
+        books: _books,
+        onStatusChanged: (s) {
+          _onFilterChanged(() => _statusFilter = s);
+        },
+        onGenreChanged: (g) => _onFilterChanged(() => _genreFilter = g),
+        onSeriesChanged: (s) => _onFilterChanged(() => _seriesFilter = s),
+        onFormatsChanged: (f) =>
+            _onFilterChanged(() => _formatFilters = Set.of(f)),
+        onClearAll: () => _onFilterChanged(() {
+          _statusFilter = ReadingStatus.all;
+          _genreFilter = null;
+          _seriesFilter = null;
+          _formatFilters = {};
+        }),
+      ),
+    );
+  }
+
+  void _onFilterChanged(VoidCallback change) {
+    if (_selection.isSelecting) _selection.clear();
+    setState(change);
+    _saveFilters();
+  }
+
+  List<Book> get _visibleBooks {
+    final genreLower = _genreFilter?.toLowerCase();
+    final seriesLower = _seriesFilter?.toLowerCase();
+    var books = _books.where((b) {
+      if (_formatFilters.isNotEmpty && !_formatFilters.contains(b.format)) {
+        return false;
+      }
+      switch (_statusFilter) {
+        case ReadingStatus.all:
+          break;
+        case ReadingStatus.reading:
+          if (!(b.isStarted && !b.isFinished)) return false;
+        case ReadingStatus.finished:
+          if (!b.isFinished) return false;
+        case ReadingStatus.new_:
+          if (b.isStarted) return false;
+      }
+      if (genreLower != null) {
+        if (b.genre == null) return false;
+        if (!b.genre!
+            .split(',')
+            .any((g) => g.trim().toLowerCase() == genreLower)) {
+          return false;
+        }
+      }
+      if (seriesLower != null) {
+        if (b.seriesName?.toLowerCase() != seriesLower) return false;
+      }
+      return true;
+    }).toList();
+
+    switch (_sort) {
+      case SortMode.recent:
+        int recentCompare(Book a, Book b) {
+          if ((a.lastReadAt > 0) != (b.lastReadAt > 0)) {
+            return a.lastReadAt > 0 ? -1 : 1;
+          }
+          final read = b.lastReadAt.compareTo(a.lastReadAt);
+          return read != 0 ? read : b.addedAt.compareTo(a.addedAt);
+        }
+
+        books.sort(
+          (a, b) => _descending ? recentCompare(a, b) : recentCompare(b, a),
+        );
+      case SortMode.added:
+        books.sort(
+          (a, b) => _descending
+              ? b.addedAt.compareTo(a.addedAt)
+              : a.addedAt.compareTo(b.addedAt),
+        );
+      case SortMode.title:
+        books.sort(
+          (a, b) => _descending
+              ? b.displayTitle.toLowerCase().compareTo(
+                  a.displayTitle.toLowerCase(),
+                )
+              : a.displayTitle.toLowerCase().compareTo(
+                  b.displayTitle.toLowerCase(),
+                ),
+        );
+    }
+    return books;
   }
 
   void _snack(String message) {
@@ -162,6 +363,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
   @override
   Widget build(BuildContext context) {
     final books = _books;
+    final visible = books.isEmpty ? const <Book>[] : _visibleBooks;
     return Scaffold(
       appBar: AppBar(
         leading: _selection.isSelecting
@@ -179,7 +381,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
             IconButton(
               icon: const Icon(Icons.select_all_rounded),
               tooltip: 'Select all',
-              onPressed: () => _selection.selectAll(books.map((b) => b.id)),
+              onPressed: () => _selection.selectAll(visible.map((b) => b.id)),
             ),
             IconButton(
               icon: const Icon(Icons.restore_rounded),
@@ -196,35 +398,62 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
       ),
       body: books.isEmpty
           ? const _EmptyArchive()
-          : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(
-                20,
-                8,
-                20,
-                Burrow.fabClearance,
-              ),
-              itemCount: books.length,
-              itemBuilder: (context, index) {
-                final book = books[index];
-                return BookListCard(
-                  book: book,
-                  selected: _selection.selectedIds.contains(book.id),
-                  onTap: () {
-                    if (_selection.isSelecting) {
-                      _selection.toggle(book.id);
-                    } else {
-                      _openBook(book);
-                    }
-                  },
-                  onLongPress: () {
-                    if (_selection.isSelecting) {
-                      _selection.toggle(book.id);
-                    } else {
-                      _selection.enter(book.id);
-                    }
-                  },
-                );
-              },
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: LibraryControlGroup(
+                      sortKey: _sortChipKey,
+                      sortLabel: _sortLabelFor(_sort),
+                      sortIcon: _descending
+                          ? Icons.arrow_downward_rounded
+                          : Icons.arrow_upward_rounded,
+                      onSort: _showSortMenu,
+                      filterActiveCount: _activeFilterCount,
+                      onFilter: _showFilterSheet,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: visible.isEmpty
+                      ? const NoResults()
+                      : ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(
+                            20,
+                            0,
+                            20,
+                            Burrow.fabClearance,
+                          ),
+                          itemCount: visible.length,
+                          itemBuilder: (context, index) {
+                            final book = visible[index];
+                            return BookListCard(
+                              key: ValueKey(book.id),
+                              book: book,
+                              selected: _selection.selectedIds.contains(
+                                book.id,
+                              ),
+                              onTap: () {
+                                if (_selection.isSelecting) {
+                                  _selection.toggle(book.id);
+                                } else {
+                                  _openBook(book);
+                                }
+                              },
+                              onLongPress: () {
+                                if (_selection.isSelecting) {
+                                  _selection.toggle(book.id);
+                                } else {
+                                  _selection.enter(book.id);
+                                }
+                              },
+                            );
+                          },
+                        ),
+                ),
+              ],
             ),
     );
   }

@@ -57,6 +57,7 @@ class LibraryService extends ChangeNotifier {
   static const _retiredArchivePinKey = 'burrow.archive.pin.v1';
   static const _onboardingKey = 'burrow.onboarding.complete.v1';
   static const _filtersKey = 'burrow.library.filters.v1';
+  static const _archiveFiltersKey = 'burrow.archive.filters.v1';
   static const _groupSortsKey = 'burrow.library.groupSorts.v1';
   static const _comicsOrganizedKey = 'burrow.comics.organized.v1';
   static const _seriesCleanupKey = 'burrow.comics.seriesCleanup.v1';
@@ -474,26 +475,51 @@ class LibraryService extends ChangeNotifier {
     required String? genre,
     required String? series,
     required List<String> formats,
-  }) async {
+  }) => _saveFiltersTo(_filtersKey, {
+    'sort': sort,
+    'descending': ?descending,
+    'status': status,
+    'genre': genre,
+    'series': series,
+    'formats': formats,
+  });
+
+  Future<Map<String, dynamic>?> loadFilters() => _loadFiltersFrom(_filtersKey);
+
+  Future<void> saveArchiveFilters({
+    required String sort,
+    bool? descending,
+    required String status,
+    required String? genre,
+    required String? series,
+    required List<String> formats,
+  }) => _saveFiltersTo(_archiveFiltersKey, {
+    'sort': sort,
+    'descending': ?descending,
+    'status': status,
+    'genre': genre,
+    'series': series,
+    'formats': formats,
+  });
+
+  Future<Map<String, dynamic>?> loadArchiveFilters() =>
+      _loadFiltersFrom(_archiveFiltersKey);
+
+  Future<void> _saveFiltersTo(String key, Map<String, dynamic> filters) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _filtersKey,
-      jsonEncode({
-        'sort': sort,
-        'descending': ?descending,
-        'status': status,
-        'genre': genre,
-        'series': series,
-        'formats': formats,
-      }),
-    );
+    await prefs.setString(key, jsonEncode(filters));
   }
 
-  Future<Map<String, dynamic>?> loadFilters() async {
+  Future<Map<String, dynamic>?> _loadFiltersFrom(String key) async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_filtersKey);
+    final raw = prefs.getString(key);
     if (raw == null) return null;
-    return jsonDecode(raw) as Map<String, dynamic>;
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map<String, dynamic> ? decoded : null;
+    } on FormatException {
+      return null;
+    }
   }
 
   /// Sort choices of the grouping screens (author/series/genre/smartGroup),
@@ -644,8 +670,7 @@ class LibraryService extends ChangeNotifier {
     if (size == null || size == 0) return false;
     final others = <String>[
       for (final book in _books)
-        if (book.fileSize == size && !_missingIds.contains(book.id))
-          book.path,
+        if (book.fileSize == size && !_missingIds.contains(book.id)) book.path,
       ...?batchPathsBySize[size],
     ];
     (batchPathsBySize[size] ??= <String>[]).add(path);
@@ -653,8 +678,10 @@ class LibraryService extends ChangeNotifier {
     final incoming = fingerprints[path] ??= fileFingerprint(path, size: size);
     if (incoming == null) return false;
     for (final other in others) {
-      final otherFingerprint =
-          fingerprints[other] ??= fileFingerprint(other, size: size);
+      final otherFingerprint = fingerprints[other] ??= fileFingerprint(
+        other,
+        size: size,
+      );
       if (otherFingerprint != null && otherFingerprint == incoming) {
         return true;
       }

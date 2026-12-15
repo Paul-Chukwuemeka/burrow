@@ -125,9 +125,9 @@ class LibraryControlGroup extends StatelessWidget {
     required this.sortLabel,
     required this.sortIcon,
     required this.onSort,
-    required this.layoutLabel,
-    required this.layoutIcon,
-    required this.onLayout,
+    this.layoutLabel,
+    this.layoutIcon,
+    this.onLayout,
     required this.filterActiveCount,
     required this.onFilter,
     this.sortKey,
@@ -136,9 +136,9 @@ class LibraryControlGroup extends StatelessWidget {
   final String sortLabel;
   final IconData sortIcon;
   final VoidCallback onSort;
-  final String layoutLabel;
-  final IconData layoutIcon;
-  final VoidCallback onLayout;
+  final String? layoutLabel;
+  final IconData? layoutIcon;
+  final VoidCallback? onLayout;
   final int filterActiveCount;
   final VoidCallback onFilter;
   final Key? sortKey;
@@ -152,6 +152,7 @@ class LibraryControlGroup extends StatelessWidget {
       builder: (context, constraints) {
         final wrapped = !_fitsOnOneLine(context, constraints.maxWidth);
         final filterActive = filterActiveCount > 0;
+        final showLayout = onLayout != null;
 
         final leading = wrapped
             ? _all(BurrowComponents.libraryControlWrapped)
@@ -205,13 +206,14 @@ class LibraryControlGroup extends StatelessWidget {
               onTap: onSort,
               semanticsLabel: 'Sort by $sortLabel',
             ),
-            LibraryControlButton(
-              icon: layoutIcon,
-              label: layoutLabel,
-              corners: middle,
-              onTap: onLayout,
-              semanticsLabel: '$layoutLabel view',
-            ),
+            if (showLayout)
+              LibraryControlButton(
+                icon: layoutIcon!,
+                label: layoutLabel,
+                corners: middle,
+                onTap: onLayout!,
+                semanticsLabel: '$layoutLabel view',
+              ),
             LibraryControlButton(
               icon: Icons.filter_list,
               corners: trailing,
@@ -231,11 +233,12 @@ class LibraryControlGroup extends StatelessWidget {
   /// True when the three segments plus their two gaps fit in [maxWidth].
   bool _fitsOnOneLine(BuildContext context, double maxWidth) {
     if (!maxWidth.isFinite) return true;
+    final showLayout = onLayout != null;
     final total =
         _labelSegmentWidth(context, sortLabel) +
-        _labelSegmentWidth(context, layoutLabel) +
+        (showLayout ? _labelSegmentWidth(context, layoutLabel!) : 0) +
         BurrowComponents.libraryControlIconOnlyWidth +
-        BurrowComponents.libraryControlGap * 2;
+        BurrowComponents.libraryControlGap * (showLayout ? 2 : 1);
     return total <= maxWidth;
   }
 
