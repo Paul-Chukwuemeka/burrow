@@ -860,30 +860,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     );
   }
 
-  Widget _bodyPrimaryButton(
-    BuildContext context,
-    String label,
-    VoidCallback onTap,
-  ) {
-    final palette = OnboardingPalette.of(context);
-    return FilledButton(
-      onPressed: onTap,
-      style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(ExpressiveButtons.mediumHeight),
-        backgroundColor: palette.accent,
-        foregroundColor: palette.onAccent,
-        shape: const StadiumBorder(),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        textAlign: TextAlign.center,
-      ),
-    );
-  }
-
   Future<void> _startSelectedSource() async {
     final source = _bookSource;
     if (source == _BookSource.folder) {
