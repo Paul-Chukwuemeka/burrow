@@ -245,6 +245,13 @@ class _AnimatedCookieState extends State<AnimatedCookie>
             )
         ..repeat(reverse: true);
 
+  /// Gentle vertical float for the whole badge. Calm and slow: one cycle in
+  /// six seconds, three pixels up and down.
+  late final AnimationController _float = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 6),
+  )..repeat(reverse: true);
+
   bool get _ownsControllers => widget.motion == null;
 
   @override
@@ -254,16 +261,20 @@ class _AnimatedCookieState extends State<AnimatedCookie>
         !enableContinuousOnboardingMotion) {
       _rotation.stop();
       _breathe.stop();
+      _float.stop();
       _rotation.value = 0;
       _breathe.value = 0;
+      _float.value = 0;
     } else {
       if (!_rotation.isAnimating) _rotation.repeat();
       if (!_breathe.isAnimating) _breathe.repeat(reverse: true);
+      if (!_float.isAnimating) _float.repeat(reverse: true);
     }
   }
 
   @override
   void dispose() {
+    _float.dispose();
     if (_ownsControllers) {
       _rotation.dispose();
       _breathe.dispose();
@@ -316,43 +327,53 @@ class _AnimatedCookieState extends State<AnimatedCookie>
         child: themedIcon,
       ),
     );
+    final badge = SizedBox(
+      width: widget.size,
+      height: widget.size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          OverflowBox(
+            alignment: Alignment.center,
+            minWidth: widget.size * outerScale,
+            maxWidth: widget.size * outerScale,
+            minHeight: widget.size * outerScale,
+            maxHeight: widget.size * outerScale,
+            child: _OuterCookie(
+              radii: widget.radii,
+              size: widget.size,
+              color: Theme.of(context).colorScheme.primaryContainer,
+            ),
+          ),
+          rotating,
+          if (reduceMotion)
+            icon
+          else
+            AnimatedBuilder(
+              animation: _breathe,
+              child: icon,
+              builder: (context, child) => Transform.scale(
+                scale: 1 + 0.06 * _breathe.value,
+                child: child,
+              ),
+            ),
+        ],
+      ),
+    );
     return RepaintBoundary(
       child: Semantics(
         container: true,
         excludeSemantics: true,
-        child: SizedBox(
-          width: widget.size,
-          height: widget.size,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              OverflowBox(
-                alignment: Alignment.center,
-                minWidth: widget.size * outerScale,
-                maxWidth: widget.size * outerScale,
-                minHeight: widget.size * outerScale,
-                maxHeight: widget.size * outerScale,
-                child: _OuterCookie(
-                  radii: widget.radii,
-                  size: widget.size,
-                  color: Theme.of(context).colorScheme.primaryContainer,
+        child: reduceMotion
+            ? badge
+            : AnimatedBuilder(
+                animation: _float,
+                child: badge,
+                builder: (context, child) => Transform.translate(
+                  offset: Offset(0, -3 * _float.value),
+                  child: child,
                 ),
               ),
-              rotating,
-              if (reduceMotion)
-                icon
-              else
-                AnimatedBuilder(
-                  animation: _breathe,
-                  child: icon,
-                  builder: (context, child) => Transform.scale(
-                    scale: 1 + 0.06 * _breathe.value,
-                    child: child,
-                  ),
-                ),
-            ],
-          ),
-        ),
       ),
     );
   }
