@@ -280,6 +280,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     color: palette.ink,
                     fontSize: headlineSize,
                     height: 1.12,
+                    letterSpacing: -headlineSize * 0.006,
                   ),
                 ),
                 Text(
@@ -290,7 +291,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     fontSize: wordmarkSize,
                     height: 1.0,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: -0.6,
+                    letterSpacing: -wordmarkSize * 0.014,
                   ),
                 ),
               ],
@@ -650,7 +651,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     );
   }
 
-  /// Bottom navigation bar in splash green. Welcome shows the full Get Started
+  /// Bottom navigation bar in splash green. Welcome shows the full Get started
   /// pill; step pages tighten it into round back and forward arrow buttons.
   Widget _controls(BuildContext context) {
     final primary = _primaryAction();
@@ -667,7 +668,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   ({String label, VoidCallback? onTap}) _primaryAction() {
     return switch (_ctrl.currentPageIndex) {
       0 => (
-        label: 'Get Started',
+        label: 'Get started',
         onTap: () {
           _ctrl.nextPage();
         },
@@ -1011,7 +1012,7 @@ class _PressPillState extends State<_PressPill> {
 }
 
 /// The persistent green bottom bar. On the welcome page it holds the full
-/// Get Started pill; when onboarding moves to a step, the pill tightens into
+/// Get started pill; when onboarding moves to a step, the pill tightens into
 /// the round forward arrow on the right while a round back arrow fades in on
 /// the left. The sheet also tightens its corner radius and vertical padding.
 class _BottomControls extends StatefulWidget {
@@ -1134,12 +1135,13 @@ class _BottomControlsState extends State<_BottomControls>
                                   child: Opacity(
                                     opacity: labelFactor,
                                     child: Text(
-                                      'Get Started',
+                                      'Get started',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
                                         color: pillInk,
                                         fontSize: 16,
+                                        height: 1.2,
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
@@ -1147,8 +1149,12 @@ class _BottomControlsState extends State<_BottomControls>
                                 ),
                               ),
                             if (labelFactor > 0)
-                              SizedBox(width: 10 * labelFactor),
-                            Icon(Icons.arrow_forward, color: pillInk, size: 22),
+                              SizedBox(width: 8 * labelFactor),
+                            Icon(
+                              Icons.arrow_forward_rounded,
+                              color: pillInk,
+                              size: 20,
+                            ),
                           ],
                         ),
                       );
