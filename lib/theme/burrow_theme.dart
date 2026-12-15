@@ -15,10 +15,25 @@ ThemeData burrowTheme(
   String? uiFontFamily,
   bool reduceMotion = false,
 }) {
+  final family = uiFontFamily ?? kDefaultUiFont;
+  final base = ThemeData(
+    colorScheme: scheme,
+    useMaterial3: true,
+    fontFamily: family,
+  );
+  final textTheme = base.textTheme.apply(fontFamily: family);
+  final filled = ExpressiveButtons.filled(reduceMotion: reduceMotion);
+  final outlined = ExpressiveButtons.outlined(reduceMotion: reduceMotion);
+  final text = ExpressiveButtons.text(reduceMotion: reduceMotion);
+  final elevated = ExpressiveButtons.elevated(reduceMotion: reduceMotion);
+  final icon = ExpressiveButtons.icon(reduceMotion: reduceMotion);
+
   return ThemeData(
     colorScheme: scheme,
     useMaterial3: true,
-    fontFamily: uiFontFamily ?? kDefaultUiFont,
+    fontFamily: family,
+    textTheme: textTheme,
+    primaryTextTheme: base.primaryTextTheme.apply(fontFamily: family),
     splashFactory: InkSparkle.splashFactory,
     appBarTheme: AppBarTheme(
       backgroundColor: scheme.surface,
@@ -29,11 +44,21 @@ ThemeData burrowTheme(
         borderRadius: Burrow.r(BurrowComponents.fab),
       ),
     ),
-    filledButtonTheme: ExpressiveButtons.filled(reduceMotion: reduceMotion),
-    outlinedButtonTheme: ExpressiveButtons.outlined(reduceMotion: reduceMotion),
-    textButtonTheme: ExpressiveButtons.text(reduceMotion: reduceMotion),
-    elevatedButtonTheme: ExpressiveButtons.elevated(reduceMotion: reduceMotion),
-    iconButtonTheme: ExpressiveButtons.icon(reduceMotion: reduceMotion),
+    filledButtonTheme: FilledButtonThemeData(
+      style: _withUiFont(filled.style, family),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: _withUiFont(outlined.style, family),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: _withUiFont(text.style, family),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: _withUiFont(elevated.style, family),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: _withUiFont(icon.style, family),
+    ),
     chipTheme: ChipThemeData(
       shape: BurrowComponents.chipShape,
       side: BorderSide(color: scheme.outlineVariant),
@@ -55,6 +80,7 @@ ThemeData burrowTheme(
       ),
     ),
     dialogTheme: DialogThemeData(
+      constraints: const BoxConstraints(maxWidth: kDialogMaxWidth),
       shape: RoundedRectangleBorder(
         borderRadius: Burrow.r(BurrowComponents.dialog),
       ),
@@ -86,5 +112,14 @@ ThemeData burrowTheme(
       minWidth: kRailWidth,
       minExtendedWidth: kExtendedRailWidth,
     ),
+  );
+}
+
+ButtonStyle? _withUiFont(ButtonStyle? style, String family) {
+  if (style == null) return null;
+  return style.copyWith(
+    textStyle: WidgetStateProperty.resolveWith<TextStyle?>((states) {
+      return style.textStyle?.resolve(states)?.copyWith(fontFamily: family);
+    }),
   );
 }

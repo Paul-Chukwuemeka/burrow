@@ -4,6 +4,14 @@ import 'package:flutter/material.dart';
 import '../../theme/motion.dart';
 import '../../theme/onboarding_palette.dart';
 
+/// Wave amplitude as a fraction of the ring's shortest side.
+/// Lower values make the ring calmer.
+const double kProgressWaveAmplitude = 0.021;
+
+/// Number of wave crests around a full circle.
+/// Lower values lengthen the wavelength.
+const double kProgressWaveFrequency = 7;
+
 /// The onboarding progress visual: a large ring that fills between steps and
 /// turns into an indeterminate sweep while a scan runs. The completed check
 /// only lands when the caller confirms the scan finished.
@@ -204,7 +212,7 @@ class _ExpressiveArcPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
-    final amplitude = size.shortestSide * 0.035;
+    final amplitude = size.shortestSide * kProgressWaveAmplitude;
     final radius = size.shortestSide / 2 - strokeWidth / 2 - amplitude;
     final trackPaint = Paint()
       ..color = track
@@ -228,7 +236,8 @@ class _ExpressiveArcPainter extends CustomPainter {
     final steps = (progress * 180).ceil();
     for (var i = 0; i <= steps; i++) {
       final angle = -math.pi / 2 + 2 * math.pi * progress * i / steps;
-      final wave = amplitude * math.sin((angle + math.pi / 2) * 8);
+      final wave =
+          amplitude * math.sin((angle + math.pi / 2) * kProgressWaveFrequency);
       final point =
           center + Offset(math.cos(angle), math.sin(angle)) * (radius + wave);
       if (i == 0) {
@@ -243,7 +252,8 @@ class _ExpressiveArcPainter extends CustomPainter {
         ..color = color
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth
-        ..strokeCap = StrokeCap.round,
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
     );
   }
 
