@@ -899,7 +899,7 @@ class _BottomControlsState extends State<_BottomControls>
     with SingleTickerProviderStateMixin {
   late final AnimationController _morph = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 280),
+    duration: const Duration(milliseconds: 520),
     value: widget.isWelcome ? 0 : 1,
   );
 
@@ -908,7 +908,7 @@ class _BottomControlsState extends State<_BottomControls>
     super.didChangeDependencies();
     _morph.duration = motionDuration(
       context,
-      const Duration(milliseconds: 280),
+      const Duration(milliseconds: 520),
     );
   }
 
