@@ -197,9 +197,16 @@ class _BookListCardState extends State<BookListCard> {
           spring: SelectionSprings.selection,
           builder: (context, t) {
             final radius = 20 + 8 * t;
+            final selectedBackground = scheme.brightness == Brightness.dark
+                ? Color.lerp(
+                    scheme.secondaryContainer,
+                    scheme.onSecondaryContainer,
+                    0.16,
+                  )!
+                : Color.lerp(scheme.secondaryContainer, scheme.surface, 0.25)!;
             final background = Color.lerp(
               scheme.surfaceContainer,
-              scheme.secondaryContainer,
+              selectedBackground,
               t.clamp(0.0, 1.0),
             )!;
             final showBadge = widget.selected || widget.selecting;

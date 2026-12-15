@@ -1307,7 +1307,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                     constraints: actionConstraints,
                   ),
                   const SizedBox(width: 8),
-                  IconButton(
+                  IconButton.filledTonal(
                     icon: const Icon(Icons.collections_bookmark_outlined),
                     tooltip: 'Collect',
                     onPressed: () =>
@@ -1315,14 +1315,14 @@ class _LibraryScreenState extends State<LibraryScreen>
                     constraints: actionConstraints,
                   ),
                   const SizedBox(width: 8),
-                  IconButton(
+                  IconButton.filledTonal(
                     icon: const Icon(Icons.done_all_rounded),
                     tooltip: 'Mark as read',
                     onPressed: _markSelectedRead,
                     constraints: actionConstraints,
                   ),
                   const SizedBox(width: 8),
-                  IconButton(
+                  IconButton.filledTonal(
                     icon: const Icon(Icons.archive_outlined),
                     tooltip: 'Archive',
                     onPressed: () =>
@@ -1330,7 +1330,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                     constraints: actionConstraints,
                   ),
                   const SizedBox(width: 8),
-                  IconButton(
+                  IconButton.filledTonal(
                     icon: const Icon(Icons.delete_outline_rounded),
                     tooltip: 'Delete',
                     style: IconButton.styleFrom(
