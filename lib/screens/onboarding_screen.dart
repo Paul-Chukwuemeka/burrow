@@ -265,19 +265,24 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           final shapeSize = (width * 0.6).clamp(0.0, shapeCap);
           final landscapeWidth = (width * 0.36).clamp(150.0, 280.0);
           final landscapeHeight = (height * 0.75).clamp(150.0, 280.0);
-          final artSize = landscape
+          final sideBySide = landscape && !tablet;
+          final artSize = sideBySide
               ? (landscapeWidth < landscapeHeight
                     ? landscapeWidth
                     : landscapeHeight)
               : shapeSize;
+          final titleAlignment = tablet
+              ? CrossAxisAlignment.center
+              : CrossAxisAlignment.start;
           final title = Semantics(
             header: true,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: titleAlignment,
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   'Welcome to your',
+                  textAlign: tablet ? TextAlign.center : TextAlign.start,
                   style: TextStyle(
                     color: palette.ink,
                     fontSize: headlineSize,
@@ -287,6 +292,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 ),
                 Text(
                   'burrow',
+                  textAlign: tablet ? TextAlign.center : TextAlign.start,
                   style: TextStyle(
                     fontFamily: 'Fraunces',
                     color: palette.ink,
@@ -311,7 +317,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           // Landscape puts the title beside the shape so a short viewport
           // does not squeeze them into a scrollable column. The pair stays
           // centred in a bounded measure instead of hugging the left edge.
-          if (landscape && !tablet) {
+          if (sideBySide) {
             final gap = medium ? 32.0 : 20.0;
             return SingleChildScrollView(
               child: ConstrainedBox(
@@ -338,6 +344,22 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                         ),
                       ),
                     ],
+                  ),
+                ),
+              ),
+            );
+          }
+
+          if (tablet) {
+            return SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: height),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [title, const SizedBox(height: 32), art],
                   ),
                 ),
               ),
