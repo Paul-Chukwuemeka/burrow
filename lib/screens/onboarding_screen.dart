@@ -341,7 +341,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           final needsScroll = constraints.maxHeight < 420;
           final illustration = Column(
             mainAxisSize: MainAxisSize.min,
-            children: [art, const SizedBox(height: 20), tagline],
+            children: [art, const SizedBox(height: 36), tagline],
           );
           final body = Padding(
             padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
