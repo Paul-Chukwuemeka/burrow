@@ -630,27 +630,20 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   Widget _controls(BuildContext context) {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final palette = OnboardingPalette.of(context);
-    final panel = ClipRRect(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(_ctrl.isFirstPage ? 40 : Burrow.shapeXl),
-      ),
-      child: ColoredBox(
-        color: palette.panel,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + bottomInset),
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: _ctas(context),
-            ),
-          ),
-        ),
+    final content = Padding(
+      padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + bottomInset),
+      child: Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: _ctas(context)),
       ),
     );
     return _AnimatedPanelHeight(
       duration: motionDuration(context, const Duration(milliseconds: 280)),
       panelKey: const Key('onboarding-cta-panel'),
-      child: panel,
+      color: palette.panel,
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(_ctrl.isFirstPage ? 40 : Burrow.shapeXl),
+      ),
+      child: content,
     );
   }
 
@@ -955,11 +948,15 @@ class _AnimatedPanelHeight extends StatefulWidget {
   const _AnimatedPanelHeight({
     required this.duration,
     required this.child,
+    required this.color,
+    required this.borderRadius,
     this.panelKey,
   });
 
   final Duration duration;
   final Widget child;
+  final Color color;
+  final BorderRadius borderRadius;
   final Key? panelKey;
 
   @override
@@ -967,22 +964,75 @@ class _AnimatedPanelHeight extends StatefulWidget {
 }
 
 class _AnimatedPanelHeightState extends State<_AnimatedPanelHeight>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: widget.duration,
   );
+
+  /// Drives the cross-fade between the outgoing and incoming CTA content while
+  /// the sheet changes height. Keeping it separate lets the fade start on the
+  /// same frame the new height animation starts, after measurement.
+  late final AnimationController _fade = AnimationController(
+    vsync: this,
+    duration: widget.duration,
+  );
+
+  late final Listenable _animations = Listenable.merge([_controller, _fade]);
+
   final GlobalKey _childKey = GlobalKey();
   double? _height;
   double _from = 0;
   double _to = 0;
   int _measureGeneration = 0;
   double _maxHeight = double.infinity;
+  Widget? _outgoingChild;
+  late BorderRadius _fromRadius;
+  late BorderRadius _toRadius;
+
+  BorderRadius get _currentRadius =>
+      BorderRadius.lerp(
+        _fromRadius,
+        _toRadius,
+        Curves.easeInOutCubic.transform(_controller.value),
+      ) ??
+      widget.borderRadius;
+
+  @override
+  void initState() {
+    super.initState();
+    _fromRadius = widget.borderRadius;
+    _toRadius = widget.borderRadius;
+    _fade.addStatusListener(_onFadeStatus);
+    _measureForTransition();
+  }
+
+  void _onFadeStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed && _outgoingChild != null) {
+      setState(() => _outgoingChild = null);
+    }
+  }
 
   @override
   void didUpdateWidget(covariant _AnimatedPanelHeight oldWidget) {
     super.didUpdateWidget(oldWidget);
     _controller.duration = widget.duration;
+    _fade.duration = widget.duration;
+    if (widget.borderRadius != oldWidget.borderRadius) {
+      _fromRadius = _currentRadius;
+      _toRadius = widget.borderRadius;
+    }
+    if (!identical(oldWidget.child, widget.child)) {
+      if (widget.duration == Duration.zero || _height == null) {
+        _outgoingChild = null;
+        _fade.value = 0;
+      } else {
+        _outgoingChild = oldWidget.child;
+        _fade
+          ..stop()
+          ..value = 0;
+      }
+    }
     _measureForTransition();
   }
 
@@ -1016,7 +1066,12 @@ class _AnimatedPanelHeightState extends State<_AnimatedPanelHeight>
       });
       return;
     }
-    if ((target - _to).abs() < 0.5) return;
+    if ((target - _to).abs() < 0.5) {
+      if (_outgoingChild != null && !_fade.isAnimating) {
+        _fade.forward();
+      }
+      return;
+    }
     setState(() {
       _from = _currentHeight;
       _to = target;
@@ -1024,6 +1079,9 @@ class _AnimatedPanelHeightState extends State<_AnimatedPanelHeight>
         ..reset()
         ..forward();
     });
+    if (_outgoingChild != null && !_fade.isAnimating) {
+      _fade.forward();
+    }
   }
 
   double get _currentHeight =>
@@ -1031,14 +1089,9 @@ class _AnimatedPanelHeightState extends State<_AnimatedPanelHeight>
       (_to - _from) * Curves.easeInOutCubic.transform(_controller.value);
 
   @override
-  void initState() {
-    super.initState();
-    _measureForTransition();
-  }
-
-  @override
   void dispose() {
     _controller.dispose();
+    _fade.dispose();
     super.dispose();
   }
 
@@ -1072,7 +1125,13 @@ class _AnimatedPanelHeightState extends State<_AnimatedPanelHeight>
       return Stack(
         children: [
           measurer,
-          KeyedSubtree(key: widget.panelKey, child: widget.child),
+          ClipRRect(
+            borderRadius: widget.borderRadius,
+            child: ColoredBox(
+              color: widget.color,
+              child: KeyedSubtree(key: widget.panelKey, child: widget.child),
+            ),
+          ),
         ],
       );
     }
@@ -1080,21 +1139,55 @@ class _AnimatedPanelHeightState extends State<_AnimatedPanelHeight>
       children: [
         measurer,
         AnimatedBuilder(
-          animation: _controller,
+          animation: _animations,
           builder: (context, _) {
-            final current = _currentHeight;
+            final t = Curves.easeInOutCubic.transform(_controller.value);
+            final current = _from + (_to - _from) * t;
+            final fade = Curves.easeInOutCubic.transform(_fade.value);
+            final outgoing = _outgoingChild;
+            Widget content = widget.child;
+            if (outgoing != null) {
+              content = Stack(
+                fit: StackFit.passthrough,
+                alignment: Alignment.topCenter,
+                children: [
+                  Opacity(
+                    opacity: fade.clamp(0.0, 1.0),
+                    child: IgnorePointer(
+                      ignoring: _fade.isAnimating,
+                      child: widget.child,
+                    ),
+                  ),
+                  Opacity(
+                    opacity: (1 - fade).clamp(0.0, 1.0),
+                    child: ExcludeSemantics(
+                      child: IgnorePointer(child: outgoing),
+                    ),
+                  ),
+                ],
+              );
+            }
+            final radius =
+                BorderRadius.lerp(_fromRadius, _toRadius, t) ??
+                widget.borderRadius;
             return ClipRect(
               child: Align(
                 alignment: Alignment.bottomCenter,
                 heightFactor: 1,
-                child: SizedBox(
-                  key: widget.panelKey,
-                  height: current,
-                  child: OverflowBox(
-                    alignment: Alignment.bottomCenter,
-                    minHeight: 0,
-                    maxHeight: double.infinity,
-                    child: widget.child,
+                child: ClipRRect(
+                  borderRadius: radius,
+                  child: ColoredBox(
+                    color: widget.color,
+                    child: SizedBox(
+                      key: widget.panelKey,
+                      height: current,
+                      child: OverflowBox(
+                        alignment: Alignment.topCenter,
+                        minHeight: 0,
+                        maxHeight: double.infinity,
+                        child: content,
+                      ),
+                    ),
                   ),
                 ),
               ),
