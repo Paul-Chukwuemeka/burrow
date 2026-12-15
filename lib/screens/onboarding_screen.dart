@@ -231,9 +231,40 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       color: palette.surface,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final landscape = constraints.maxWidth > constraints.maxHeight;
-          final shapeSize = (constraints.maxWidth * 0.6).clamp(0.0, 264.0);
-          final scaledSize = landscape ? shapeSize * 0.72 : shapeSize;
+          final width = constraints.maxWidth;
+          final height = constraints.maxHeight;
+          final landscape = width > height;
+          final medium = width >= 600;
+          final expanded = width >= 840;
+          final horizontal = expanded
+              ? 48.0
+              : medium
+              ? 32.0
+              : 24.0;
+          final scale = textScale.clamp(1.0, 2.0);
+          final headlineSize =
+              (expanded
+                  ? 36.0
+                  : medium
+                  ? 32.0
+                  : 30.0) *
+              scale;
+          final wordmarkSize =
+              (expanded
+                  ? 68.0
+                  : medium
+                  ? 62.0
+                  : 54.0) *
+              scale;
+          final shapeCap = medium ? 320.0 : 264.0;
+          final shapeSize = (width * 0.6).clamp(0.0, shapeCap);
+          final landscapeWidth = (width * 0.36).clamp(150.0, 280.0);
+          final landscapeHeight = (height * 0.75).clamp(150.0, 280.0);
+          final artSize = landscape
+              ? (landscapeWidth < landscapeHeight
+                    ? landscapeWidth
+                    : landscapeHeight)
+              : shapeSize;
           final title = Semantics(
             header: true,
             child: Column(
@@ -244,7 +275,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   'Welcome to your',
                   style: TextStyle(
                     color: palette.ink,
-                    fontSize: 30 * textScale.clamp(1.0, 2.0),
+                    fontSize: headlineSize,
                     height: 1.12,
                   ),
                 ),
@@ -253,7 +284,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   style: TextStyle(
                     fontFamily: 'Fraunces',
                     color: palette.ink,
-                    fontSize: 54 * textScale.clamp(1.0, 2.0),
+                    fontSize: wordmarkSize,
                     height: 1.0,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.6,
@@ -266,28 +297,42 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             radii: onboardingShapes()[0],
             icon: Icon(
               Icons.menu_book_rounded,
-              size: (scaledSize * 0.30).clamp(34.0, 68.0),
+              size: (artSize * 0.30).clamp(34.0, 68.0),
             ),
-            size: scaledSize,
+            size: artSize,
             motion: _cookieMotion,
           );
           // Landscape puts the title beside the shape so a short viewport
-          // does not squeeze them into a scrollable column.
+          // does not squeeze them into a scrollable column. The pair stays
+          // centred in a bounded measure instead of hugging the left edge.
           if (landscape) {
+            final gap = medium ? 32.0 : 20.0;
             return SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
-                child: Column(
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Flexible(child: title),
-                        const SizedBox(width: 12),
-                        art,
-                      ],
-                    ),
-                  ],
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: height),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: horizontal,
+                    vertical: 24,
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 700),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Flexible(child: title),
+                            SizedBox(width: gap),
+                            art,
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
@@ -295,9 +340,12 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
           // A bounded height lets Expanded centre the group in the free
           // space. Very short screens keep scrolling instead of overflowing.
-          final needsScroll = constraints.maxHeight < 420;
+          final needsScroll = height < 420;
+          final bodyInset = medium
+              ? ((width - 560).clamp(0.0, width) / 2).clamp(24.0, 160.0)
+              : 24.0;
           final body = Padding(
-            padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+            padding: EdgeInsets.fromLTRB(bodyInset, 20, bodyInset, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -315,8 +363,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           );
           return SingleChildScrollView(
             child: SizedBox(
-              width: constraints.maxWidth,
-              height: needsScroll ? null : constraints.maxHeight,
+              width: width,
+              height: needsScroll ? null : height,
               child: body,
             ),
           );
@@ -941,106 +989,116 @@ class _BottomControlsState extends State<_BottomControls>
                 24,
                 vertical + bottomInset,
               ),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  const diameter = 56.0;
-                  final pillWidth = _lerp(constraints.maxWidth, diameter, t);
-                  final forward = _PressPill(
-                    onTap: widget.onPrimary,
-                    color: palette.filledCta,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (labelFactor > 0)
-                          ClipRect(
-                            child: Align(
-                              widthFactor: labelFactor,
-                              child: Opacity(
-                                opacity: labelFactor,
-                                child: Text(
-                                  'Get Started',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: palette.filledCtaInk,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      const diameter = 56.0;
+                      final pillWidth = _lerp(
+                        constraints.maxWidth,
+                        diameter,
+                        t,
+                      );
+                      final forward = _PressPill(
+                        onTap: widget.onPrimary,
+                        color: palette.filledCta,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (labelFactor > 0)
+                              ClipRect(
+                                child: Align(
+                                  widthFactor: labelFactor,
+                                  child: Opacity(
+                                    opacity: labelFactor,
+                                    child: Text(
+                                      'Get Started',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: palette.filledCtaInk,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
+                            if (labelFactor > 0)
+                              SizedBox(width: 10 * labelFactor),
+                            Icon(
+                              Icons.arrow_forward,
+                              color: palette.filledCtaInk,
+                              size: 22,
                             ),
-                          ),
-                        if (labelFactor > 0) SizedBox(width: 10 * labelFactor),
-                        Icon(
-                          Icons.arrow_forward,
-                          color: palette.filledCtaInk,
-                          size: 22,
+                          ],
                         ),
-                      ],
-                    ),
-                  );
-                  return SizedBox(
-                    height: diameter,
-                    child: Stack(
-                      children: [
-                        if (t > 0.001)
-                          Positioned(
-                            key: const ValueKey<String>('onboarding-back'),
-                            left: 0,
-                            top: 0,
-                            width: diameter,
-                            height: diameter,
-                            child: IgnorePointer(
-                              ignoring: t < 0.5,
-                              child: Opacity(
-                                opacity: backOpacity,
-                                child: Transform.scale(
-                                  scale: _lerp(0.85, 1, backOpacity),
-                                  child: Semantics(
-                                    button: true,
-                                    label: 'Back',
-                                    child: Tooltip(
-                                      message: 'Back',
-                                      excludeFromSemantics: true,
-                                      child: _PressPill(
-                                        onTap: widget.onBack,
-                                        color: palette.filledCta,
-                                        child: Icon(
-                                          Icons.arrow_back_rounded,
-                                          color: palette.filledCtaInk,
-                                          size: 22,
+                      );
+                      return SizedBox(
+                        height: diameter,
+                        child: Stack(
+                          children: [
+                            if (t > 0.001)
+                              Positioned(
+                                key: const ValueKey<String>('onboarding-back'),
+                                left: 0,
+                                top: 0,
+                                width: diameter,
+                                height: diameter,
+                                child: IgnorePointer(
+                                  ignoring: t < 0.5,
+                                  child: Opacity(
+                                    opacity: backOpacity,
+                                    child: Transform.scale(
+                                      scale: _lerp(0.85, 1, backOpacity),
+                                      child: Semantics(
+                                        button: true,
+                                        label: 'Back',
+                                        child: Tooltip(
+                                          message: 'Back',
+                                          excludeFromSemantics: true,
+                                          child: _PressPill(
+                                            onTap: widget.onBack,
+                                            color: palette.filledCta,
+                                            child: Icon(
+                                              Icons.arrow_back_rounded,
+                                              color: palette.filledCtaInk,
+                                              size: 22,
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
-                        Positioned(
-                          key: const ValueKey<String>('onboarding-forward'),
-                          right: 0,
-                          top: 0,
-                          width: pillWidth,
-                          height: diameter,
-                          child: IgnorePointer(
-                            ignoring: _morph.isAnimating,
-                            child: Semantics(
-                              button: true,
-                              label: widget.primaryLabel,
-                              child: Tooltip(
-                                message: widget.primaryLabel,
-                                excludeFromSemantics: true,
-                                child: forward,
+                            Positioned(
+                              key: const ValueKey<String>('onboarding-forward'),
+                              right: 0,
+                              top: 0,
+                              width: pillWidth,
+                              height: diameter,
+                              child: IgnorePointer(
+                                ignoring: _morph.isAnimating,
+                                child: Semantics(
+                                  button: true,
+                                  label: widget.primaryLabel,
+                                  child: Tooltip(
+                                    message: widget.primaryLabel,
+                                    excludeFromSemantics: true,
+                                    child: forward,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
-                    ),
-                  );
-                },
+                      );
+                    },
+                  ),
+                ),
               ),
             ),
           ),
