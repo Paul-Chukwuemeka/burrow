@@ -114,12 +114,19 @@ class OnboardingFlowController extends ChangeNotifier {
   // ---- Permission / scan -------------------------------------------------
 
   Future<void> grantAndProceed() async {
+    final granted = await requestStoragePermission();
+    if (granted) goTo(2); // advance to the scan step
+  }
+
+  /// Ask for storage access and stay on the current step. Returns whether the
+  /// permission was granted so the page can enable its next action.
+  Future<bool> requestStoragePermission() async {
     final granted = await (requestPermission ?? ScanService.ensurePermission)();
     permissionGranted = granted;
-    permissionDenied = !granted;
+    permissionDenied = false;
     if (granted) _pendingScanKind = _ScanKind.device;
     notifyListeners();
-    if (granted) goTo(2); // advance to the scan step
+    return granted;
   }
 
   Future<void> startFolderScan() async {

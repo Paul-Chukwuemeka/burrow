@@ -479,7 +479,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         const SizedBox(height: 12),
         _body(context, i),
         const SizedBox(height: 28),
-        if (i == 1 && _ctrl.permissionDenied) _deniedHint(context),
         if (i == 3) _preferences(context),
         if (i == 4) _importBody(context),
         _secondaryActions(context, i),
@@ -546,14 +545,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         : '$total books are in your library.';
   }
 
-  Widget _deniedHint(BuildContext context) {
-    return ImportBody(
-      scanStatus: ScanStatus.none,
-      permissionDenied: true,
-      onOpenSettings: _openSettings,
-    );
-  }
-
   Widget _headline(BuildContext context, int i) {
     return Text(
       _title(i),
@@ -589,7 +580,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     final added = _ctrl.addedBooks;
     return ImportBody(
       scanStatus: _ctrl.scanStatus,
-      permissionDenied: _ctrl.permissionDenied,
+      permissionDenied: false,
       onOpenSettings: _openSettings,
       recentBooks: added.length <= 3 ? added : added.sublist(added.length - 3),
       addedCount: _ctrl.added,
@@ -640,7 +631,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
   /// The current page's primary action. The bottom bar arrow runs it, and its
   /// label is used for the arrow's tooltip and semantics.
-  ({String label, VoidCallback onTap}) _primaryAction() {
+  ({String label, VoidCallback? onTap}) _primaryAction() {
     return switch (_ctrl.currentPageIndex) {
       0 => (
         label: 'Get Started',
@@ -656,13 +647,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   _ctrl.nextPage();
                 },
               )
-            : (
-                label: 'Find my books',
-                onTap: () {
-                  _analytics.permissionGranted();
-                  _ctrl.grantAndProceed();
-                },
-              ),
+            : (label: 'Find my books', onTap: null),
       2 => switch (_ctrl.scanStatus) {
         ScanStatus.running => (
           label: 'Browse library',
@@ -720,6 +705,11 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     final palette = OnboardingPalette.of(context);
     final actions = switch (i) {
       1 => <Widget>[
+        if (_ctrl.permissionGranted)
+          _grantedNote(context)
+        else
+          _bodyPrimaryButton(context, 'Find my books', _requestPermission),
+        const SizedBox(height: 12),
         _fileFolderGroup(context),
         const SizedBox(height: 4),
         _bodyTextButton(context, 'set up later', _finish),
@@ -767,6 +757,59 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       ),
       child: Text(label),
     );
+  }
+
+  Widget _grantedNote(BuildContext context) {
+    final palette = OnboardingPalette.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Icons.check_circle_rounded, color: palette.accent, size: 18),
+        const SizedBox(width: 8),
+        Text(
+          'Permission granted',
+          style: TextStyle(
+            color: palette.accent,
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _bodyPrimaryButton(
+    BuildContext context,
+    String label,
+    VoidCallback onTap,
+  ) {
+    final palette = OnboardingPalette.of(context);
+    return FilledButton(
+      onPressed: onTap,
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(ExpressiveButtons.mediumHeight),
+        backgroundColor: palette.accent,
+        foregroundColor: palette.onAccent,
+        shape: const StadiumBorder(),
+        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      ),
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+      ),
+    );
+  }
+
+  Future<void> _requestPermission() async {
+    final granted = await _ctrl.requestStoragePermission();
+    if (granted) {
+      _analytics.permissionGranted();
+    } else {
+      _analytics.permissionDenied();
+    }
   }
 
   Future<void> _openFile() async {
@@ -864,7 +907,7 @@ class _PressPill extends StatefulWidget {
     required this.child,
   });
 
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final Color color;
   final Widget child;
 
@@ -919,7 +962,7 @@ class _BottomControls extends StatefulWidget {
 
   final bool isWelcome;
   final String primaryLabel;
-  final VoidCallback onPrimary;
+  final VoidCallback? onPrimary;
   final VoidCallback onBack;
 
   @override
@@ -1000,9 +1043,24 @@ class _BottomControlsState extends State<_BottomControls>
                         diameter,
                         t,
                       );
+                      final enabled = widget.onPrimary != null;
+                      final pillColor = enabled
+                          ? palette.filledCta
+                          : Color.lerp(
+                              palette.filledCta,
+                              palette.disabledCta,
+                              t,
+                            )!;
+                      final pillInk = enabled
+                          ? palette.filledCtaInk
+                          : Color.lerp(
+                              palette.filledCtaInk,
+                              palette.disabledCtaInk,
+                              t,
+                            )!;
                       final forward = _PressPill(
                         onTap: widget.onPrimary,
-                        color: palette.filledCta,
+                        color: pillColor,
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -1018,7 +1076,7 @@ class _BottomControlsState extends State<_BottomControls>
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        color: palette.filledCtaInk,
+                                        color: pillInk,
                                         fontSize: 16,
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -1028,11 +1086,7 @@ class _BottomControlsState extends State<_BottomControls>
                               ),
                             if (labelFactor > 0)
                               SizedBox(width: 10 * labelFactor),
-                            Icon(
-                              Icons.arrow_forward,
-                              color: palette.filledCtaInk,
-                              size: 22,
-                            ),
+                            Icon(Icons.arrow_forward, color: pillInk, size: 22),
                           ],
                         ),
                       );
@@ -1081,9 +1135,10 @@ class _BottomControlsState extends State<_BottomControls>
                               width: pillWidth,
                               height: diameter,
                               child: IgnorePointer(
-                                ignoring: _morph.isAnimating,
+                                ignoring: _morph.isAnimating || !enabled,
                                 child: Semantics(
                                   button: true,
+                                  enabled: enabled,
                                   label: widget.primaryLabel,
                                   child: Tooltip(
                                     message: widget.primaryLabel,
