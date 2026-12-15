@@ -971,47 +971,64 @@ class _AnimatedPanelHeightState extends State<_AnimatedPanelHeight>
   double? _height;
   double _from = 0;
   double _to = 0;
-  bool _measuring = false;
+  int _measureGeneration = 0;
+  double _maxHeight = double.infinity;
 
   @override
   void didUpdateWidget(covariant _AnimatedPanelHeight oldWidget) {
     super.didUpdateWidget(oldWidget);
     _controller.duration = widget.duration;
-    _measureAfterFrame();
+    _measureForTransition();
   }
 
-  void _measureAfterFrame() {
-    if (_measuring) return;
-    _measuring = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _measuring = false;
-      if (!mounted) return;
-      final size = _childKey.currentContext?.size;
-      if (size == null) return;
-      final target = size.height;
-      if (_height == null) {
-        setState(() {
-          _height = target;
-          _from = target;
-          _to = target;
-        });
-        return;
-      }
-      if ((target - _to).abs() < 0.5) return;
-      setState(() {
-        _from = _height!;
-        _to = target;
-        _controller
-          ..reset()
-          ..forward();
+  /// The CTA content crossfades inside an AnimatedSwitcher, so its natural
+  /// height changes over the switch. Keep measuring for a little longer than
+  /// the switch duration so both directions (forward and back) are caught.
+  void _measureForTransition() {
+    final generation = ++_measureGeneration;
+    var frames = 0;
+    void tick() {
+      if (!mounted || generation != _measureGeneration || frames++ > 30) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || generation != _measureGeneration) return;
+        _applyMeasuredHeight();
+        tick();
       });
+    }
+
+    tick();
+  }
+
+  void _applyMeasuredHeight() {
+    final size = _childKey.currentContext?.size;
+    if (size == null) return;
+    final target = size.height.clamp(0.0, _maxHeight);
+    if (_height == null) {
+      setState(() {
+        _height = target;
+        _from = target;
+        _to = target;
+      });
+      return;
+    }
+    if ((target - _to).abs() < 0.5) return;
+    setState(() {
+      _from = _currentHeight;
+      _to = target;
+      _controller
+        ..reset()
+        ..forward();
     });
   }
+
+  double get _currentHeight =>
+      _from +
+      (_to - _from) * Curves.easeInOutCubic.transform(_controller.value);
 
   @override
   void initState() {
     super.initState();
-    _measureAfterFrame();
+    _measureForTransition();
   }
 
   @override
@@ -1023,27 +1040,63 @@ class _AnimatedPanelHeightState extends State<_AnimatedPanelHeight>
   @override
   Widget build(BuildContext context) {
     final height = _height;
-    final measured = KeyedSubtree(key: _childKey, child: widget.child);
-    if (height == null || widget.duration == Duration.zero) {
-      return KeyedSubtree(key: widget.panelKey, child: measured);
-    }
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, _) {
-        final t = Curves.easeInOutCubic.transform(_controller.value);
-        final current = _from + (_to - _from) * t;
-        return ClipRect(
-          child: SizedBox(
-            key: widget.panelKey,
-            height: current,
-            child: OverflowBox(
-              alignment: Alignment.bottomCenter,
-              maxHeight: double.infinity,
-              child: measured,
+    // An offstage, unconstrained copy is used only to measure the natural
+    // height. The real child keeps tight constraints so it never overflows.
+    final measurer = LayoutBuilder(
+      builder: (context, constraints) {
+        _maxHeight = constraints.maxHeight;
+        return Offstage(
+          child: ExcludeSemantics(
+            child: TickerMode(
+              enabled: false,
+              child: UnconstrainedBox(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+                  child: SingleChildScrollView(
+                    physics: const NeverScrollableScrollPhysics(),
+                    child: KeyedSubtree(key: _childKey, child: widget.child),
+                  ),
+                ),
+              ),
             ),
           ),
         );
       },
+    );
+    if (height == null || widget.duration == Duration.zero) {
+      return Stack(
+        children: [
+          measurer,
+          KeyedSubtree(key: widget.panelKey, child: widget.child),
+        ],
+      );
+    }
+    return Stack(
+      children: [
+        measurer,
+        AnimatedBuilder(
+          animation: _controller,
+          builder: (context, _) {
+            final current = _currentHeight;
+            return ClipRect(
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                heightFactor: 1,
+                child: SizedBox(
+                  key: widget.panelKey,
+                  height: current,
+                  child: OverflowBox(
+                    alignment: Alignment.bottomCenter,
+                    minHeight: 0,
+                    maxHeight: double.infinity,
+                    child: widget.child,
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
     );
   }
 }
