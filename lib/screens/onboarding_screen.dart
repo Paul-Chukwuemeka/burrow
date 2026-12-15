@@ -21,6 +21,8 @@ import '../widgets/onboarding/theme_picker.dart';
 export '../services/onboarding_flow_controller.dart'
     show PickFilesFn, ScanFn, PermissionFn, ImportPathsFn;
 
+enum _BookSource { device, folder }
+
 /// First-run welcome flow. Establishes the app's personality, seeds reader
 /// preferences (theme + typeface) and gets the user to their first book with
 /// as little friction as possible. Every step is completed in order; the whole
@@ -62,6 +64,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   late final OnboardingFlowController _ctrl;
   int _shownPage = 0;
   int _previousPage = 0;
+  _BookSource? _bookSource;
   final _analytics = OnboardingAnalytics.instance;
   DateTime? _flowStartedAt;
 
@@ -639,15 +642,12 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           _ctrl.nextPage();
         },
       ),
-      1 =>
-        _ctrl.permissionGranted
-            ? (
-                label: 'Continue',
-                onTap: () {
-                  _ctrl.nextPage();
-                },
-              )
-            : (label: 'Find my books', onTap: null),
+      1 => (
+        label: _bookSource == _BookSource.folder
+            ? 'Choose a folder'
+            : 'Find my books',
+        onTap: _bookSource == null ? null : _startSelectedSource,
+      ),
       2 => switch (_ctrl.scanStatus) {
         ScanStatus.running => (
           label: 'Browse library',
@@ -705,14 +705,11 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     final palette = OnboardingPalette.of(context);
     final actions = switch (i) {
       1 => <Widget>[
-        if (_ctrl.permissionGranted)
-          _grantedNote(context)
-        else
-          _bodyPrimaryButton(context, 'Find my books', _requestPermission),
-        const SizedBox(height: 12),
-        _fileFolderGroup(context),
-        const SizedBox(height: 4),
-        _bodyTextButton(context, 'set up later', _finish),
+        _sourceSelector(context),
+        const SizedBox(height: 10),
+        _openFileButton(context),
+        const SizedBox(height: 10),
+        _bodyPrimaryButton(context, 'set up later', _finish),
       ],
       2 =>
         _ctrl.scanStatus == ScanStatus.running
@@ -759,23 +756,118 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     );
   }
 
-  Widget _grantedNote(BuildContext context) {
-    final palette = OnboardingPalette.of(context);
+  Widget _sourceSelector(BuildContext context) {
     return Row(
-      mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(Icons.check_circle_rounded, color: palette.accent, size: 18),
-        const SizedBox(width: 8),
-        Text(
-          'Permission granted',
-          style: TextStyle(
-            color: palette.accent,
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
+        Expanded(
+          child: _sourceOption(
+            context,
+            _BookSource.device,
+            'Full device',
+            Icons.smartphone_rounded,
+            leading: true,
+          ),
+        ),
+        const SizedBox(width: 2),
+        Expanded(
+          child: _sourceOption(
+            context,
+            _BookSource.folder,
+            'Folder',
+            Icons.folder_rounded,
+            leading: false,
           ),
         ),
       ],
+    );
+  }
+
+  Widget _sourceOption(
+    BuildContext context,
+    _BookSource source,
+    String label,
+    IconData icon, {
+    required bool leading,
+  }) {
+    final palette = OnboardingPalette.of(context);
+    final selected = _bookSource == source;
+    const outer = Burrow.shapeLg;
+    const inner = 8.0;
+    OutlinedBorder segment({required double left, required double right}) {
+      return RoundedSuperellipseBorder(
+        borderRadius: BorderRadius.horizontal(
+          left: Radius.circular(left),
+          right: Radius.circular(right),
+        ),
+      );
+    }
+
+    return Semantics(
+      selected: selected,
+      child: FilledButton(
+        onPressed: () {
+          setState(() => _bookSource = source);
+        },
+        style:
+            FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(
+                ExpressiveButtons.mediumHeight,
+              ),
+              backgroundColor: selected ? palette.accent : palette.card,
+              foregroundColor: selected ? palette.onAccent : palette.ink,
+              side: selected
+                  ? BorderSide.none
+                  : BorderSide(color: palette.cardBorder),
+              textStyle: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ).copyWith(
+              shape: WidgetStateProperty.resolveWith<OutlinedBorder>(
+                (states) => segment(
+                  left: leading
+                      ? (states.contains(WidgetState.pressed) ? 16 : outer)
+                      : inner,
+                  right: leading
+                      ? inner
+                      : (states.contains(WidgetState.pressed) ? 16 : outer),
+                ),
+              ),
+            ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(selected ? Icons.check_rounded : icon, size: 20),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _openFileButton(BuildContext context) {
+    final palette = OnboardingPalette.of(context);
+    return FilledButton.icon(
+      onPressed: _openFile,
+      icon: const Icon(Icons.file_open_outlined, size: 20),
+      label: const Text(
+        'Open file',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      style: FilledButton.styleFrom(
+        minimumSize: const Size.fromHeight(ExpressiveButtons.mediumHeight),
+        backgroundColor: palette.card,
+        foregroundColor: palette.accent,
+        side: BorderSide(color: palette.cardBorder),
+        shape: const StadiumBorder(),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+      ),
     );
   }
 
@@ -803,10 +895,21 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     );
   }
 
-  Future<void> _requestPermission() async {
+  Future<void> _startSelectedSource() async {
+    final source = _bookSource;
+    if (source == _BookSource.folder) {
+      await _ctrl.startFolderScan();
+      return;
+    }
+    if (source != _BookSource.device) return;
+    if (_ctrl.permissionGranted) {
+      _ctrl.nextPage();
+      return;
+    }
     final granted = await _ctrl.requestStoragePermission();
     if (granted) {
       _analytics.permissionGranted();
+      _ctrl.nextPage();
     } else {
       _analytics.permissionDenied();
     }
@@ -816,90 +919,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     final opened = await _ctrl.pickAndImport();
     if (opened != null) _finishOnce(openBook: opened);
   }
-
-  /// Connected M3 Expressive group: a filled leading segment and a tonal
-  /// sibling, 2dp apart. Outer corners stay pill-round, inner corners 8dp.
-  Widget _fileFolderGroup(BuildContext context) {
-    final palette = OnboardingPalette.of(context);
-    OutlinedBorder segment({required double left, required double right}) {
-      return RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.horizontal(
-          left: Radius.circular(left),
-          right: Radius.circular(right),
-        ),
-      );
-    }
-
-    const outer = Burrow.shapeLg;
-    const inner = 8.0;
-    const labelStyle = TextStyle(fontSize: 14, fontWeight: FontWeight.w600);
-
-    return Row(
-      children: [
-        Expanded(
-          child: FilledButton.icon(
-            onPressed: _openFile,
-            icon: const Icon(Icons.file_open_outlined, size: 20),
-            label: const Text(
-              'Open file',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            style:
-                FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(
-                    ExpressiveButtons.mediumHeight,
-                  ),
-                  backgroundColor: palette.accent,
-                  foregroundColor: palette.onAccent,
-                  textStyle: labelStyle,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                ).copyWith(
-                  shape: WidgetStateProperty.resolveWith<OutlinedBorder>(
-                    (states) => segment(
-                      left: states.contains(WidgetState.pressed) ? 16 : outer,
-                      right: inner,
-                    ),
-                  ),
-                ),
-          ),
-        ),
-        const SizedBox(width: 2),
-        Expanded(
-          child: FilledButton.icon(
-            onPressed: _ctrl.startFolderScan,
-            icon: const Icon(Icons.folder_open_rounded, size: 20),
-            label: const Text(
-              'Choose a folder',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            style:
-                FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(
-                    ExpressiveButtons.mediumHeight,
-                  ),
-                  backgroundColor: palette.accent.withValues(alpha: 0.14),
-                  foregroundColor: palette.accent,
-                  textStyle: labelStyle,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                ).copyWith(
-                  shape: WidgetStateProperty.resolveWith<OutlinedBorder>(
-                    (states) => segment(
-                      left: inner,
-                      right: states.contains(WidgetState.pressed) ? 16 : outer,
-                    ),
-                  ),
-                ),
-          ),
-        ),
-      ],
-    );
-  }
 }
 
-/// A pill whose corners shrink briefly while pressed, with the ripple
-/// clipped to the pill shape.
 class _PressPill extends StatefulWidget {
   const _PressPill({
     required this.onTap,
