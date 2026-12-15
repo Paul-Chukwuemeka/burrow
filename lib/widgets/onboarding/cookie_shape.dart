@@ -12,6 +12,18 @@ export 'shape_radii.dart' show onboardingShapes, ShapeRadii;
 /// Production keeps the full 24-second turn.
 bool enableContinuousOnboardingMotion = true;
 
+/// Diameter of the outer cookie relative to the hero cookie.
+const double outerScale = 1.10;
+
+/// One full turn of the outer cookie, in the direction opposite to the hero.
+const Duration outerRotationDuration = Duration(seconds: 60);
+
+/// Breathing amplitude of the outer cookie (scale goes 1.0 -> 1 + value).
+const double outerBreathAmplitude = 0.03;
+
+/// Duration of one outer breathing cycle.
+const Duration outerBreathDuration = Duration(seconds: 7);
+
 /// Paints a polar curve from a sampled radius list, centred in [size].
 class CookiePainter extends CustomPainter {
   CookiePainter({required this.radii, required this.color, super.repaint});
@@ -92,6 +104,100 @@ class CookieMotion {
     rotation.dispose();
     breathe.dispose();
     morph.dispose();
+  }
+}
+
+/// A larger cookie drawn behind the hero. Reuses [CookiePainter] and the
+/// hero's radii, rotates the opposite way and breathes gently.
+class _OuterCookie extends StatefulWidget {
+  const _OuterCookie({
+    required this.radii,
+    required this.size,
+    required this.color,
+  });
+
+  final ShapeRadii radii;
+  final double size;
+  final Color color;
+
+  @override
+  State<_OuterCookie> createState() => _OuterCookieState();
+}
+
+class _OuterCookieState extends State<_OuterCookie>
+    with TickerProviderStateMixin {
+  late final AnimationController _rotation = AnimationController(
+    vsync: this,
+    duration: outerRotationDuration,
+  );
+  late final AnimationController _breathe = AnimationController(
+    vsync: this,
+    duration: outerBreathDuration,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context) ||
+        !enableContinuousOnboardingMotion) {
+      _rotation.stop();
+      _breathe.stop();
+      _rotation.value = 0;
+      _breathe.value = 0;
+    } else {
+      if (!_rotation.isAnimating) _rotation.repeat();
+      if (!_breathe.isAnimating) _breathe.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _rotation.dispose();
+    _breathe.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = widget.size * outerScale;
+    final reduceMotion =
+        MediaQuery.disableAnimationsOf(context) ||
+        !enableContinuousOnboardingMotion;
+    final shape = AspectRatio(
+      aspectRatio: 1,
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: CustomPaint(
+          painter: CookiePainter(
+            radii: widget.radii,
+            color: widget.color,
+            repaint: reduceMotion ? null : _rotation,
+          ),
+        ),
+      ),
+    );
+    Widget child = shape;
+    if (!reduceMotion) {
+      child = AnimatedBuilder(
+        animation: _breathe,
+        child: child,
+        builder: (context, child) => Transform.scale(
+          scale: 1 + outerBreathAmplitude * _breathe.value,
+          child: child,
+        ),
+      );
+      child = AnimatedBuilder(
+        animation: _rotation,
+        child: child,
+        builder: (context, child) => Transform.rotate(
+          // Negative angle: opposite direction to the hero.
+          angle: -_rotation.value * math.pi * 2,
+          child: child,
+        ),
+      );
+    }
+    return RepaintBoundary(child: child);
   }
 }
 
@@ -220,6 +326,17 @@ class _AnimatedCookieState extends State<AnimatedCookie>
           child: Stack(
             alignment: Alignment.center,
             children: [
+              Center(
+                child: SizedBox(
+                  width: widget.size * outerScale,
+                  height: widget.size * outerScale,
+                  child: _OuterCookie(
+                    radii: widget.radii,
+                    size: widget.size,
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                  ),
+                ),
+              ),
               rotating,
               if (reduceMotion)
                 icon
