@@ -1252,10 +1252,6 @@ class _LibraryScreenState extends State<LibraryScreen>
     return _visibleBooks.where((b) => ids.contains(b.id)).toList();
   }
 
-  void _selectAllVisible() {
-    _selection.selectAll(_visibleBooks.map((b) => b.id));
-  }
-
   void _toggleSelection(String id) {
     HapticFeedback.selectionClick();
     _selection.toggle(id);
@@ -1280,81 +1276,6 @@ class _LibraryScreenState extends State<LibraryScreen>
     } else {
       _enterSelection(book.id);
     }
-  }
-
-  /// Contextual top pill shown while books are selected. Rendered as a pinned
-  /// sliver so it stays below the app bar while the grid/list scrolls beneath.
-  Widget _selectionBar() {
-    final scheme = Theme.of(context).colorScheme;
-    return SliverPersistentHeader(
-      pinned: true,
-      delegate: _PinnedSelectionBarDelegate(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: SizedBox(
-            height: 72,
-            child: Material(
-              color: scheme.primaryContainer,
-              shape: const StadiumBorder(),
-              clipBehavior: Clip.antiAlias,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  children: [
-                    IconButton.filledTonal(
-                      icon: const Icon(Icons.close_rounded),
-                      tooltip: 'Clear selection',
-                      onPressed: _selection.clear,
-                      constraints: const BoxConstraints(
-                        minWidth: kMinTouchTarget,
-                        minHeight: kMinTouchTarget,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: AnimatedSwitcher(
-                        duration: motionDuration(
-                          context,
-                          MotionTokens.standard,
-                        ),
-                        switchInCurve: MotionTokens.effectsCurve,
-                        switchOutCurve: MotionTokens.effectsCurve,
-                        transitionBuilder: (child, animation) => FadeTransition(
-                          opacity: animation,
-                          child: SizeTransition(
-                            sizeFactor: animation,
-                            axis: Axis.horizontal,
-                            child: child,
-                          ),
-                        ),
-                        child: Text(
-                          '${_selection.count} selected',
-                          key: ValueKey(_selection.count),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.titleLarge
-                              ?.copyWith(color: scheme.onPrimaryContainer),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    IconButton.filledTonal(
-                      icon: const Icon(Icons.select_all_rounded),
-                      tooltip: 'Select all',
-                      onPressed: _selectAllVisible,
-                      constraints: const BoxConstraints(
-                        minWidth: kMinTouchTarget,
-                        minHeight: kMinTouchTarget,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   /// Floating bottom action pill shown while books are selected. Slides up
@@ -2041,7 +1962,6 @@ class _LibraryScreenState extends State<LibraryScreen>
                               ),
                             if (widget.library.missingActiveIds.isNotEmpty)
                               SliverToBoxAdapter(child: _missingSnack(context)),
-                            if (_selection.isSelecting) _selectionBar(),
                             if (hasLibrary && widget.library.isScanning)
                               SliverToBoxAdapter(
                                 child: Padding(
@@ -3252,39 +3172,5 @@ class _ScanningBanner extends StatelessWidget {
         ],
       ),
     );
-  }
-}
-
-/// Pins the selection action bar below the app bar while books are selected,
-/// so the actions stay reachable while the grid/list scrolls beneath them.
-///
-/// The [backgroundColor] (the page surface) hides scrolling content behind
-/// the pill's transparent corner/padding gaps.
-class _PinnedSelectionBarDelegate extends SliverPersistentHeaderDelegate {
-  _PinnedSelectionBarDelegate({required this.child});
-
-  final Widget child;
-
-  /// Top padding (8) + pill height (72).
-  static const double _extent = 80;
-
-  @override
-  double get minExtent => _extent;
-
-  @override
-  double get maxExtent => _extent;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    return Align(alignment: Alignment.topCenter, child: child);
-  }
-
-  @override
-  bool shouldRebuild(covariant _PinnedSelectionBarDelegate oldDelegate) {
-    return child != oldDelegate.child;
   }
 }
