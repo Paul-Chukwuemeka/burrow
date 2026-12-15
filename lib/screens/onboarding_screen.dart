@@ -16,7 +16,6 @@ import '../services/onboarding_flow_controller.dart';
 import '../widgets/onboarding/import_body.dart';
 import '../widgets/onboarding/onboarding_stage.dart';
 import '../widgets/onboarding/scan_status_bar.dart';
-import '../widgets/onboarding/squishy_button.dart';
 import '../widgets/onboarding/theme_picker.dart';
 
 export '../services/onboarding_flow_controller.dart'
@@ -158,7 +157,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             bottom: false,
             child: Column(
               children: [
-                _topBar(context),
+                const SizedBox(height: 4),
                 Expanded(
                   child: Stack(
                     fit: StackFit.expand,
@@ -218,35 +217,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     4 => 'ready',
     _ => 'unknown',
   };
-
-  Widget _topBar(BuildContext context) {
-    final ink = OnboardingPalette.of(context).ink;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 4, 12, 0),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 48,
-            height: 48,
-            child: !_ctrl.isFirstPage
-                ? IconButton(
-                    icon: const Icon(Icons.arrow_back_rounded),
-                    tooltip: 'Back',
-                    color: ink,
-                    onPressed: () {
-                      _ctrl.goBack();
-                    },
-                  )
-                : null,
-          ),
-          const Spacer(),
-          // Balances the back button so it stays in the same place on every
-          // page. There is no skip action: each step is completed in order.
-          const SizedBox(width: 72),
-        ],
-      ),
-    );
-  }
 
   // -------------------------------------------------------------------------
   // Page bodies
@@ -481,6 +451,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         if (i == 1 && _ctrl.permissionDenied) _deniedHint(context),
         if (i == 3) _preferences(context),
         if (i == 4) _importBody(context),
+        _secondaryActions(context, i),
       ],
     );
   }
@@ -624,80 +595,148 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     );
   }
 
-  /// Bottom action section in splash green, sized to its content so one CTA
-  /// does not sit in a third of the screen of empty green. Its height animates
-  /// when the action list changes, so the body above glides instead of jumping.
+  /// Bottom navigation bar in splash green. Welcome shows the full Get Started
+  /// pill; step pages tighten it into round back and forward arrow buttons.
   Widget _controls(BuildContext context) {
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final palette = OnboardingPalette.of(context);
-    final content = Padding(
-      padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + bottomInset),
-      child: Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: _ctas(context)),
-      ),
-    );
-    return _AnimatedPanelHeight(
-      duration: motionDuration(context, const Duration(milliseconds: 280)),
-      panelKey: const Key('onboarding-cta-panel'),
-      color: palette.panel,
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(_ctrl.isFirstPage ? 40 : Burrow.shapeXl),
-      ),
-      child: content,
+    final primary = _primaryAction();
+    return _BottomControls(
+      isWelcome: _ctrl.isFirstPage,
+      primaryLabel: primary.label,
+      onPrimary: primary.onTap,
+      onBack: _ctrl.goBack,
     );
   }
 
-  /// A single white pill with a label and forward arrow. The whole pill is
-  /// tappable; its radius shortens briefly while pressed.
-  Widget _getStartedButton(BuildContext context, VoidCallback onTap) {
-    final palette = OnboardingPalette.of(context);
-    return Semantics(
-      button: true,
-      label: 'Get started',
-      child: Tooltip(
-        message: 'Get started',
-        excludeFromSemantics: true,
-        child: SizedBox(
-          height: 56,
-          child: _PressPill(
-            onTap: onTap,
-            color: palette.filledCta,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Flexible(
-                  child: Text(
-                    'Get Started',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: palette.filledCtaInk,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Icon(
-                  Icons.arrow_forward,
-                  color: palette.filledCtaInk,
-                  size: 22,
-                ),
-              ],
-            ),
-          ),
+  /// The current page's primary action. The bottom bar arrow runs it, and its
+  /// label is used for the arrow's tooltip and semantics.
+  ({String label, VoidCallback onTap}) _primaryAction() {
+    return switch (_ctrl.currentPageIndex) {
+      0 => (
+        label: 'Get Started',
+        onTap: () {
+          _ctrl.nextPage();
+        },
+      ),
+      1 =>
+        _ctrl.permissionGranted
+            ? (
+                label: 'Continue',
+                onTap: () {
+                  _ctrl.nextPage();
+                },
+              )
+            : (
+                label: 'Find my books',
+                onTap: () {
+                  _analytics.permissionGranted();
+                  _ctrl.grantAndProceed();
+                },
+              ),
+      2 => switch (_ctrl.scanStatus) {
+        ScanStatus.running => (
+          label: 'Browse library',
+          onTap: () {
+            _ctrl.handOffScanToLibrary();
+            _finishOnce();
+          },
         ),
+        ScanStatus.done || ScanStatus.error => (
+          label: 'Continue',
+          onTap: () {
+            _ctrl.nextPage();
+          },
+        ),
+        ScanStatus.none => (
+          label: 'Scan documents',
+          onTap: () {
+            _ctrl.startDeviceScan();
+          },
+        ),
+      },
+      3 => (
+        label: 'Next',
+        onTap: () {
+          _ctrl.nextPage();
+        },
       ),
+      4 => switch (_ctrl.scanStatus) {
+        ScanStatus.running => (
+          label: 'Browse library',
+          onTap: () {
+            _ctrl.handOffScanToLibrary();
+            // Scan callbacks can concurrently fire _finishOnce(); guard the
+            // CTA the same way so onDone navigation never runs twice.
+            _finishOnce();
+          },
+        ),
+        ScanStatus.done ||
+        ScanStatus.error => (label: 'Open your burrow', onTap: _finish),
+        ScanStatus.none => (
+          label: 'Add your first book',
+          onTap: () async {
+            // Pick-file is not a scan: import, open the first book and
+            // leave onboarding immediately.
+            final opened = await _ctrl.pickAndImport();
+            if (opened != null) _finishOnce(openBook: opened);
+          },
+        ),
+      },
+      _ => (label: 'Open your burrow', onTap: _finish),
+    };
+  }
+
+  Widget _secondaryActions(BuildContext context, int i) {
+    final palette = OnboardingPalette.of(context);
+    final actions = switch (i) {
+      1 => <Widget>[
+        _fileFolderGroup(context),
+        const SizedBox(height: 4),
+        _bodyTextButton(context, 'set up later', _finish),
+      ],
+      2 =>
+        _ctrl.scanStatus == ScanStatus.running
+            ? <Widget>[_statusNote(palette, 'Scanning…')]
+            : <Widget>[],
+      4 => switch (_ctrl.scanStatus) {
+        ScanStatus.running => <Widget>[_statusNote(palette, 'Scanning…')],
+        ScanStatus.none => <Widget>[
+          const SizedBox(height: 4),
+          _bodyTextButton(context, 'Open your burrow', _finish),
+        ],
+        _ => <Widget>[],
+      },
+      _ => <Widget>[],
+    };
+    if (actions.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Column(mainAxisSize: MainAxisSize.min, children: actions),
     );
   }
 
-  /// Actions span the panel gutters. Kept as named wrappers so the CTA list
-  /// stays readable; both are identity today.
-  Widget _single(Widget cta) => cta;
+  Widget _statusNote(OnboardingPalette palette, String text) {
+    return Text(
+      text,
+      style: TextStyle(fontSize: 14, color: palette.muted, height: 1.4),
+    );
+  }
 
-  /// A connected button group uses the same full width as a lone action.
-  Widget _group(Widget cta) => cta;
+  Widget _bodyTextButton(
+    BuildContext context,
+    String label,
+    VoidCallback? onTap,
+  ) {
+    final palette = OnboardingPalette.of(context);
+    return TextButton(
+      onPressed: onTap,
+      style: TextButton.styleFrom(
+        minimumSize: const Size.fromHeight(ExpressiveButtons.smallHeight),
+        foregroundColor: palette.accent,
+        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      ),
+      child: Text(label),
+    );
+  }
 
   Future<void> _openFile() async {
     final opened = await _ctrl.pickAndImport();
@@ -737,8 +776,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   minimumSize: const Size.fromHeight(
                     ExpressiveButtons.mediumHeight,
                   ),
-                  backgroundColor: palette.filledCta,
-                  foregroundColor: palette.filledCtaInk,
+                  backgroundColor: palette.accent,
+                  foregroundColor: palette.onAccent,
                   textStyle: labelStyle,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                 ).copyWith(
@@ -766,8 +805,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   minimumSize: const Size.fromHeight(
                     ExpressiveButtons.mediumHeight,
                   ),
-                  backgroundColor: palette.tonalCta,
-                  foregroundColor: palette.tonalCtaInk,
+                  backgroundColor: palette.accent.withValues(alpha: 0.14),
+                  foregroundColor: palette.accent,
                   textStyle: labelStyle,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                 ).copyWith(
@@ -782,110 +821,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         ),
       ],
     );
-  }
-
-  List<Widget> _ctas(BuildContext context) {
-    return switch (_ctrl.currentPageIndex) {
-      0 => [
-        _single(
-          _getStartedButton(context, () {
-            _ctrl.nextPage();
-          }),
-        ),
-      ],
-      1 => [
-        _single(
-          _ctrl.permissionGranted
-              ? buildCta(context, 'Continue', () {
-                  _ctrl.nextPage();
-                })
-              : buildCta(context, 'Find my books', () {
-                  _analytics.permissionGranted();
-                  _ctrl.grantAndProceed();
-                }),
-        ),
-        const SizedBox(height: 10),
-        _group(_fileFolderGroup(context)),
-        const SizedBox(height: 4),
-        _single(
-          buildCta(context, 'set up later', _finish, variant: CtaVariant.text),
-        ),
-      ],
-      2 => switch (_ctrl.scanStatus) {
-        ScanStatus.running => [
-          _single(
-            buildCta(context, 'Browse library', () {
-              _ctrl.handOffScanToLibrary();
-              _finishOnce();
-            }),
-          ),
-          const SizedBox(height: 6),
-          _single(
-            buildCta(context, 'Scanning…', null, variant: CtaVariant.text),
-          ),
-        ],
-        ScanStatus.done || ScanStatus.error => [
-          _single(
-            buildCta(context, 'Continue', () {
-              _ctrl.nextPage();
-            }),
-          ),
-        ],
-        ScanStatus.none => [
-          _single(
-            buildCta(context, 'Scan documents', () {
-              _ctrl.startDeviceScan();
-            }),
-          ),
-        ],
-      },
-      3 => [
-        _single(
-          buildCta(context, 'Next', () {
-            _ctrl.nextPage();
-          }),
-        ),
-      ],
-      4 => switch (_ctrl.scanStatus) {
-        ScanStatus.running => [
-          _single(
-            buildCta(context, 'Browse library', () {
-              _ctrl.handOffScanToLibrary();
-              // Scan callbacks can concurrently fire _finishOnce(); guard the
-              // CTA the same way so onDone navigation never runs twice.
-              _finishOnce();
-            }),
-          ),
-          const SizedBox(height: 6),
-          _single(
-            buildCta(context, 'Scanning…', null, variant: CtaVariant.text),
-          ),
-        ],
-        ScanStatus.done || ScanStatus.error => [
-          _single(buildCta(context, 'Open your burrow', _finish)),
-        ],
-        ScanStatus.none => [
-          _single(
-            buildCta(context, 'Add your first book', () async {
-              // Pick-file is not a scan: import, open the first book and
-              // leave onboarding immediately.
-              final opened = await _ctrl.pickAndImport();
-              if (opened != null) _finishOnce(openBook: opened);
-            }),
-          ),
-          const SizedBox(height: 6),
-          _single(
-            buildCta(
-              context,
-              'Open your burrow',
-              _finish,
-              variant: CtaVariant.text,
-            ),
-          ),
-        ],
-      },
-      _ => [_single(buildCta(context, 'Open your burrow', _finish))],
-    };
   }
 }
 
@@ -939,262 +874,193 @@ class _PressPillState extends State<_PressPill> {
   }
 }
 
-/// Animates its child's height between the old and new content heights.
-///
-/// AnimatedSize cannot be used here: the child is rebuilt with different CTA
-/// content on every step, and its measured size jumps in a single frame. This
-/// measures the child after each build and tweens between the two heights.
-class _AnimatedPanelHeight extends StatefulWidget {
-  const _AnimatedPanelHeight({
-    required this.duration,
-    required this.child,
-    required this.color,
-    required this.borderRadius,
-    this.panelKey,
+/// The persistent green bottom bar. On the welcome page it holds the full
+/// Get Started pill; when onboarding moves to a step, the pill tightens into
+/// the round forward arrow on the right while a round back arrow fades in on
+/// the left. The sheet also tightens its corner radius and vertical padding.
+class _BottomControls extends StatefulWidget {
+  const _BottomControls({
+    required this.isWelcome,
+    required this.primaryLabel,
+    required this.onPrimary,
+    required this.onBack,
   });
 
-  final Duration duration;
-  final Widget child;
-  final Color color;
-  final BorderRadius borderRadius;
-  final Key? panelKey;
+  final bool isWelcome;
+  final String primaryLabel;
+  final VoidCallback onPrimary;
+  final VoidCallback onBack;
 
   @override
-  State<_AnimatedPanelHeight> createState() => _AnimatedPanelHeightState();
+  State<_BottomControls> createState() => _BottomControlsState();
 }
 
-class _AnimatedPanelHeightState extends State<_AnimatedPanelHeight>
-    with TickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
+class _BottomControlsState extends State<_BottomControls>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _morph = AnimationController(
     vsync: this,
-    duration: widget.duration,
+    duration: const Duration(milliseconds: 280),
+    value: widget.isWelcome ? 0 : 1,
   );
-
-  /// Drives the cross-fade between the outgoing and incoming CTA content while
-  /// the sheet changes height. Keeping it separate lets the fade start on the
-  /// same frame the new height animation starts, after measurement.
-  late final AnimationController _fade = AnimationController(
-    vsync: this,
-    duration: widget.duration,
-  );
-
-  late final Listenable _animations = Listenable.merge([_controller, _fade]);
-
-  final GlobalKey _childKey = GlobalKey();
-  double? _height;
-  double _from = 0;
-  double _to = 0;
-  int _measureGeneration = 0;
-  double _maxHeight = double.infinity;
-  Widget? _outgoingChild;
-  late BorderRadius _fromRadius;
-  late BorderRadius _toRadius;
-
-  BorderRadius get _currentRadius =>
-      BorderRadius.lerp(
-        _fromRadius,
-        _toRadius,
-        Curves.easeInOutCubic.transform(_controller.value),
-      ) ??
-      widget.borderRadius;
 
   @override
-  void initState() {
-    super.initState();
-    _fromRadius = widget.borderRadius;
-    _toRadius = widget.borderRadius;
-    _fade.addStatusListener(_onFadeStatus);
-    _measureForTransition();
-  }
-
-  void _onFadeStatus(AnimationStatus status) {
-    if (status == AnimationStatus.completed && _outgoingChild != null) {
-      setState(() => _outgoingChild = null);
-    }
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _morph.duration = motionDuration(
+      context,
+      const Duration(milliseconds: 280),
+    );
   }
 
   @override
-  void didUpdateWidget(covariant _AnimatedPanelHeight oldWidget) {
+  void didUpdateWidget(covariant _BottomControls oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _controller.duration = widget.duration;
-    _fade.duration = widget.duration;
-    if (widget.borderRadius != oldWidget.borderRadius) {
-      _fromRadius = _currentRadius;
-      _toRadius = widget.borderRadius;
-    }
-    if (!identical(oldWidget.child, widget.child)) {
-      if (widget.duration == Duration.zero || _height == null) {
-        _outgoingChild = null;
-        _fade.value = 0;
+    if (widget.isWelcome != oldWidget.isWelcome) {
+      final target = widget.isWelcome ? 0.0 : 1.0;
+      if (_morph.duration == Duration.zero) {
+        _morph.value = target;
       } else {
-        _outgoingChild = oldWidget.child;
-        _fade
-          ..stop()
-          ..value = 0;
+        _morph.animateTo(target, curve: Curves.easeInOutCubic);
       }
     }
-    _measureForTransition();
   }
-
-  /// The CTA content crossfades inside an AnimatedSwitcher, so its natural
-  /// height changes over the switch. Keep measuring for a little longer than
-  /// the switch duration so both directions (forward and back) are caught.
-  void _measureForTransition() {
-    final generation = ++_measureGeneration;
-    var frames = 0;
-    void tick() {
-      if (!mounted || generation != _measureGeneration || frames++ > 30) return;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || generation != _measureGeneration) return;
-        _applyMeasuredHeight();
-        tick();
-      });
-    }
-
-    tick();
-  }
-
-  void _applyMeasuredHeight() {
-    final size = _childKey.currentContext?.size;
-    if (size == null) return;
-    final target = size.height.clamp(0.0, _maxHeight);
-    if (_height == null) {
-      setState(() {
-        _height = target;
-        _from = target;
-        _to = target;
-      });
-      return;
-    }
-    if ((target - _to).abs() < 0.5) {
-      if (_outgoingChild != null && !_fade.isAnimating) {
-        _fade.forward();
-      }
-      return;
-    }
-    setState(() {
-      _from = _currentHeight;
-      _to = target;
-      _controller
-        ..reset()
-        ..forward();
-    });
-    if (_outgoingChild != null && !_fade.isAnimating) {
-      _fade.forward();
-    }
-  }
-
-  double get _currentHeight =>
-      _from +
-      (_to - _from) * Curves.easeInOutCubic.transform(_controller.value);
 
   @override
   void dispose() {
-    _controller.dispose();
-    _fade.dispose();
+    _morph.dispose();
     super.dispose();
   }
 
+  static double _lerp(double a, double b, double t) => a + (b - a) * t;
+
   @override
   Widget build(BuildContext context) {
-    final height = _height;
-    // An offstage, unconstrained copy is used only to measure the natural
-    // height. The real child keeps tight constraints so it never overflows.
-    final measurer = LayoutBuilder(
-      builder: (context, constraints) {
-        _maxHeight = constraints.maxHeight;
-        return Offstage(
-          child: ExcludeSemantics(
-            child: TickerMode(
-              enabled: false,
-              child: UnconstrainedBox(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: constraints.maxWidth),
-                  child: SingleChildScrollView(
-                    physics: const NeverScrollableScrollPhysics(),
-                    child: KeyedSubtree(key: _childKey, child: widget.child),
-                  ),
-                ),
+    final palette = OnboardingPalette.of(context);
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    return AnimatedBuilder(
+      animation: _morph,
+      builder: (context, _) {
+        final t = Curves.easeInOutCubic.transform(_morph.value);
+        final vertical = _lerp(24, 16, t);
+        final radius = _lerp(40, Burrow.shapeXl, t);
+        final labelFactor = (1 - (t / 0.65)).clamp(0.0, 1.0);
+        final backProgress = ((t - 0.2) / 0.8).clamp(0.0, 1.0);
+        final backOpacity = Curves.easeOut.transform(backProgress);
+        return ClipRRect(
+          key: const Key('onboarding-cta-panel'),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
+          child: ColoredBox(
+            color: palette.panel,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                24,
+                vertical,
+                24,
+                vertical + bottomInset,
+              ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  const diameter = 56.0;
+                  final pillWidth = _lerp(constraints.maxWidth, diameter, t);
+                  final forward = _PressPill(
+                    onTap: widget.onPrimary,
+                    color: palette.filledCta,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (labelFactor > 0)
+                          ClipRect(
+                            child: Align(
+                              widthFactor: labelFactor,
+                              child: Opacity(
+                                opacity: labelFactor,
+                                child: Text(
+                                  'Get Started',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: palette.filledCtaInk,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (labelFactor > 0) SizedBox(width: 10 * labelFactor),
+                        Icon(
+                          Icons.arrow_forward,
+                          color: palette.filledCtaInk,
+                          size: 22,
+                        ),
+                      ],
+                    ),
+                  );
+                  return SizedBox(
+                    height: diameter,
+                    child: Stack(
+                      children: [
+                        if (t > 0.001)
+                          Positioned(
+                            left: 0,
+                            top: 0,
+                            width: diameter,
+                            height: diameter,
+                            child: IgnorePointer(
+                              ignoring: t < 0.5,
+                              child: Opacity(
+                                opacity: backOpacity,
+                                child: Transform.scale(
+                                  scale: _lerp(0.85, 1, backOpacity),
+                                  child: Semantics(
+                                    button: true,
+                                    label: 'Back',
+                                    child: Tooltip(
+                                      message: 'Back',
+                                      excludeFromSemantics: true,
+                                      child: _PressPill(
+                                        onTap: widget.onBack,
+                                        color: palette.filledCta,
+                                        child: Icon(
+                                          Icons.arrow_back_rounded,
+                                          color: palette.filledCtaInk,
+                                          size: 22,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        Positioned(
+                          right: 0,
+                          top: 0,
+                          width: pillWidth,
+                          height: diameter,
+                          child: IgnorePointer(
+                            ignoring: _morph.isAnimating,
+                            child: Semantics(
+                              button: true,
+                              label: widget.primaryLabel,
+                              child: Tooltip(
+                                message: widget.primaryLabel,
+                                excludeFromSemantics: true,
+                                child: forward,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ),
           ),
         );
       },
-    );
-    if (height == null || widget.duration == Duration.zero) {
-      return Stack(
-        children: [
-          measurer,
-          ClipRRect(
-            borderRadius: widget.borderRadius,
-            child: ColoredBox(
-              color: widget.color,
-              child: KeyedSubtree(key: widget.panelKey, child: widget.child),
-            ),
-          ),
-        ],
-      );
-    }
-    return Stack(
-      children: [
-        measurer,
-        AnimatedBuilder(
-          animation: _animations,
-          builder: (context, _) {
-            final t = Curves.easeInOutCubic.transform(_controller.value);
-            final current = _from + (_to - _from) * t;
-            final fade = Curves.easeInOutCubic.transform(_fade.value);
-            final outgoing = _outgoingChild;
-            Widget content = widget.child;
-            if (outgoing != null) {
-              content = Stack(
-                fit: StackFit.passthrough,
-                alignment: Alignment.topCenter,
-                children: [
-                  Opacity(
-                    opacity: fade.clamp(0.0, 1.0),
-                    child: IgnorePointer(
-                      ignoring: _fade.isAnimating,
-                      child: widget.child,
-                    ),
-                  ),
-                  Opacity(
-                    opacity: (1 - fade).clamp(0.0, 1.0),
-                    child: ExcludeSemantics(
-                      child: IgnorePointer(child: outgoing),
-                    ),
-                  ),
-                ],
-              );
-            }
-            final radius =
-                BorderRadius.lerp(_fromRadius, _toRadius, t) ??
-                widget.borderRadius;
-            return ClipRect(
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                heightFactor: 1,
-                child: ClipRRect(
-                  borderRadius: radius,
-                  child: ColoredBox(
-                    color: widget.color,
-                    child: SizedBox(
-                      key: widget.panelKey,
-                      height: current,
-                      child: OverflowBox(
-                        alignment: Alignment.topCenter,
-                        minHeight: 0,
-                        maxHeight: double.infinity,
-                        child: content,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ],
     );
   }
 }
