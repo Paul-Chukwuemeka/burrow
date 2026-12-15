@@ -271,6 +271,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     ? landscapeWidth
                     : landscapeHeight)
               : shapeSize;
+          final badgeOverflow = artSize * (outerScale - 1) / 2;
           final titleAlignment = tablet
               ? CrossAxisAlignment.center
               : CrossAxisAlignment.start;
@@ -359,7 +360,17 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [title, const SizedBox(height: 32), art],
+                    children: [
+                      title,
+                      SizedBox(
+                        // The outer mint cookie overflows the hero box by
+                        // (outerScale - 1) / 2 on each side, so reserve that
+                        // overflow plus a visible gap below the title.
+                        height: badgeOverflow + 24,
+                      ),
+                      art,
+                      SizedBox(height: badgeOverflow),
+                    ],
                   ),
                 ),
               ),
