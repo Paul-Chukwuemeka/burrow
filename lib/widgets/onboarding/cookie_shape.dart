@@ -47,6 +47,54 @@ class CookiePainter extends CustomPainter {
       oldDelegate.radii != radii || oldDelegate.color != color;
 }
 
+/// Long-lived animation state for the onboarding shape.
+///
+/// Held by the onboarding screen (not by the shape widget) so the rotation,
+/// breathing and morph controllers survive the page AnimatedSwitcher disposing
+/// and recreating its children.
+class CookieMotion {
+  CookieMotion(this.vsync)
+    : rotation = AnimationController(
+        vsync: vsync,
+        duration: const Duration(seconds: 24),
+      )..repeat(),
+      breathe = AnimationController(
+        vsync: vsync,
+        duration: const Duration(seconds: 3),
+      )..repeat(reverse: true),
+      morph = AnimationController(
+        vsync: vsync,
+        duration: const Duration(milliseconds: 500),
+      );
+
+  final TickerProvider vsync;
+  final AnimationController rotation;
+  final AnimationController breathe;
+  final AnimationController morph;
+
+  ShapeRadii displayed = cookieRadii();
+  ShapeRadii from = cookieRadii();
+  ShapeRadii target = cookieRadii();
+
+  void morphTo(ShapeRadii next) {
+    if (next == target) return;
+    from = displayed;
+    target = next;
+    morph
+      ..reset()
+      ..forward();
+  }
+
+  ShapeRadii currentRadii() =>
+      from.lerpTo(target, Curves.easeInOutCubic.transform(morph.value));
+
+  void dispose() {
+    rotation.dispose();
+    breathe.dispose();
+    morph.dispose();
+  }
+}
+
 /// A slowly rotating, softly breathing onboarding shape with a centred
 /// book icon. Only the shape rotates; the icon stays upright and pulses.
 class AnimatedCookie extends StatefulWidget {
@@ -56,6 +104,7 @@ class AnimatedCookie extends StatefulWidget {
     required this.icon,
     this.size = 240,
     this.iconKey,
+    this.motion,
   });
 
   final ShapeRadii radii;
@@ -65,20 +114,32 @@ class AnimatedCookie extends StatefulWidget {
   /// Change this to crossfade the icon when the page changes.
   final Object? iconKey;
 
+  /// Optional long-lived controllers. When supplied, they are not disposed by
+  /// this widget, so rotation survives page changes.
+  final CookieMotion? motion;
+
   @override
   State<AnimatedCookie> createState() => _AnimatedCookieState();
 }
 
 class _AnimatedCookieState extends State<AnimatedCookie>
     with TickerProviderStateMixin {
-  late final AnimationController _rotation = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 24),
-  )..repeat();
-  late final AnimationController _breathe = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 3),
-  )..repeat(reverse: true);
+  late final AnimationController _rotation =
+      widget.motion?.rotation ??
+            AnimationController(
+              vsync: this,
+              duration: const Duration(seconds: 24),
+            )
+        ..repeat();
+  late final AnimationController _breathe =
+      widget.motion?.breathe ??
+            AnimationController(
+              vsync: this,
+              duration: const Duration(seconds: 3),
+            )
+        ..repeat(reverse: true);
+
+  bool get _ownsControllers => widget.motion == null;
 
   @override
   void didChangeDependencies() {
@@ -97,8 +158,10 @@ class _AnimatedCookieState extends State<AnimatedCookie>
 
   @override
   void dispose() {
-    _rotation.dispose();
-    _breathe.dispose();
+    if (_ownsControllers) {
+      _rotation.dispose();
+      _breathe.dispose();
+    }
     super.dispose();
   }
 
@@ -188,11 +251,16 @@ class AnimatedShapeMorph extends StatefulWidget {
     required this.radii,
     required this.icon,
     required this.size,
+    this.motion,
   });
 
   final ShapeRadii radii;
   final Widget icon;
   final double size;
+
+  /// Long-lived controllers supplied by the onboarding screen. When omitted
+  /// this widget owns its own, which is fine for isolated previews/tests.
+  final CookieMotion? motion;
 
   @override
   State<AnimatedShapeMorph> createState() => _AnimatedShapeMorphState();
@@ -202,10 +270,12 @@ class _AnimatedShapeMorphState extends State<AnimatedShapeMorph>
     with SingleTickerProviderStateMixin {
   static const Duration _morphDuration = Duration(milliseconds: 500);
 
-  late final AnimationController _morph = AnimationController(
+  late final AnimationController _ownedMorph = AnimationController(
     vsync: this,
     duration: _morphDuration,
   );
+  AnimationController get _morph => widget.motion?.morph ?? _ownedMorph;
+  bool get _ownsMorph => widget.motion == null;
 
   /// The last target. Used to detect a new page in didUpdateWidget.
   late ShapeRadii _target = widget.radii;
@@ -220,6 +290,12 @@ class _AnimatedShapeMorphState extends State<AnimatedShapeMorph>
   void initState() {
     super.initState();
     _morph.addListener(_onMorphTick);
+    final motion = widget.motion;
+    if (motion != null) {
+      _from = motion.from;
+      _target = motion.target;
+      _displayed = motion.displayed;
+    }
   }
 
   void _onMorphTick() {
@@ -229,6 +305,7 @@ class _AnimatedShapeMorphState extends State<AnimatedShapeMorph>
     );
     if (next != _displayed) {
       setState(() => _displayed = next);
+      widget.motion?.displayed = next;
     }
   }
 
@@ -240,6 +317,11 @@ class _AnimatedShapeMorphState extends State<AnimatedShapeMorph>
     // page's shape, so a mid-morph interruption is seamless.
     _from = _displayed;
     _target = widget.radii;
+    final motion = widget.motion;
+    if (motion != null) {
+      motion.from = _from;
+      motion.target = _target;
+    }
     _morph
       ..reset()
       ..forward();
@@ -253,9 +335,8 @@ class _AnimatedShapeMorphState extends State<AnimatedShapeMorph>
 
   @override
   void dispose() {
-    _morph
-      ..removeListener(_onMorphTick)
-      ..dispose();
+    _morph.removeListener(_onMorphTick);
+    if (_ownsMorph) _morph.dispose();
     super.dispose();
   }
 
@@ -267,6 +348,7 @@ class _AnimatedShapeMorphState extends State<AnimatedShapeMorph>
       // AnimatedCookie crossfades the icon over the same 500ms.
       iconKey: ValueKey<Widget>(widget.icon),
       size: widget.size,
+      motion: widget.motion,
     );
   }
 }
