@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
-import '../theme/motion.dart';
+import 'package:flutter/physics.dart';
 
 import '../models/book.dart';
 import '../theme/burrow_tokens.dart';
+import '../theme/motion.dart';
+import '../theme/selection_springs.dart';
 import '../utils/book_title.dart';
 import 'book_cover.dart';
 import 'book_grid.dart';
 import 'linear_progress_indicator.dart';
 
 /// Grid card for a single book. Mirrors the library screen's `_BookTile`.
-class BookCard extends StatelessWidget {
+class BookCard extends StatefulWidget {
   const BookCard({
     super.key,
     required this.book,
@@ -17,51 +19,117 @@ class BookCard extends StatelessWidget {
     this.onLongPress,
     this.subtitle,
     this.selected = false,
+    this.selecting = false,
   });
 
   final Book book;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
 
-  /// Whether the card shows the multi-select checkbox overlay.
+  /// Whether this card is part of the current multi-select set.
   final bool selected;
+
+  /// Whether multi-select mode is active, so unselected cards show the scrim
+  /// and outlined selection ring.
+  final bool selecting;
 
   /// Optional override for the text below the title (e.g. "#3" for series).
   final String? subtitle;
 
   @override
+  State<BookCard> createState() => _BookCardState();
+}
+
+class _BookCardState extends State<BookCard> {
+  @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final book = widget.book;
     return MergeSemantics(
       child: Semantics(
         button: true,
+        selected: widget.selected,
         label:
             '${book.displayTitle}${book.author.isEmpty ? '' : ' by ${book.author}'}. '
             '${book.format.name.toUpperCase()}. ${book.progressSemantics}',
-        hint: 'Double tap to read; long press for options',
+        hint: widget.selecting
+            ? 'Double tap to toggle selection'
+            : 'Double tap to read; long press for options',
         excludeSemantics: true,
-        child: PressableScale(
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              onTap: onTap,
-              onLongPress: onLongPress,
-              borderRadius: Burrow.r(Burrow.shapeMd),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AspectRatio(
-                    aspectRatio: Burrow.coverAspectRatio,
-                    child: _CoverArea(
-                      book: book,
-                      selected: selected,
-                      subtitle: subtitle,
-                    ),
+        child: SpringValue(
+          value: widget.selected ? 1 : 0,
+          spring: SelectionSprings.selection,
+          builder: (context, t) {
+            final scale = 1 - 0.06 * t;
+            final radius = 20 + 8 * t;
+            final showScrim = widget.selecting && !widget.selected;
+            final showBadge = widget.selected || widget.selecting;
+            final ringColor = Theme.of(context).brightness == Brightness.dark
+                ? scheme.onSurface
+                : scheme.surface;
+            return AnimatedScale(
+              scale: scale,
+              duration: Duration.zero,
+              child: CustomPaint(
+                foregroundPainter: widget.selected
+                    ? _SelectionOutlinePainter(
+                        color: scheme.primary,
+                        radius: radius + 4.5,
+                      )
+                    : null,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(radius),
+                  child: Stack(
+                    children: [
+                      PressableScale(
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: InkWell(
+                            onTap: widget.onTap,
+                            onLongPress: widget.onLongPress,
+                            borderRadius: BorderRadius.circular(radius),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                AspectRatio(
+                                  aspectRatio: Burrow.coverAspectRatio,
+                                  child: _CoverArea(
+                                    book: book,
+                                    subtitle: widget.subtitle,
+                                    borderRadius: radius,
+                                  ),
+                                ),
+                                _BookCaption(book: book),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (showScrim)
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: ColoredBox(
+                              color: scheme.scrim.withValues(alpha: 0.55),
+                            ),
+                          ),
+                        ),
+                      if (showBadge)
+                        Positioned(
+                          top: 8,
+                          left: 8,
+                          child: IgnorePointer(
+                            child: _SelectionBadge(
+                              selected: widget.selected,
+                              ringColor: ringColor,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                  _BookCaption(book: book),
-                ],
+                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
@@ -69,25 +137,36 @@ class BookCard extends StatelessWidget {
 }
 
 /// Horizontal list row for a single book. Used in list layout mode.
-class BookListCard extends StatelessWidget {
+class BookListCard extends StatefulWidget {
   const BookListCard({
     super.key,
     required this.book,
     required this.onTap,
     this.onLongPress,
     this.selected = false,
+    this.selecting = false,
   });
 
   final Book book;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
 
-  /// Whether the card shows the multi-select checkbox overlay.
+  /// Whether this row is part of the current multi-select set.
   final bool selected;
 
+  /// Whether multi-select mode is active, so unselected rows show the
+  /// outlined ring.
+  final bool selecting;
+
+  @override
+  State<BookListCard> createState() => _BookListCardState();
+}
+
+class _BookListCardState extends State<BookListCard> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final book = widget.book;
     final titleStyle = Theme.of(context).textTheme.bodyMedium?.copyWith(
       fontWeight: FontWeight.w700,
       fontSize: 14,
@@ -100,99 +179,116 @@ class BookListCard extends StatelessWidget {
     );
 
     final formatLabel = book.format.name.toUpperCase();
-    // The card surface is surfaceContainerHighest, so a track of the same
-    // colour is invisible. outlineVariant follows the theme in light, dark
-    // and OLED, keeping the unfilled part of the bar visible in every mode.
     final trackColor = scheme.outlineVariant;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Semantics(
         button: true,
+        selected: widget.selected,
         label:
             '${book.displayTitle}${book.author.isEmpty ? '' : ' by ${book.author}'}. ${book.progressSemantics}',
-        hint: 'Double tap to read; long press for options',
+        hint: widget.selecting
+            ? 'Double tap to toggle selection'
+            : 'Double tap to read; long press for options',
         excludeSemantics: true,
-        child: PressableScale(
-          child: DecoratedBox(
-            decoration: BoxDecoration(borderRadius: Burrow.r(Burrow.shapeMd)),
-            child: Material(
-              color: scheme.surfaceContainerHighest,
-              shape: RoundedSuperellipseBorder(
-                borderRadius: Burrow.r(Burrow.shapeMd),
-              ),
-              clipBehavior: Clip.hardEdge,
-              child: InkWell(
-                onTap: onTap,
-                onLongPress: onLongPress,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 8,
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        width: 88,
-                        height: 132,
-                        child: _CoverArea(
-                          book: book,
-                          showProgress: false,
-                          selected: selected,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 132),
-                          child: Stack(
-                            children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    book.displayTitle,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: titleStyle,
-                                  ),
-                                  const SizedBox(height: 2),
-                                  if (book.author.isNotEmpty)
-                                    Text(
-                                      book.author,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: metaStyle,
-                                    ),
-                                  const SizedBox(height: 3),
-                                  Text(formatLabel, style: metaStyle),
-                                ],
-                              ),
-                              if (book.showProgress)
-                                Positioned(
-                                  bottom: 26,
-                                  left: 0,
-                                  right: 0,
-                                  child: BurrowLinearProgressIndicator(
-                                    value: book.progress,
-                                    trackColor: trackColor,
-                                    color: scheme.primary,
-                                    height: 8,
-                                    waveAmplitude: 0,
-                                  ),
-                                ),
-                            ],
+        child: SpringValue(
+          value: widget.selected ? 1 : 0,
+          spring: SelectionSprings.selection,
+          builder: (context, t) {
+            final radius = 20 + 8 * t;
+            final background = Color.lerp(
+              scheme.surfaceContainer,
+              scheme.secondaryContainer,
+              t.clamp(0.0, 1.0),
+            )!;
+            final showBadge = widget.selected || widget.selecting;
+            return PressableScale(
+              child: Material(
+                color: background,
+                shape: RoundedSuperellipseBorder(
+                  borderRadius: BorderRadius.circular(radius),
+                ),
+                clipBehavior: Clip.hardEdge,
+                child: InkWell(
+                  onTap: widget.onTap,
+                  onLongPress: widget.onLongPress,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: 88,
+                          height: 132,
+                          child: _CoverArea(
+                            book: book,
+                            showProgress: false,
+                            borderRadius: 16,
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 132),
+                            child: Stack(
+                              children: [
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      book.displayTitle,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: titleStyle,
+                                    ),
+                                    const SizedBox(height: 2),
+                                    if (book.author.isNotEmpty)
+                                      Text(
+                                        book.author,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: metaStyle,
+                                      ),
+                                    const SizedBox(height: 3),
+                                    Text(formatLabel, style: metaStyle),
+                                  ],
+                                ),
+                                if (book.showProgress)
+                                  Positioned(
+                                    bottom: 26,
+                                    left: 0,
+                                    right: 0,
+                                    child: BurrowLinearProgressIndicator(
+                                      value: book.progress,
+                                      trackColor: trackColor,
+                                      color: scheme.primary,
+                                      height: 8,
+                                      waveAmplitude: 0,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (showBadge) ...[
+                          const SizedBox(width: 8),
+                          _SelectionBadge(
+                            selected: widget.selected,
+                            ringColor: scheme.outline,
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
@@ -284,14 +380,14 @@ class _CoverArea extends StatelessWidget {
   const _CoverArea({
     required this.book,
     this.showProgress = true,
-    this.selected = false,
     this.subtitle,
+    this.borderRadius = 16,
   });
 
   final Book book;
   final bool showProgress;
-  final bool selected;
   final String? subtitle;
+  final double borderRadius;
 
   @override
   Widget build(BuildContext context) {
@@ -303,7 +399,7 @@ class _CoverArea extends StatelessWidget {
       children: [
         Hero(
           tag: 'tile-${book.id}',
-          child: BookCover(book: book, borderRadius: 4),
+          child: BookCover(book: book, borderRadius: borderRadius),
         ),
         if (started && showProgress)
           Positioned(
@@ -321,26 +417,6 @@ class _CoverArea extends StatelessWidget {
                     Colors.black.withValues(alpha: 0.5),
                   ],
                 ),
-              ),
-            ),
-          ),
-        if (selected)
-          Positioned(
-            top: 8,
-            left: 8,
-            child: Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                color: scheme.primaryContainer,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: scheme.onPrimaryContainer.withValues(alpha: 0.35),
-                ),
-              ),
-              child: Icon(
-                Icons.check_box_rounded,
-                size: 18,
-                color: scheme.onPrimaryContainer,
               ),
             ),
           ),
@@ -383,6 +459,138 @@ class _CoverArea extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Runs a [SpringDescription] simulation whenever [value] changes and rebuilds
+/// with the current spring position.
+class SpringValue extends StatefulWidget {
+  const SpringValue({
+    super.key,
+    required this.value,
+    required this.spring,
+    required this.builder,
+  });
+
+  final double value;
+  final SpringDescription spring;
+  final Widget Function(BuildContext context, double value) builder;
+
+  @override
+  State<SpringValue> createState() => _SpringValueState();
+}
+
+class _SpringValueState extends State<SpringValue>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late double _target;
+
+  @override
+  void initState() {
+    super.initState();
+    _target = widget.value;
+    _controller = AnimationController.unbounded(vsync: this)..value = _target;
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed && _controller.value != _target) {
+        _controller.value = _target;
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant SpringValue oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value != oldWidget.value) {
+      _target = widget.value;
+      if (shouldReduceMotion(context)) {
+        _controller.stop();
+        _controller.value = _target;
+      } else {
+        _controller.animateWith(
+          SpringSimulation(
+            widget.spring,
+            _controller.value,
+            _target,
+            _controller.velocity,
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (shouldReduceMotion(context)) {
+      return widget.builder(context, widget.value);
+    }
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) => widget.builder(context, _controller.value),
+    );
+  }
+}
+
+class _SelectionBadge extends StatelessWidget {
+  const _SelectionBadge({required this.selected, required this.ringColor});
+
+  final bool selected;
+  final Color ringColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: 32,
+      height: 32,
+      child: selected
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.primary,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.check_rounded,
+                size: 20,
+                color: scheme.onPrimary,
+              ),
+            )
+          : DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: ringColor, width: 2),
+              ),
+            ),
+    );
+  }
+}
+
+class _SelectionOutlinePainter extends CustomPainter {
+  const _SelectionOutlinePainter({required this.color, required this.radius});
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Rect.fromLTWH(0, 0, size.width, size.height).inflate(4.5);
+    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(radius));
+    canvas.drawRRect(
+      rrect,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _SelectionOutlinePainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.radius != radius;
 }
 
 /// Press-to-scale animation wrapper. Shrinks to 96 % on pointer-down and

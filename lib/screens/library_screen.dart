@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../controllers/book_selection.dart';
 import '../controllers/library_tab_controller.dart';
@@ -1255,75 +1256,214 @@ class _LibraryScreenState extends State<LibraryScreen>
     _selection.selectAll(_visibleBooks.map((b) => b.id));
   }
 
-  /// Contextual action bar shown while books are selected. Reference UX for
-  /// the collection/author/series/smart-group screens (Task 5).
-  ///
-  /// Rendered as a pinned sliver so it stays below the app bar while the
-  /// grid/list scrolls beneath it.
+  void _toggleSelection(String id) {
+    HapticFeedback.selectionClick();
+    _selection.toggle(id);
+  }
+
+  void _enterSelection(String id) {
+    HapticFeedback.selectionClick();
+    _selection.enter(id);
+  }
+
+  void _onBookTap(Book book) {
+    if (_selection.isSelecting) {
+      _toggleSelection(book.id);
+    } else {
+      _openBookInfo(book, heroTag: 'tile-${book.id}');
+    }
+  }
+
+  void _onBookLongPress(Book book) {
+    if (_selection.isSelecting) {
+      _toggleSelection(book.id);
+    } else {
+      _enterSelection(book.id);
+    }
+  }
+
+  /// Contextual top pill shown while books are selected. Rendered as a pinned
+  /// sliver so it stays below the app bar while the grid/list scrolls beneath.
   Widget _selectionBar() {
     final scheme = Theme.of(context).colorScheme;
     return SliverPersistentHeader(
       pinned: true,
       delegate: _PinnedSelectionBarDelegate(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-          child: Material(
-            color: scheme.primaryContainer,
-            shape: const StadiumBorder(),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded),
-                    color: scheme.onPrimaryContainer,
-                    tooltip: 'Clear selection',
-                    onPressed: _selection.clear,
-                  ),
-                  Expanded(
-                    child: Text(
-                      '${_selection.count} selected',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: scheme.onPrimaryContainer,
-                        fontWeight: FontWeight.w700,
-                        fontSize: BurrowType.bodyMedium,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: SizedBox(
+            height: 72,
+            child: Material(
+              color: scheme.primaryContainer,
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  children: [
+                    IconButton.filledTonal(
+                      icon: const Icon(Icons.close_rounded),
+                      tooltip: 'Clear selection',
+                      onPressed: _selection.clear,
+                      constraints: const BoxConstraints(
+                        minWidth: kMinTouchTarget,
+                        minHeight: kMinTouchTarget,
                       ),
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.select_all_rounded),
-                    color: scheme.onPrimaryContainer,
-                    tooltip: 'Select all',
-                    onPressed: _selectAllVisible,
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.collections_bookmark_outlined),
-                    color: scheme.onPrimaryContainer,
-                    tooltip: 'Add to collection',
-                    onPressed: () =>
-                        _showAddBooksToCollectionSheet(_selectedBooks),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.archive_outlined),
-                    color: scheme.onPrimaryContainer,
-                    tooltip: 'Archive',
-                    onPressed: () =>
-                        _archiveBooks(_selectedBooks.map((b) => b.id)),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline_rounded),
-                    color: scheme.onPrimaryContainer,
-                    tooltip: 'Delete',
-                    onPressed: () => _showRemoveBooksSheet(_selectedBooks),
-                  ),
-                ],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: AnimatedSwitcher(
+                        duration: motionDuration(
+                          context,
+                          MotionTokens.standard,
+                        ),
+                        switchInCurve: MotionTokens.effectsCurve,
+                        switchOutCurve: MotionTokens.effectsCurve,
+                        transitionBuilder: (child, animation) => FadeTransition(
+                          opacity: animation,
+                          child: SizeTransition(
+                            sizeFactor: animation,
+                            axis: Axis.horizontal,
+                            child: child,
+                          ),
+                        ),
+                        child: Text(
+                          '${_selection.count} selected',
+                          key: ValueKey(_selection.count),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(color: scheme.onPrimaryContainer),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    IconButton.filledTonal(
+                      icon: const Icon(Icons.select_all_rounded),
+                      tooltip: 'Select all',
+                      onPressed: _selectAllVisible,
+                      constraints: const BoxConstraints(
+                        minWidth: kMinTouchTarget,
+                        minHeight: kMinTouchTarget,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  /// Floating bottom action pill shown while books are selected. Slides up
+  /// from the bottom on enter and slides back down on exit.
+  Widget _selectionToolbar() {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: SafeArea(
+        top: false,
+        child: Center(
+          heightFactor: 1,
+          child: Material(
+            color: scheme.surfaceContainerHigh,
+            elevation: 3,
+            shape: const StadiumBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, kMinTouchTarget),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                      ),
+                      onPressed: () =>
+                          _showAddBooksToCollectionSheet(_selectedBooks),
+                      icon: const Icon(Icons.collections_bookmark_outlined),
+                      label: const Text('Collect'),
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      icon: const Icon(Icons.download_rounded),
+                      tooltip: 'Download',
+                      onPressed: _downloadSelected,
+                      constraints: const BoxConstraints(
+                        minWidth: kMinTouchTarget,
+                        minHeight: kMinTouchTarget,
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.done_all_rounded),
+                      tooltip: 'Mark as read',
+                      onPressed: _markSelectedRead,
+                      constraints: const BoxConstraints(
+                        minWidth: kMinTouchTarget,
+                        minHeight: kMinTouchTarget,
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.archive_outlined),
+                      tooltip: 'Archive',
+                      onPressed: () =>
+                          _archiveBooks(_selectedBooks.map((b) => b.id)),
+                      constraints: const BoxConstraints(
+                        minWidth: kMinTouchTarget,
+                        minHeight: kMinTouchTarget,
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline_rounded),
+                      tooltip: 'Delete',
+                      style: IconButton.styleFrom(
+                        backgroundColor: scheme.errorContainer,
+                        foregroundColor: scheme.onErrorContainer,
+                      ),
+                      onPressed: () => _showRemoveBooksSheet(_selectedBooks),
+                      constraints: const BoxConstraints(
+                        minWidth: kMinTouchTarget,
+                        minHeight: kMinTouchTarget,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _downloadSelected() {
+    if (_selectedBooks.isEmpty) return;
+    _snack('Selected books are already available offline');
+  }
+
+  Future<void> _markSelectedRead() async {
+    final books = _selectedBooks;
+    if (books.isEmpty) return;
+    for (final book in books) {
+      await widget.library.savePosition(
+        id: book.id,
+        chapter: book.lastChapter,
+        offset: book.lastOffset,
+        progress: 1,
+      );
+    }
+    if (!mounted) return;
+    _selection.clear();
+    setState(() {});
+    _snack(
+      books.length == 1
+          ? 'Marked 1 book as read'
+          : 'Marked ${books.length} books as read',
     );
   }
 
@@ -1988,6 +2128,34 @@ class _LibraryScreenState extends State<LibraryScreen>
                       ),
                     ),
                   ),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: AnimatedSwitcher(
+                      duration: motionDuration(
+                        context,
+                        MotionTokens.emphasized,
+                      ),
+                      switchInCurve: MotionTokens.spatialCurve,
+                      switchOutCurve: MotionTokens.spatialCurve,
+                      transitionBuilder: (child, animation) => SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(0, 1),
+                          end: Offset.zero,
+                        ).animate(animation),
+                        child: FadeTransition(opacity: animation, child: child),
+                      ),
+                      child: _selection.isSelecting
+                          ? KeyedSubtree(
+                              key: const ValueKey('selection-toolbar'),
+                              child: _selectionToolbar(),
+                            )
+                          : const SizedBox.shrink(
+                              key: ValueKey('selection-toolbar-hidden'),
+                            ),
+                    ),
+                  ),
                   if (_activeStatus != null)
                     Positioned(
                       left: 0,
@@ -2573,12 +2741,9 @@ class _LibraryScreenState extends State<LibraryScreen>
         final card = BookCard(
           book: book,
           selected: _selection.selectedIds.contains(book.id),
-          onTap: () => _selection.isSelecting
-              ? _selection.toggle(book.id)
-              : _openBookInfo(book, heroTag: 'tile-${book.id}'),
-          onLongPress: () => _selection.isSelecting
-              ? _selection.toggle(book.id)
-              : _selection.enter(book.id),
+          selecting: _selection.isSelecting,
+          onTap: () => _onBookTap(book),
+          onLongPress: () => _onBookLongPress(book),
         );
         if (!missing) return card;
         final scheme = Theme.of(context).colorScheme;
@@ -2614,12 +2779,9 @@ class _LibraryScreenState extends State<LibraryScreen>
         final card = BookListCard(
           book: book,
           selected: _selection.selectedIds.contains(book.id),
-          onTap: () => _selection.isSelecting
-              ? _selection.toggle(book.id)
-              : _openBookInfo(book, heroTag: 'tile-${book.id}'),
-          onLongPress: () => _selection.isSelecting
-              ? _selection.toggle(book.id)
-              : _selection.enter(book.id),
+          selecting: _selection.isSelecting,
+          onTap: () => _onBookTap(book),
+          onLongPress: () => _onBookLongPress(book),
         );
         if (!missing) return card;
         final scheme = Theme.of(context).colorScheme;
@@ -3103,9 +3265,8 @@ class _PinnedSelectionBarDelegate extends SliverPersistentHeaderDelegate {
 
   final Widget child;
 
-  /// Top padding (8) + row height (48, default IconButton) + inner padding
-  /// (4 + 4).
-  static const double _extent = 64;
+  /// Top padding (8) + pill height (72).
+  static const double _extent = 80;
 
   @override
   double get minExtent => _extent;
