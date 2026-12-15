@@ -58,22 +58,24 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
+class _OnboardingScreenState extends State<OnboardingScreen>
+    with TickerProviderStateMixin {
   late final OnboardingFlowController _ctrl;
   int _shownPage = 0;
   int _previousPage = 0;
   final _analytics = OnboardingAnalytics.instance;
   DateTime? _flowStartedAt;
 
-  /// Measured height of the welcome title block. The hoisted shape layer uses
-  /// it to centre the shape in the space below the title.
-  double _titleHeight = 0;
-  final GlobalKey _titleKey = GlobalKey();
+  /// Long-lived shape controllers. The page AnimatedSwitcher disposes the
+  /// welcome page on every step change; holding the motion here keeps the
+  /// rotation running and lets a morph resume from its current radii.
+  late final CookieMotion _cookieMotion;
 
   @override
   void initState() {
     super.initState();
     _flowStartedAt = DateTime.now();
+    _cookieMotion = CookieMotion(this);
     _ctrl = OnboardingFlowController(
       library: widget.library,
       requestPermission: widget.requestPermission,
@@ -86,23 +88,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _ctrl.addListener(_onControllerUpdate);
     _analytics.onboardingStarted();
     _analytics.pageViewed(0, 'welcome');
-    _measureTitle();
   }
 
   @override
   void dispose() {
     _ctrl.removeListener(_onControllerUpdate);
     _ctrl.dispose();
+    _cookieMotion.dispose();
     super.dispose();
-  }
-
-  void _measureTitle() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final height = _titleKey.currentContext?.size?.height;
-      if (height == null || (height - _titleHeight).abs() < 0.5) return;
-      setState(() => _titleHeight = height);
-    });
   }
 
   void _onControllerUpdate() {
@@ -110,6 +103,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       _previousPage = _shownPage;
       _shownPage = _ctrl.currentPageIndex;
       _analytics.pageViewed(_shownPage, _pageName(_shownPage));
+      final shapes = onboardingShapes();
+      _cookieMotion.morphTo(shapes[_shownPage.clamp(0, shapes.length - 1)]);
     }
     if (mounted) setState(() {});
   }
@@ -202,50 +197,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           ),
                         ),
                       ),
-                      // The shape lives outside the switching content so its
-                      // rotation controller and its morph survive page changes.
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: AnimatedOpacity(
-                            opacity: _ctrl.isFirstPage ? 1 : 0,
-                            duration: motionDuration(
-                              context,
-                              const Duration(milliseconds: 220),
-                            ),
-                            child: LayoutBuilder(
-                              builder: (context, constraints) {
-                                final landscape =
-                                    constraints.maxWidth >
-                                    constraints.maxHeight;
-                                final size = (constraints.maxWidth * 0.6).clamp(
-                                  0.0,
-                                  280.0,
-                                );
-                                final scaled = landscape ? size * 0.7 : size;
-                                return SingleChildScrollView(
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  child: Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      24,
-                                      24,
-                                      24,
-                                      16,
-                                    ),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        SizedBox(height: _titleHeight),
-                                        _shape(scaled),
-                                        const SizedBox(height: 46),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -301,24 +252,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // Page bodies
   // -------------------------------------------------------------------------
 
-  /// The shape is built by a single widget instance that lives outside the
-  /// page AnimatedSwitcher, so its rotation and morph controllers survive
-  /// page changes. Each page supplies its own radii and icon.
-  Widget _shape(double size) {
-    final shapes = onboardingShapes();
-    final i = _ctrl.currentPageIndex.clamp(0, shapes.length - 1);
-    return AnimatedShapeMorph(
-      radii: shapes[i],
-      icon: Icon(
-        Icons.menu_book_rounded,
-        size: (size * 0.27).clamp(32.0, 64.0),
-      ),
-      size: size,
-    );
-  }
-
-  /// First screen: a left-aligned welcome title and its tagline. The cookie
-  /// shape is drawn by the hoisted layer above the page switcher.
+  /// First screen: a left-aligned welcome title, a slowly turning cookie
+  /// shape in the free space, and the tagline just above the sheet.
   Widget _welcomePage(BuildContext context) {
     final palette = OnboardingPalette.of(context);
     final textScale = MediaQuery.textScalerOf(context).scale(1);
@@ -330,7 +265,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           final shapeSize = (constraints.maxWidth * 0.6).clamp(0.0, 280.0);
           final scaledSize = landscape ? shapeSize * 0.7 : shapeSize;
           final title = Semantics(
-            key: _titleKey,
             header: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -358,9 +292,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ],
             ),
           );
-          // Reserve the shape's space in the page body; the real shape is
-          // painted by the hoisted layer so its controllers survive switches.
-          final art = SizedBox(width: scaledSize, height: scaledSize);
+          final art = AnimatedShapeMorph(
+            radii: onboardingShapes()[0],
+            icon: Icon(
+              Icons.menu_book_rounded,
+              size: (scaledSize * 0.27).clamp(32.0, 64.0),
+            ),
+            size: scaledSize,
+            motion: _cookieMotion,
+          );
           final tagline = Text(
             _subtitle(0),
             textAlign: TextAlign.center,
