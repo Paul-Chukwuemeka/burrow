@@ -694,37 +694,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     );
   }
 
-  /// Active page is an elongated pill, inactive pages are small dots.
-  Widget _pageIndicator(BuildContext context, int count, int current) {
-    if (count <= 1) return const SizedBox.shrink();
-    final palette = OnboardingPalette.of(context);
-    return Semantics(
-      label: 'Page ${current + 1} of $count',
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          for (var i = 0; i < count; i++) ...[
-            if (i > 0) const SizedBox(width: 8),
-            AnimatedContainer(
-              duration: motionDuration(
-                context,
-                const Duration(milliseconds: 200),
-              ),
-              width: i == current ? 24 : 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: i == current
-                    ? palette.panelInk
-                    : palette.panelInk.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
   /// Actions span the panel gutters. Kept as named wrappers so the CTA list
   /// stays readable; both are identity today.
   Widget _single(Widget cta) => cta;
@@ -820,8 +789,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   List<Widget> _ctas(BuildContext context) {
     return switch (_ctrl.currentPageIndex) {
       0 => [
-        _pageIndicator(context, _ctrl.pageCount, _ctrl.currentPageIndex),
-        const SizedBox(height: 12),
         _single(
           _getStartedButton(context, () {
             _ctrl.nextPage();
