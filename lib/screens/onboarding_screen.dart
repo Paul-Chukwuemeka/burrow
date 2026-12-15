@@ -222,8 +222,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   // Page bodies
   // -------------------------------------------------------------------------
 
-  /// First screen: a left-aligned welcome title, a slowly turning cookie
-  /// shape in the free space, and the tagline just above the sheet.
+  /// First screen: a left-aligned welcome title and a slowly turning cookie
+  /// shape in the free space above the sheet.
   Widget _welcomePage(BuildContext context) {
     final palette = OnboardingPalette.of(context);
     final textScale = MediaQuery.textScalerOf(context).scale(1);
@@ -271,17 +271,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             size: scaledSize,
             motion: _cookieMotion,
           );
-          final tagline = Text(
-            _subtitle(0),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: palette.muted,
-              fontSize: 14,
-              height: 1.4,
-              letterSpacing: -0.1,
-            ),
-          );
-
           // Landscape puts the title beside the shape so a short viewport
           // does not squeeze them into a scrollable column.
           if (landscape) {
@@ -298,8 +287,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                         art,
                       ],
                     ),
-                    const SizedBox(height: 16),
-                    tagline,
                   ],
                 ),
               ),
@@ -309,10 +296,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           // A bounded height lets Expanded centre the group in the free
           // space. Very short screens keep scrolling instead of overflowing.
           final needsScroll = constraints.maxHeight < 420;
-          final illustration = Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [art, const SizedBox(height: 36), tagline],
-          );
           final body = Padding(
             padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
             child: Column(
@@ -321,10 +304,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 title,
                 if (needsScroll) ...[
                   const SizedBox(height: 24),
-                  illustration,
+                  art,
                 ] else ...[
                   const Spacer(flex: 3),
-                  illustration,
+                  art,
                   const Spacer(flex: 2),
                 ],
               ],
