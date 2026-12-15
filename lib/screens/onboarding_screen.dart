@@ -262,8 +262,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       child: LayoutBuilder(
         builder: (context, constraints) {
           final landscape = constraints.maxWidth > constraints.maxHeight;
-          final shapeSize = (constraints.maxWidth * 0.6).clamp(0.0, 280.0);
-          final scaledSize = landscape ? shapeSize * 0.7 : shapeSize;
+          final shapeSize = (constraints.maxWidth * 0.6).clamp(0.0, 264.0);
+          final scaledSize = landscape ? shapeSize * 0.72 : shapeSize;
           final title = Semantics(
             header: true,
             child: Column(
@@ -275,7 +275,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   style: TextStyle(
                     color: palette.ink,
                     fontSize: 30 * textScale.clamp(1.0, 2.0),
-                    height: 1.15,
+                    height: 1.12,
                   ),
                 ),
                 Text(
@@ -283,10 +283,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   style: TextStyle(
                     fontFamily: 'Fraunces',
                     color: palette.ink,
-                    fontSize: 56 * textScale.clamp(1.0, 2.0),
-                    height: 1.05,
+                    fontSize: 54 * textScale.clamp(1.0, 2.0),
+                    height: 1.0,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: -0.5,
+                    letterSpacing: -0.6,
                   ),
                 ),
               ],
@@ -296,7 +296,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             radii: onboardingShapes()[0],
             icon: Icon(
               Icons.menu_book_rounded,
-              size: (scaledSize * 0.27).clamp(32.0, 64.0),
+              size: (scaledSize * 0.30).clamp(34.0, 68.0),
             ),
             size: scaledSize,
             motion: _cookieMotion,
@@ -304,7 +304,12 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           final tagline = Text(
             _subtitle(0),
             textAlign: TextAlign.center,
-            style: TextStyle(color: palette.muted, fontSize: 15, height: 1.45),
+            style: TextStyle(
+              color: palette.muted,
+              fontSize: 14,
+              height: 1.4,
+              letterSpacing: -0.1,
+            ),
           );
 
           // Landscape puts the title beside the shape so a short viewport
@@ -334,24 +339,24 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           // A bounded height lets Expanded centre the group in the free
           // space. Very short screens keep scrolling instead of overflowing.
           final needsScroll = constraints.maxHeight < 420;
+          final illustration = Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [art, const SizedBox(height: 20), tagline],
+          );
           final body = Padding(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 title,
-                if (needsScroll)
-                  const SizedBox(height: 24)
-                else
-                  Expanded(
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [art, const SizedBox(height: 24), tagline],
-                      ),
-                    ),
-                  ),
-                if (needsScroll) ...[art, const SizedBox(height: 24), tagline],
+                if (needsScroll) ...[
+                  const SizedBox(height: 24),
+                  illustration,
+                ] else ...[
+                  const Spacer(flex: 3),
+                  illustration,
+                  const Spacer(flex: 2),
+                ],
               ],
             ),
           );
@@ -632,7 +637,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       child: ColoredBox(
         color: palette.panel,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(24, 20, 24, 20 + bottomInset),
+          padding: EdgeInsets.fromLTRB(24, 24, 24, 24 + bottomInset),
           child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -680,11 +685,11 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Icon(
                   Icons.arrow_forward,
                   color: palette.filledCtaInk,
-                  size: 20,
+                  size: 22,
                 ),
               ],
             ),
