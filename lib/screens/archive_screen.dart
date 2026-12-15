@@ -7,6 +7,8 @@ import '../models/book.dart';
 import '../models/library_enums.dart';
 import '../services/library_service.dart';
 import '../theme/burrow_tokens.dart';
+import '../theme/motion.dart';
+import '../theme/touch_target.dart';
 import '../utils/book_title.dart';
 import '../widgets/book_card.dart';
 import '../widgets/library_control_button.dart';
@@ -360,45 +362,86 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
     if (mounted) setState(() {});
   }
 
+  /// Floating action button group shown while books are selected, matching
+  /// the main library's selection toolbar.
+  Widget _selectionToolbar() {
+    final scheme = Theme.of(context).colorScheme;
+    const actionConstraints = BoxConstraints(
+      minWidth: kMinTouchTarget,
+      minHeight: kMinTouchTarget,
+    );
+    final visible = _visibleBooks;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: SafeArea(
+        top: false,
+        child: Center(
+          heightFactor: 1,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Semantics(
+              container: true,
+              label: 'Selection actions',
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton.filledTonal(
+                    icon: const Icon(Icons.close_rounded),
+                    tooltip: 'Cancel selection',
+                    onPressed: _selection.clear,
+                    constraints: actionConstraints,
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.select_all_rounded),
+                    tooltip: 'Select all',
+                    onPressed: () =>
+                        _selection.selectAll(visible.map((b) => b.id)),
+                    constraints: actionConstraints,
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.restore_rounded),
+                    tooltip: 'Restore',
+                    onPressed: () => _restore(_selection.selectedIds),
+                    constraints: actionConstraints,
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline_rounded),
+                    tooltip: 'Delete permanently',
+                    style: IconButton.styleFrom(
+                      backgroundColor: scheme.errorContainer,
+                      foregroundColor: scheme.onErrorContainer,
+                    ),
+                    onPressed: () => _delete(_selection.selectedIds),
+                    constraints: actionConstraints,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final books = _books;
     final visible = books.isEmpty ? const <Book>[] : _visibleBooks;
     return Scaffold(
       appBar: AppBar(
-        leading: _selection.isSelecting
-            ? IconButton(
-                icon: const Icon(Icons.close_rounded),
-                tooltip: 'Clear selection',
-                onPressed: _selection.clear,
-              )
-            : null,
         title: Text(
           _selection.isSelecting ? '${_selection.count} selected' : 'Archive',
         ),
-        actions: [
-          if (_selection.isSelecting) ...[
-            IconButton(
-              icon: const Icon(Icons.select_all_rounded),
-              tooltip: 'Select all',
-              onPressed: () => _selection.selectAll(visible.map((b) => b.id)),
-            ),
-            IconButton(
-              icon: const Icon(Icons.restore_rounded),
-              tooltip: 'Restore',
-              onPressed: () => _restore(_selection.selectedIds),
-            ),
-            IconButton(
-              icon: const Icon(Icons.delete_outline_rounded),
-              tooltip: 'Delete permanently',
-              onPressed: () => _delete(_selection.selectedIds),
-            ),
-          ],
-        ],
       ),
-      body: books.isEmpty
-          ? const _EmptyArchive()
-          : Column(
+      body: Stack(
+        children: [
+          if (books.isEmpty)
+            const _EmptyArchive()
+          else
+            Column(
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
@@ -455,6 +498,33 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                 ),
               ],
             ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: AnimatedSwitcher(
+              duration: motionDuration(context, MotionTokens.emphasized),
+              switchInCurve: MotionTokens.spatialCurve,
+              switchOutCurve: MotionTokens.spatialCurve,
+              transitionBuilder: (child, animation) => SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 1),
+                  end: Offset.zero,
+                ).animate(animation),
+                child: FadeTransition(opacity: animation, child: child),
+              ),
+              child: _selection.isSelecting
+                  ? KeyedSubtree(
+                      key: const ValueKey('selection-toolbar'),
+                      child: _selectionToolbar(),
+                    )
+                  : const SizedBox.shrink(
+                      key: ValueKey('selection-toolbar-hidden'),
+                    ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
