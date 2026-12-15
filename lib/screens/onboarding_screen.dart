@@ -689,7 +689,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         const SizedBox(height: 10),
         _openFileButton(context),
         const SizedBox(height: 10),
-        _bodyPrimaryButton(context, 'Set up later', () {
+        _bodyTextButton(context, 'Set up later', () {
           // Defer book setup but keep the onboarding flow going: skip only the
           // scan step and continue to the personalization step.
           _ctrl.goTo(2);
