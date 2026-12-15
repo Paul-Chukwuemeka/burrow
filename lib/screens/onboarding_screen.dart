@@ -244,17 +244,17 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           final scale = textScale.clamp(1.0, 2.0);
           final headlineSize =
               (expanded
-                  ? 36.0
+                  ? 29.0
                   : medium
-                  ? 32.0
-                  : 30.0) *
+                  ? 26.0
+                  : 24.0) *
               scale;
           final wordmarkSize =
               (expanded
-                  ? 68.0
+                  ? 54.0
                   : medium
-                  ? 62.0
-                  : 54.0) *
+                  ? 50.0
+                  : 43.0) *
               scale;
           final shapeCap = medium ? 320.0 : 264.0;
           final shapeSize = (width * 0.6).clamp(0.0, shapeCap);
