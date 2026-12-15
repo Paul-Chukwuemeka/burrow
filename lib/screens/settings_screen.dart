@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../app_version.dart';
+import '../config/features.dart';
 import '../theme/touch_target.dart';
 import '../theme/motion.dart';
 import '../models/neural_voice.dart';
@@ -689,19 +690,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 style: TextStyle(fontSize: 12, color: scheme.error),
               ),
             ),
-          const SizedBox(height: 24),
-          _sectionHeader('Read aloud'),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.volume_up, color: scheme.onSurfaceVariant),
-            title: const Text('Voice', softWrap: false),
-            subtitle: Text(
-              '$_readAloudEngineLabel · $_readAloudVoiceLabel',
-              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+          if (Features.readAloud) ...[
+            const SizedBox(height: 24),
+            _sectionHeader('Read aloud'),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.volume_up, color: scheme.onSurfaceVariant),
+              title: const Text('Voice', softWrap: false),
+              subtitle: Text(
+                '$_readAloudEngineLabel · $_readAloudVoiceLabel',
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _showReadAloudPopup,
             ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: _showReadAloudPopup,
-          ),
+          ],
           const SizedBox(height: 24),
           _sectionHeader('Data'),
           ListTile(
