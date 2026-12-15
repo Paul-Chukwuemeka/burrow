@@ -22,7 +22,7 @@ const double kBookCardMetaSize = 11.0;
 double bookCaptionExtent(TextScaler textScaler) {
   final title = textScaler.scale(kBookCardTitleSize);
   final meta = textScaler.scale(kBookCardMetaSize);
-  return 7 + title * 1.28 * 2 + 3 + meta * 1.36 + 3 + meta * 1.3 + 1;
+  return 7 + title * 1.28 * 2 + 3 + meta * 1.36 + 3 + meta * 1.3 + 9;
 }
 
 /// Computes [SliverGridDelegate] for a book cover grid that fits [width] pixels,

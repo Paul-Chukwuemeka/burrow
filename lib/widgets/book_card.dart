@@ -325,7 +325,7 @@ class _BookCaption extends StatelessWidget {
     );
     final trailing = _trailingLabel;
     return Padding(
-      padding: const EdgeInsets.only(top: 7, left: 1, right: 1),
+      padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
