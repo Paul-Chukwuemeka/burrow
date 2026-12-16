@@ -220,11 +220,14 @@ Every measured page still decoded at 1365 x 2048 pixels (2.80 MP, about
 11.2 MB RGBA). The queue cut cold jumps to about 170-220 ms typical and rapid
 jumps to about 190-240 ms, while window 1 reduced final PSS by about 70 MiB,
 Graphics by about 48 MiB, and peak RSS by about 58 MiB versus the fresh
-baseline. Two concurrent warmups improved first-page time at window 3 but did
-not improve cold or rapid jumps and raised peak memory and raster tail; the
-window size was the strongest memory factor. Window 1 sequential frames were
-more numerous (31-33 per run versus 21-26) with similar per-frame p95; this
-needs validation on real comics.
+baseline. Two concurrent warmups improved first-page time at window 3 in the
+grouped runs but did not improve cold or rapid jumps and raised peak memory
+and raster tail; the window size was the strongest memory factor. The
+alternating warm-cache check below reproduced the startup direction but found
+no consistent jump or frame advantage, while one warmup used less memory in
+every pair. Window 1 sequential frames were more numerous (31-33 per run
+versus 21-26) with similar per-frame p95; this needs validation on real
+comics.
 
 Limitations remain: one synthetic stored-entry CBZ with warm OS cache, one
 device, profile mode, horizontal mode only, no CBR/compressed archives, no
@@ -232,6 +235,92 @@ vertical scrolling, no real scan text, no low-memory device, and only 3
 measured runs per configuration after one excluded warm-up. Tail estimates
 from 3 samples are weak. The baseline APK was installed earlier, while each
 queue configuration had its own install/warm-up.
+
+### Warmup concurrency check with alternating trials, 2026-12-16
+
+The earlier window 3 comparison was grouped, so install and run-order effects
+could not be separated from the concurrency change. A second check rebuilt
+both variants from the same commit. The only build difference was
+`BURROW_COMIC_DECODE_WARMUPS=1` or `=2`; both used window 3, 2 concurrent byte
+reads, the same fixture, and the same profile harness.
+
+Protocol and context:
+
+- Device: Samsung Galaxy S10 (SM-G973F, Android 12/API 31, arm64-v8a), ADB
+  serial `RF8M91XQSAB`, display override 1080 x 2280 at density 345,
+  animation scales 1.5 / 1.0 / 1.5, screen timeout 600000 ms, stay awake on
+  while testing.
+- Fixture: the same 100-page, 1600 x 2400, stored-entry synthetic CBZ
+  (238,105,522 bytes, 227 MiB), copied to app-internal storage before timing.
+  Pages decoded at 1365 x 2048. The OS page cache was warm for every measured
+  run.
+- Six measured trials per configuration, run in six alternating pairs. Pair
+  order was: one then two, two then one, one then two, two then one, one then
+  two, two then one. One trial was rerun after a shell command timeout; its
+  incomplete warm-up launch was discarded. All 12 measured runs completed with
+  `BURROW_BENCH done` and no harness errors.
+- Before every measured trial the APK was reinstalled, the device was left for
+  10 seconds, and one full harness launch was run and excluded. This avoided
+  package-replacement overhead and kept first-page timing comparable across
+  variants.
+- An initial alternating batch that launched immediately after each APK
+  replacement was excluded from the comparison: first-page readiness ranged
+  from 0.7 to 4.7 seconds in both variants, indicating install or package
+  cleanup contention rather than warmup concurrency.
+
+Latency results, median (range across 6 measured runs) in milliseconds:
+
+| Warmups | First page ready | Cold jump to 90 | Cold jump to 11 | Rapid jump 20 -> 60 | Sequential page ready |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 691 (440-1258) | 207 (172-222) | 190 (180-282) | 214 (201-254) | 31.8 (13-49) |
+| 2 | 426 (238-1041) | 180 (171-233) | 215 (180-283) | 202 (183-421) | 30.8 (20-69) |
+
+Sequential page ready is the median of each run's median pages 1-10; the
+range is the observed per-page spread. Every sequential target reported
+`prebuilt=true`.
+
+Frame and memory results, median (range across 6 measured runs). Frame values
+are milliseconds; memory values are MiB. Over-budget counts aggregate frames
+across all six runs.
+
+| Warmups | Seq build p95 | Seq raster p95 | Seq over 16.7 ms | Rapid raster p95 | Rapid over 16.7 ms | Peak RSS | Final TOTAL PSS | Final Graphics | Final Native Heap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 9.9 (6.5-12.1) | 23.1 (14.1-52.4) | 14 / 122 | 8.2 (3.4-14.0) | 0 / 36 | 581.6 (576.6-592.6) | 500.6 (487.6-513.2) | 245.2 (244.8-249.8) | 86.7 (83.1-92.0) |
+| 2 | 10.3 (7.4-11.9) | 19.6 (13.6-36.2) | 16 / 120 | 9.4 (7.1-20.9) | 2 / 35 | 592.2 (585.5-613.7) | 507.9 (496.6-519.5) | 247.2 (244.9-251.9) | 87.5 (85.2-88.2) |
+
+Paired comparison:
+
+- One warmup used less peak RSS and less final TOTAL PSS in all 6 pairs, less
+  Graphics in 4 of 6 pairs, and less Native Heap in 4 of 6 pairs. Median peak
+  RSS was 10.5 MiB lower and median PSS was 7.3 MiB lower.
+- Two warmups used less first-page time in 4 of 6 pairs, lower cold jump to 90
+  in 4 of 6 pairs, and lower rapid jump in 4 of 6 pairs. Cold jump to 11 was
+  mixed: one warmup was lower in 3 pairs, two warmups in 2, and 1 pair tied.
+  Median differences were 265 ms for first page, 27 ms for cold jump to 90,
+  and 12 ms for rapid jump. Cold jump to 11 was 25 ms higher with two warmups.
+- Sequential raster p95 was lower with two warmups in 4 of 6 pairs, but total
+  over-budget frames were slightly higher (16 / 120 versus 14 / 122). Build
+  p95 and rapid over-budget frames were similar. Run ranges overlap heavily.
+
+Chosen default: one concurrent warmup. The production constant
+`comicDecodeAheadDefaultMaxWarmups` already equals 1, so no code change was
+needed. The decision favors bounded memory and does not claim a latency
+winner: jump and frame differences were small, inconsistent across pairs, and
+within run-to-run variation, while the memory reduction was consistent. The
+trade-off is slower first-page readiness with one warmup by about 265 ms
+median. That cost occurs once per book open, while the extra warmup raises
+memory throughout the session. Revisit two warmups only if startup becomes a
+measured priority on a device with enough memory headroom. Window 1 remains
+the production window default from the earlier memory measurements; this
+check tested only concurrency at window 3.
+
+Limitations: six runs per configuration on one synthetic stored-entry CBZ,
+one device, profile mode, horizontal mode only, and a warm OS cache. APK
+replacement and the excluded warm-up launch added setup time not included in
+the measured runs. Vertical mode, CBR, compressed archives, real comic scans,
+zoom interaction, cold storage, and low-memory devices were not tested. The
+sample count is still small for tail estimates, and feedback from installing
+the APK may add residual run-to-run variance.
 
 ### Decode dimension and zoom quality check
 
