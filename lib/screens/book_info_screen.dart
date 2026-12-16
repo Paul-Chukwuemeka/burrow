@@ -914,7 +914,7 @@ class _FormatProgressSection extends StatelessWidget {
             strokeWidth: 6,
             waveAmplitude: 6.3,
             ensureMinWave: true,
-            gap: -2,
+            gap: 4,
             stopSize: 0,
             color: scheme.primary,
             trackColor: scheme.primary.withValues(alpha: 0.35),

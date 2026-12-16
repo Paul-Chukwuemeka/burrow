@@ -471,19 +471,33 @@ class _WavyLinearProgressPainter extends CustomPainter {
       return;
     }
 
-    final path = Path();
+    // Fade the wave into the centre line at both ends so the round caps sit
+    // on the vertical centre regardless of the phase at the progress point.
+    final length = end - start;
+    final fade = math.min(wavelength / 4, length / 4);
+    if (fade <= 0) {
+      canvas.drawLine(Offset(start, centerY), Offset(end, centerY), paint);
+      return;
+    }
+
+    double offsetAt(double x) {
+      final fromStart = ((x - start) / fade).clamp(0.0, 1.0);
+      final fromEnd = ((end - x) / fade).clamp(0.0, 1.0);
+      final startBlend = fromStart * fromStart * (3 - 2 * fromStart);
+      final endBlend = fromEnd * fromEnd * (3 - 2 * fromEnd);
+      return waveAmplitude *
+          math.min(startBlend, endBlend) *
+          math.sin(_waveAngle(x, phase));
+    }
+
+    final path = Path()..moveTo(start, centerY);
     final step = math.max(1.0, wavelength / 16);
-    var x = start;
-    path.moveTo(x, centerY + waveAmplitude * math.sin(_waveAngle(x, phase)));
-    x += step;
+    var x = start + step;
     while (x < end) {
-      path.lineTo(x, centerY + waveAmplitude * math.sin(_waveAngle(x, phase)));
+      path.lineTo(x, centerY + offsetAt(x));
       x += step;
     }
-    path.lineTo(
-      end,
-      centerY + waveAmplitude * math.sin(_waveAngle(end, phase)),
-    );
+    path.lineTo(end, centerY);
     canvas.drawPath(path, paint);
   }
 
