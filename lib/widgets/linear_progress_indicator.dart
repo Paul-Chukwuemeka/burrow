@@ -33,7 +33,6 @@ class BurrowLinearProgressIndicator extends StatefulWidget {
     this.trackColor,
     this.stopColor,
     this.gap = 4,
-    this.trackOverlap = 0,
     this.stopSize = 4,
     this.wavelength,
     this.waveAmplitude,
@@ -62,11 +61,8 @@ class BurrowLinearProgressIndicator extends StatefulWidget {
   final Color? stopColor;
 
   /// Gap between the active indicator and the track, in logical pixels.
+  /// Negative values overlap the track under the active end cap.
   final double gap;
-
-  /// Pixels the unfilled track starts before the non-indeterminate active
-  /// end cap, hiding the seam where the wave meets the track.
-  final double trackOverlap;
 
   /// Diameter of the stop indicator, in logical pixels. Clamped to the
   /// track stroke and to [height].
@@ -199,7 +195,6 @@ class _BurrowLinearProgressIndicatorState
           height: height,
           stroke: stroke,
           gap: widget.gap,
-          trackOverlap: widget.trackOverlap,
           stopSize: math.min(widget.stopSize, height),
           wavelength: wavelength,
           amplitude: amplitude,
@@ -250,7 +245,6 @@ class _WavyLinearProgressPainter extends CustomPainter {
     required this.height,
     required this.stroke,
     required this.gap,
-    required this.trackOverlap,
     required this.stopSize,
     required this.wavelength,
     required this.amplitude,
@@ -267,7 +261,6 @@ class _WavyLinearProgressPainter extends CustomPainter {
   final double height;
   final double stroke;
   final double gap;
-  final double trackOverlap;
   final double stopSize;
   final double wavelength;
   final double amplitude;
@@ -420,10 +413,7 @@ class _WavyLinearProgressPainter extends CustomPainter {
     // When the active indicator is still only its start cap, the gap is not
     // taken out of the track yet.
     final effectiveGap = rawHead < radius ? 0.0 : gap;
-    return (barHead + effectiveGap + stroke - trackOverlap).clamp(
-      radius,
-      width - radius,
-    );
+    return (barHead + effectiveGap + stroke).clamp(radius, width - radius);
   }
 
   double _amplitudeFor(double progress) {
@@ -546,7 +536,6 @@ class _WavyLinearProgressPainter extends CustomPainter {
         oldDelegate.height != height ||
         oldDelegate.stroke != stroke ||
         oldDelegate.gap != gap ||
-        oldDelegate.trackOverlap != trackOverlap ||
         oldDelegate.stopSize != stopSize ||
         oldDelegate.wavelength != wavelength ||
         oldDelegate.amplitude != amplitude ||
