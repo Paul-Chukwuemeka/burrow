@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'dart:ui' show ImageFilter;
+import 'dart:ui' show ImageFilter, TileMode;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -625,30 +625,36 @@ class _HeaderSection extends StatelessWidget {
           children: [
             ColoredBox(color: scheme.surfaceContainer),
             if (hasCover) ...[
-              Image.file(
-                File(coverPath),
-                fit: BoxFit.cover,
-                cacheWidth: 600,
-                errorBuilder: (_, _, _) =>
-                    ColoredBox(color: scheme.surfaceContainer),
+              Positioned.fill(
+                child: ClipRect(
+                  child: ImageFiltered(
+                    imageFilter: ImageFilter.blur(
+                      sigmaX: 40,
+                      sigmaY: 40,
+                      tileMode: TileMode.mirror,
+                    ),
+                    child: Transform.scale(
+                      scale: 1.3,
+                      child: Image.file(
+                        File(coverPath),
+                        fit: BoxFit.cover,
+                        filterQuality: FilterQuality.medium,
+                        errorBuilder: (_, _, _) =>
+                            ColoredBox(color: scheme.surfaceContainer),
+                      ),
+                    ),
+                  ),
+                ),
               ),
-              BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
-                child: const SizedBox.expand(),
-              ),
-              ColoredBox(color: scheme.scrim.withValues(alpha: 0.28)),
+              ColoredBox(color: Colors.black.withValues(alpha: 0.55)),
             ],
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  stops: const [0, 0.58, 1],
-                  colors: [
-                    scheme.surface.withValues(alpha: 0),
-                    scheme.surface.withValues(alpha: hasCover ? 0.42 : 0.55),
-                    scheme.surface,
-                  ],
+                  stops: const [0.6, 1],
+                  colors: [Colors.transparent, scheme.surface],
                 ),
               ),
             ),
@@ -750,10 +756,17 @@ class _TitleBlock extends StatelessWidget {
                       onTap: onSeriesTap,
                     ),
                   ),
-                if (hasSeries && year != null) const SizedBox(width: 4),
-                if (year != null)
+                if (hasSeries && year != null) ...[
+                  const SizedBox(width: 4),
                   Text(
                     '· $year',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ] else if (year != null)
+                  Text(
+                    year,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -902,6 +915,7 @@ class _FormatProgressSection extends StatelessWidget {
             waveAmplitude: 6.3,
             ensureMinWave: true,
             gap: 0,
+            trackOverlap: 2,
             stopSize: 0,
             color: scheme.primary,
             trackColor: scheme.primary.withValues(alpha: 0.35),
