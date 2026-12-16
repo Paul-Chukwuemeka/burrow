@@ -7,6 +7,7 @@ import '../utils/book_title.dart';
 import 'book_card.dart';
 import 'book_cover.dart';
 import 'linear_progress_indicator.dart';
+import 'm3_loading_indicator.dart';
 
 enum StatusType { scanning, importing, extracting, completed, failed }
 
@@ -19,7 +20,10 @@ class BusyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const CircularProgressIndicator(strokeWidth: 3),
+          const M3LoadingIndicator(
+            size: 44,
+            semanticsLabel: 'Growing your burrow',
+          ),
           const SizedBox(height: 20),
           Text(
             'Growing your burrow…',
@@ -147,7 +151,8 @@ class EmptyState extends StatelessWidget {
 }
 
 class EmptyTabState extends StatelessWidget {
-  const EmptyTabState({super.key, 
+  const EmptyTabState({
+    super.key,
     required this.icon,
     required this.message,
     required this.detail,
@@ -185,7 +190,8 @@ class EmptyTabState extends StatelessWidget {
 }
 
 class StatusBanner extends StatelessWidget {
-  const StatusBanner({super.key, 
+  const StatusBanner({
+    super.key,
     required this.status,
     required this.completed,
     required this.total,
@@ -223,6 +229,11 @@ class StatusBanner extends StatelessWidget {
       StatusType.failed => result ?? 'Something went wrong',
     };
     final failed = status == StatusType.failed;
+    // Scanning has no denominator, so it shows the morph loader; import and
+    // extraction report a real fraction and keep the determinate ring.
+    final scanProgress = status != StatusType.scanning && total > 0
+        ? completed / total
+        : null;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
@@ -254,13 +265,13 @@ class StatusBanner extends StatelessWidget {
                           size: 18,
                           color: scheme.error,
                         )
-                      : CircularProgressIndicator(
+                      : scanProgress != null
+                      ? CircularProgressIndicator(
                           strokeWidth: 2.5,
                           color: scheme.primary,
-                          value: (status != StatusType.scanning && total > 0)
-                              ? completed / total
-                              : null,
-                        ),
+                          value: scanProgress,
+                        )
+                      : M3LoadingIndicator(size: 18, color: scheme.primary),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

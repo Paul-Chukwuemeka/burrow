@@ -8,6 +8,7 @@ import '../services/library_service.dart';
 import '../utils/book_title.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/linear_progress_indicator.dart';
+import '../widgets/m3_loading_indicator.dart';
 
 class StatsScreen extends StatefulWidget {
   const StatsScreen({super.key, required this.library});
@@ -138,7 +139,13 @@ class _StatsScreenState extends State<StatsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Reading Stats')),
       body: _loading
-          ? Center(child: CircularProgressIndicator(color: scheme.primary))
+          ? Center(
+              child: M3LoadingIndicator(
+                size: 44,
+                color: scheme.primary,
+                semanticsLabel: 'Loading stats',
+              ),
+            )
           : _error != null
           ? Center(
               child: Padding(

@@ -8,6 +8,7 @@ import '../theme/burrow_tokens.dart';
 import '../theme/expressive_buttons.dart';
 import '../utils/date_format.dart';
 import '../widgets/book_cover.dart';
+import '../widgets/m3_loading_indicator.dart';
 import '../widgets/toast.dart';
 import 'metadata_fetch_screen.dart';
 
@@ -252,7 +253,7 @@ class _EditBookScreenState extends State<EditBookScreen> {
                       ? const SizedBox(
                           width: 16,
                           height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: M3LoadingIndicator(size: 16),
                         )
                       : const Icon(Icons.refresh, size: 20),
                   label: const Text('Refetch'),

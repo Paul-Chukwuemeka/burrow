@@ -6,6 +6,7 @@ import '../models/async_phase.dart';
 import '../models/book.dart';
 import '../services/metadata_api_service.dart';
 import '../utils/book_title.dart';
+import '../widgets/m3_loading_indicator.dart';
 
 /// Builds the auto-fetch search query from the book's own data.
 ///
@@ -235,7 +236,7 @@ class _MetadataFetchScreenState extends State<MetadataFetchScreen> {
                       ? const SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: M3LoadingIndicator(size: 18),
                         )
                       : const Icon(Icons.search, size: 20),
                 ),
@@ -303,7 +304,10 @@ class _MetadataFetchScreenState extends State<MetadataFetchScreen> {
             child: _results.isEmpty
                 ? Center(
                     child: _phase.isBusy
-                        ? const CircularProgressIndicator()
+                        ? const M3LoadingIndicator(
+                            size: 44,
+                            semanticsLabel: 'Searching for metadata',
+                          )
                         : Text(
                             _phase == AsyncPhase.empty || _autoFetched
                                 ? 'No results. Try a different search.'

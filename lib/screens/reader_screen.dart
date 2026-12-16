@@ -61,6 +61,7 @@ import '../widgets/read_aloud_card.dart';
 import '../widgets/reader_chapter_progress.dart';
 import '../widgets/reader_circle_button.dart';
 import '../widgets/reader_glass_band.dart';
+import '../widgets/m3_loading_indicator.dart';
 import '../widgets/progressive_blur.dart';
 import '../widgets/scrubber_geometry.dart';
 import '../widgets/settings_sheet.dart';
@@ -2774,8 +2775,10 @@ class ReaderScreenState extends State<ReaderScreen>
             child: Container(
               color: theme.background,
               child: Center(
-                child: CircularProgressIndicator(
+                child: M3LoadingIndicator(
+                  size: 44,
                   color: readerColorScheme(theme).primary,
+                  semanticsLabel: 'Loading document',
                 ),
               ),
             ),
@@ -2849,8 +2852,10 @@ class ReaderScreenState extends State<ReaderScreen>
   Widget _buildComic(ReaderTheme theme) {
     if (_comicCtrl.comicLoading) {
       return Center(
-        child: CircularProgressIndicator(
+        child: M3LoadingIndicator(
+          size: 44,
           color: readerColorScheme(theme).primary,
+          semanticsLabel: 'Loading comic pages',
         ),
       );
     }
@@ -3200,7 +3205,11 @@ class ReaderScreenState extends State<ReaderScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircularProgressIndicator(color: readerColorScheme(theme).primary),
+            M3LoadingIndicator(
+              size: 44,
+              color: readerColorScheme(theme).primary,
+              semanticsLabel: 'Opening book',
+            ),
             const SizedBox(height: 16),
             Text(
               'Opening book…',

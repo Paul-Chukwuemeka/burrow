@@ -24,6 +24,7 @@ import '../services/read_aloud_platform.dart';
 import '../theme/burrow_tokens.dart';
 import '../widgets/backup_preview_sheet.dart';
 import '../widgets/linear_progress_indicator.dart';
+import '../widgets/m3_loading_indicator.dart';
 import '../widgets/read_aloud_popup.dart';
 import '../widgets/toast.dart';
 
@@ -394,9 +395,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 color: scheme.onSurfaceVariant,
               ),
               const SizedBox(width: 16),
-              const Expanded(
-                child: Text('Scan type', softWrap: false),
-              ),
+              const Expanded(child: Text('Scan type', softWrap: false)),
             ],
           ),
           if (subtitle != null)
@@ -719,7 +718,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ? const SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: M3LoadingIndicator(size: 18),
                   )
                 : Icon(
                     Icons.chevron_right_rounded,
@@ -739,7 +738,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ? const SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: M3LoadingIndicator(size: 18),
                   )
                 : Icon(
                     Icons.chevron_right_rounded,

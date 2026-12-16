@@ -5,6 +5,7 @@ import '../models/reader_settings.dart';
 import '../services/dictionary_service.dart';
 import '../theme/burrow_tokens.dart';
 import '../theme/component_tokens.dart';
+import 'm3_loading_indicator.dart';
 
 /// Bottom sheet that displays a word's dictionary definition.
 abstract final class DictionarySheet {
@@ -135,7 +136,13 @@ class _DictionaryContentState extends State<_DictionaryContent> {
                   children: [
                     if (_loading) ...[
                       const SizedBox(height: 24),
-                      Center(child: CircularProgressIndicator(color: accent)),
+                      Center(
+                        child: M3LoadingIndicator(
+                          size: 36,
+                          color: accent,
+                          semanticsLabel: 'Loading definition',
+                        ),
+                      ),
                       const SizedBox(height: 16),
                     ] else if (_error != null) ...[
                       const SizedBox(height: 16),

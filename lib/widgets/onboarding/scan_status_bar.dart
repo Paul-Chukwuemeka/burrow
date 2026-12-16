@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/onboarding_palette.dart';
 import '../linear_progress_indicator.dart';
+import '../m3_loading_indicator.dart';
 
 class ScanStatusBar extends StatelessWidget {
   const ScanStatusBar({
@@ -35,10 +36,7 @@ class ScanStatusBar extends StatelessWidget {
               SizedBox(
                 width: 18,
                 height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.5,
-                  color: palette.accent,
-                ),
+                child: M3LoadingIndicator(size: 18, color: palette.accent),
               ),
               const SizedBox(width: 12),
               Expanded(
