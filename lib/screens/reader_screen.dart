@@ -2809,12 +2809,12 @@ class ReaderScreenState extends State<ReaderScreen>
   // ---------------------------- Comic ----------------------------------------
 
   Future<void> _loadComicPages() async {
+    _comicDecodeAhead?.reset();
     await _comicCtrl.loadComicPages(
       onLoaded: () {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
-          _prefetchComicPages(_comicCtrl.comicPage);
-          _comicDecodeAhead?.advance(_comicCtrl.comicPage);
+          _advanceComicWindow(_comicCtrl.comicPage);
           _comicCtrl.restoreComicPosition();
         });
       },
@@ -2924,8 +2924,7 @@ class ReaderScreenState extends State<ReaderScreen>
                       ? 0
                       : (i + 1) / _comicCtrl.comicPageCount,
                 );
-                if (_comicCtrl.isLazy) _prefetchComicPages(i);
-                _comicDecodeAhead?.advance(i);
+                _advanceComicWindow(i);
                 if (_comicCtrl.comicPreviewVisible) _scrollToPreviewPage(i);
               },
               itemBuilder: (context, i) {
@@ -3092,9 +3091,9 @@ class ReaderScreenState extends State<ReaderScreen>
     );
   }
 
-  /// Warmup pass for horizontal comic reading: decodes the ±3-page window
-  /// around the reader position into the image cache so flips paint without
-  /// a decode stall (vertical mode keeps widget-built lazy loads).
+  /// Warmup pass for horizontal comic reading: decodes the configured
+  /// window around the reader position into the image cache so flips paint
+  /// without a decode stall (vertical mode keeps widget-built lazy loads).
   ComicDecodeAhead? _comicDecodeAhead;
 
   @visibleForTesting
@@ -3104,10 +3103,26 @@ class ReaderScreenState extends State<ReaderScreen>
   void _prefetchComicPages(int center) =>
       unawaited(_comicCtrl.prefetchComicPages(center));
 
+  /// Advances the bounded decode-ahead queue, which also performs the page
+  /// byte prefetch, then trims bytes outside its window. Byte-cache and
+  /// decoded-image budgets stay independent.
+  void _advanceComicWindow(int center) {
+    final ahead = _comicDecodeAhead;
+    if (ahead != null) {
+      ahead.advance(center);
+      _comicCtrl.comicPageProvider?.evictOutside(center, margin: ahead.window);
+    } else if (_comicCtrl.isLazy) {
+      _prefetchComicPages(center);
+    }
+  }
+
   /// Wires the decode-ahead pass to the live comic state. Closures run on
   /// later frames, so reading [context]/[MediaQuery] here is safe even
   /// though this is built during [initState].
   ComicDecodeAhead _createComicDecodeAhead() => ComicDecodeAhead(
+    window: comicDecodeAheadDefaultWindow,
+    maxConcurrentReads: comicDecodeAheadDefaultMaxReads,
+    maxConcurrentWarmups: comicDecodeAheadDefaultMaxWarmups,
     loadBytes: (index) async {
       final ctrl = _comicCtrl;
       if (index < 0 || index >= ctrl.comicPageCount) return null;
@@ -3126,12 +3141,8 @@ class ReaderScreenState extends State<ReaderScreen>
       );
     },
     warmup: (provider) {
-      if (!mounted) return;
-      unawaited(
-        precacheImage(provider, context).catchError((Object e) {
-          debugPrint('comic decode-ahead dropped a page: $e');
-        }),
-      );
+      if (!mounted) return Future<void>.value();
+      return precacheImage(provider, context);
     },
     onSkip: (index, reason) =>
         debugPrint('comic decode-ahead skipped page $index: $reason'),
@@ -4445,9 +4456,20 @@ class _LazyComicPageWidgetState extends State<_LazyComicPageWidget> {
   @override
   Widget build(BuildContext context) {
     if (_bytes != null) {
-      // With decode bounds the provider matches the decode-ahead warmup key
-      // exactly, so the pre-decoded frame paints with zero stall.
-      final bounds = widget.bounds;
+      // Prefer the parent's bounds, but recompute after bytes resolve the
+      // page's intrinsic dimensions so a page built before metadata arrives
+      // never falls back to a full-resolution decode. Thumbnail callers use
+      // cacheWidth and keep their small thumbnail decode.
+      var bounds = widget.bounds;
+      if (bounds == null && widget.cacheWidth == null) {
+        final meta = widget.provider.pages[widget.pageIndex];
+        bounds = comicPageDecodeBounds(
+          fit: widget.fit,
+          viewport: MediaQuery.sizeOf(context),
+          devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+          intrinsic: (meta.intrinsicWidth, meta.intrinsicHeight),
+        );
+      }
       return ComicImage(
         bytes: _bytes!,
         fit: widget.fit,

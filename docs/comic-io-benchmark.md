@@ -154,3 +154,136 @@ To reproduce: build with
 install `build/app/outputs/flutter-apk/app-profile.apk`, place the fixture at
 `/sdcard/Android/data/com.paulchukwuemeka.burrow.benchmark/files/benchmark.cbz`,
 launch the `.benchmark` package, and read `BURROW_BENCH` lines from `adb logcat`.
+
+## Bounded decode-ahead queue evaluation, 2026-12-16
+
+The queue was implemented in `ComicDecodeAhead` and wired into the horizontal
+reader so it is the single byte-prefetch and image-warmup scheduler:
+
+- Work is ordered as visible page first, then nearby pages toward the
+  direction of travel (inferred from center movement or passed explicitly).
+- Page-byte reads and actual image warmups have separate concurrency limits.
+  The warmup callback can return a future (`precacheImage`), so a slot stays
+  occupied until the decode settles. Byte-cache limits in
+  `ComicPageProvider` and the decoded-image pixel budget remain independent.
+- Advancing, resetting, or disposing drops queued work and invalidates
+  in-flight results. Running work still occupies its real slot until it
+  settles because platform image reads and decodes cannot be cancelled.
+- Requests deduplicate per page. Failures skip the page and free the slot.
+- Horizontal navigation advances the queue and trims page bytes outside its
+  window. A page whose metadata resolves after it is built now recomputes its
+  decode bounds, preventing an accidental full-resolution 1600 x 2400 decode.
+- Defaults after measurement: window 1, 1 concurrent warmup, 2 concurrent
+  byte reads; build-time `--dart-define` overrides
+  (`BURROW_COMIC_DECODE_WINDOW`, `_WARMUPS`, `_READS`) remain available for
+  experiments.
+
+### Method
+
+Same Galaxy S10, Android 12, display override, fixture (100 stored-entry JPEGs,
+1600 x 2400, 227 MiB), warm OS cache, horizontal profile build, and benchmark
+sequence as above. Each configuration was built with
+`--dart-define=BURROW_COMIC_DECODE_READS=2`, installed with `install -r`, and
+given one excluded warm-up launch followed by 3 measured runs. The baseline is
+3 fresh measured runs of the pre-queue working-tree scheduler (window 3,
+unbounded warmups, independent controller prefetch), before queue changes.
+Grouped runs were used because reinstalling a 137 MB APK before every run would
+add package-install variance; runs were not alternated across configurations.
+The phone briefly disconnected during the later zoom quality probe and then
+reconnected, so the headroom device run and screenshot check were completed.
+
+### Results (3 measured runs per configuration)
+
+| Configuration | First page ready (median, range) | Cold jump to 90 | Cold jump to 11 | Rapid 20 -> 60 |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline: w3, unbounded | 651 (420-840) ms | 326 (311-371) ms | 312 (296-366) ms | 374 (344-524) ms |
+| w3, 1 warmup | 545 (380-581) ms | 176 (154-185) ms | 170 (167-194) ms | 187 (170-191) ms |
+| w3, 2 warmups | 307 (289-340) ms | 186 (182-186) ms | 197 (186-218) ms | 213 (191-258) ms |
+| w2, 1 warmup | 404 (290-415) ms | 172 (165-182) ms | 198 (183-298) ms | 202 (197-246) ms |
+| w2, 2 warmups | 343 (309-428) ms | 179 (172-182) ms | 189 (177-200) ms | 241 (171-264) ms |
+| w1, 1 warmup | 273 (271-382) ms | 188 (163-217) ms | 216 (191-245) ms | 194 (187-270) ms |
+
+Sequential flip ready times (pages 1-10, all targets `prebuilt=true`) had a
+median of 28-32 ms across the queue configurations, matching the baseline
+median of 29 ms; individual values were 15-83 ms.
+
+| Configuration | Sequential raster p95 (median, range) | Over 16.7 ms | Peak RSS (median, range) | Final TOTAL PSS | Final Graphics |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline: w3, unbounded | 13.1 (12.2-20.9) ms | 3 / 69 | 598.7 (592.0-617.4) MiB | 494.2 MiB | 216.8 MiB |
+| w3, 1 warmup | 18.7 (13.1-38.0) ms | 6 / 60 | 585.9 (581.3-598.0) MiB | 507.0 MiB | 246.5 MiB |
+| w3, 2 warmups | 24.0 (12.7-28.9) ms | 4 / 60 | 604.3 (582.9-611.2) MiB | 519.2 MiB | 252.0 MiB |
+| w2, 1 warmup | 21.2 (15.8-31.1) ms | 7 / 60 | 565.3 (554.2-567.3) MiB | 483.7 MiB | 218.6 MiB |
+| w2, 2 warmups | 16.8 (15.3-28.9) ms | 6 / 60 | 563.2 (562.0-564.7) MiB | 484.0 MiB | 220.2 MiB |
+| w1, 1 warmup | 13.2 (12.3-38.5) ms | 6 / 97 | 540.3 (539.4-540.6) MiB | 423.6 MiB | 168.4 MiB |
+
+Every measured page still decoded at 1365 x 2048 pixels (2.80 MP, about
+11.2 MB RGBA). The queue cut cold jumps to about 170-220 ms typical and rapid
+jumps to about 190-240 ms, while window 1 reduced final PSS by about 70 MiB,
+Graphics by about 48 MiB, and peak RSS by about 58 MiB versus the fresh
+baseline. Two concurrent warmups improved first-page time at window 3 but did
+not improve cold or rapid jumps and raised peak memory and raster tail; the
+window size was the strongest memory factor. Window 1 sequential frames were
+more numerous (31-33 per run versus 21-26) with similar per-frame p95; this
+needs validation on real comics.
+
+Limitations remain: one synthetic stored-entry CBZ with warm OS cache, one
+device, profile mode, horizontal mode only, no CBR/compressed archives, no
+vertical scrolling, no real scan text, no low-memory device, and only 3
+measured runs per configuration after one excluded warm-up. Tail estimates
+from 3 samples are weak. The baseline APK was installed earlier, while each
+queue configuration had its own install/warm-up.
+
+### Decode dimension and zoom quality check
+
+With window 1 and 1 warmup, peak RSS was still about 540 MiB and decoded pages
+dominate the remaining graphics memory. A headroom 1.0 variant was built and
+measured on the same S10 and fixture (window 1, 1 warmup, 2 reads), with one
+excluded warm-up and 3 measured runs. Pages decoded at 1080 x 1620 (1.75 MP,
+about 7.0 MB RGBA).
+
+| Configuration | First page ready | Cold jump to 90 | Cold jump to 11 | Rapid 20 -> 60 | Sequential raster p95 | Over 16.7 ms | Peak RSS | Final TOTAL PSS | Final Graphics |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Window 1, headroom 1.5 | 273 (271-382) ms | 188 (163-217) ms | 216 (191-245) ms | 194 (187-270) ms | 13.2 (12.3-38.5) ms | 6 / 97 | 540.3 (539.4-540.6) MiB | 423.6 MiB | 168.4 MiB |
+| Window 1, headroom 1.0 | 370 (368-489) ms | 192 (172-208) ms | 162 (144-201) ms | 206 (170-273) ms | 23.3 (10.7-27.0) ms | 7 / 99 | 526.0 (525.5-543.8) MiB | 427.1 MiB | 188.8 MiB |
+
+Peak RSS was only about 14 MiB lower. Final PSS and Graphics were slightly
+higher, probably because Flutter's image cache byte budget retained more of
+the smaller decoded pages. Cold and rapid jumps and sequential frames did not
+improve clearly.
+
+Quality was checked with a generated 1600 x 2400 page containing small body
+text, monospace text, thin panel borders, building hatching, speech-bubble
+text, and radial line art. At fit size (displayed at 1080 x 1620), the
+headroom 1.0 device screenshot looked clear and close to the 1.5 case; an
+offline pixel comparison gave an edge-energy ratio of 0.97 for text and
+hatching. At 2x zoom, the headroom 1.0 device screenshot was visibly softer on
+text and fine radial/hatching lines. The offline comparison gave an
+edge-energy ratio of 0.67 for text and 0.55 for hatching at 2x zoom.
+
+Recommendation: keep headroom 1.5 and the 2048 px cap. Reducing decode size
+did not deliver a useful memory reduction at the process level and visibly
+softened zoomed text and line art. If low-RAM devices need a smaller footprint,
+first bound decoded-image retention (the image cache appears to keep more
+pages than the active window), or offer a separate quality setting scoped to
+those devices.
+
+### Next steps
+
+1. Bound decoded-image retention, not just decode requests. Graphics memory
+   still holds many previously viewed pages after jumps. Test evicting or
+   lowering the lifetime of image-cache entries outside the active window and
+   re-measure PSS/Graphics.
+2. Validate window 1 and the queue on real mixed-size CBZ comics, including
+   rapid flips and text/art at fit and zoom, before making it the final
+   default on all devices.
+3. Add vertical mode to the bounded queue with viewport-based decode bounds;
+   vertical pages still use independent prefetch and unbounded natural decode.
+4. Measure CBR extraction cost and solid-archive behavior before reusing this
+   queue for CBR. CBR currently holds every page in Dart memory.
+5. Re-run this benchmark with real fixtures, compressed archives, cold
+   storage, and at least one memory-constrained device; 3 samples per
+   configuration are only directional.
+
+The isolated `.benchmark` package, its external fixture directory, and
+temporary benchmark files on the phone were removed after these runs. The
+normal `com.paulchukwuemeka.burrow` install was not updated or uninstalled.

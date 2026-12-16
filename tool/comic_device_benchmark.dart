@@ -8,6 +8,7 @@ import 'package:burrow/db/database.dart' as db;
 import 'package:burrow/models/book.dart';
 import 'package:burrow/screens/reader_screen.dart';
 import 'package:burrow/services/library_service.dart';
+import 'package:burrow/services/comic_decode_ahead.dart';
 import 'package:burrow/src/rust/frb_generated.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -217,6 +218,11 @@ Future<void> jumpAndMeasure(
 
 Future<void> runBenchmark() async {
   try {
+    print(
+      'BURROW_BENCH queue window=$comicDecodeAheadDefaultWindow '
+      'reads=$comicDecodeAheadDefaultMaxReads '
+      'warmups=$comicDecodeAheadDefaultMaxWarmups',
+    );
     await waitFor(
       () => frameCounter > 0 && pageVisibleWithImage(0),
       'first page',

@@ -18,6 +18,8 @@ Progress: the reader now has a file-backed CBZ source with on-demand page reads,
 
 Update 2026-12-16: a first full-reader profile benchmark on the Galaxy S10 is recorded in `docs/comic-io-benchmark.md`. It covers one synthetic 100-page CBZ in horizontal mode. The visible-first scheduling change measured better rapid-jump latency, raster jank, and memory than the prior schedule, but isolated cold page jumps still take ~300-350 ms and peak process RSS is ~590 MiB. The next experiment is a bounded decode-ahead queue with a smaller window; vertical mode, CBR, real books, and low-memory devices still need measurement.
 
+Update 2026-12-16 (queue evaluation): the bounded queue is implemented for horizontal mode with separate byte-read and actual-warmup limits, stale-work invalidation, deduplication, failures, reset/disposal, and default window 1 / 1 warmup / 2 byte reads. On the same S10 and synthetic fixture, 3 measured runs per configuration put cold jumps at about 170-220 ms and rapid jumps at about 190-240 ms; window 1 lowered final PSS to about 424 MiB, Graphics to about 168 MiB, and peak RSS to about 540 MiB. Two concurrent warmups did not improve cold/rapid jumps and raised memory/raster tail. Headroom 1.0 was measured on the same device (1080 x 1620 per page): peak RSS fell only about 14 MiB, final PSS and Graphics were slightly higher, and fit-size text was clear while 2x-zoomed text and fine lines were visibly softer. It was not adopted; keep headroom 1.5 and the 2048 px cap. Next: bound decoded-image retention outside the active window, integrate vertical mode, validate on real CBZ and zoom, and measure CBR extraction cost. The phone `.benchmark` package, fixture, and temporary files were removed; the main app retained its previous install timestamps and data directory.
+
 ## 1. Establish baseline and fixtures
 
 - Add a repeatable profile-mode benchmark procedure and record device, OS, build, archive size, page count, image dimensions, compression method, and whether filesystem caches are warm.
@@ -57,13 +59,13 @@ Update 2026-12-16: a first full-reader profile benchmark on the Galaxy S10 is re
 
 ## 5. Coordinate prefetch, decode, and vertical rendering
 
-- Replace independent byte-prefetch and decode-ahead scheduling with a bounded queue: visible page first, then nearby pages biased toward travel direction. Deduplicate work, limit concurrent I/O and decodes, and invalidate stale queued work after a jump, book change, or close.
-- Budget compressed page bytes and decoded images separately. Tune the window against device memory and measurement; avoid full-resolution decoding when dimensions are unknown by resolving dimensions before decode where possible.
-- Apply appropriate viewport-based decode sizing to vertical pages while retaining acceptable zoom quality. Revisit decode sizes when viewport, fit mode, pixel ratio, or zoom changes.
-- Bound the lifetime of vertical page keys and transformation controllers. Verify mixed-height jumps, page tracking, scroll restoration, and placeholder-to-image layout changes.
-- Keep preview thumbnails low-resolution and ensure their requests cannot evict or delay the visible page.
+- Replace independent byte-prefetch and decode-ahead scheduling with a bounded queue: visible page first, then nearby pages biased toward travel direction. Deduplicate work, limit concurrent I/O and decodes, and invalidate stale queued work after a jump, book change, or close. **Partially done (horizontal):** bounded queue, separate read/warmup limits, dedupe, stale invalidation, reset/dispose and defaults are implemented with targeted tests and phone measurements.
+- Budget compressed page bytes and decoded images separately. Tune the window against device memory and measurement; avoid full-resolution decoding when dimensions are unknown by resolving dimensions before decode where possible. **Byte cache and decode bounds are separate; horizontal lazy pages now recompute bounds after metadata resolves. Decoded-image retention outside the window is still unbounded and is the next optimization.**
+- Apply appropriate viewport-based decode sizing to vertical pages while retaining acceptable zoom quality. Revisit decode sizes when viewport, fit mode, pixel ratio, or zoom changes. **Horizontal defaults kept at headroom 1.5 and 2048 px cap after offline zoom quality check; vertical and device zoom validation remain.**
+- Bound the lifetime of vertical page keys and transformation controllers. Verify mixed-height jumps, page tracking, scroll restoration, and placeholder-to-image layout changes. **Outstanding.**
+- Keep preview thumbnails low-resolution and ensure their requests cannot evict or delay the visible page. **Preview thumbnails still use cacheWidth 104; contention with the new queue not yet measured.**
 
-**Done when:** fast navigation stays responsive without unbounded in-flight work or cache growth; vertical and horizontal modes retain correct position and usable zoom; measurements show the impact.
+**Done when:** fast navigation stays responsive without unbounded in-flight work or cache growth; vertical and horizontal modes retain correct position and usable zoom; measurements show the impact. **Horizontal queue shows impact on synthetic CBZ; cache growth, vertical, real comics, zoom, and CBR remain open.**
 
 ## 6. Verify and roll out
 

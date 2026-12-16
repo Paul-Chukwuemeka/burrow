@@ -44,17 +44,16 @@ const comicMaxDecodePixels = 4 * 1024 * 1024;
   final displayScale = switch (fit) {
     BoxFit.fitWidth => viewport.width / naturalWidth,
     BoxFit.fitHeight => viewport.height / naturalHeight,
-    BoxFit.contain =>
-      math.min(
-        viewport.width / naturalWidth,
-        viewport.height / naturalHeight,
-      ),
+    BoxFit.contain => math.min(
+      viewport.width / naturalWidth,
+      viewport.height / naturalHeight,
+    ),
     // BoxFit.fill/cover/none are not offered by the reader's fit mode; treat
     // them like contain so the switch stays exhaustive.
     _ => math.min(
-        viewport.width / naturalWidth,
-        viewport.height / naturalHeight,
-      ),
+      viewport.width / naturalWidth,
+      viewport.height / naturalHeight,
+    ),
   };
   if (displayScale <= 0 || displayScale.isNaN) return null;
   final decodeScale = math.min(
@@ -68,10 +67,7 @@ const comicMaxDecodePixels = 4 * 1024 * 1024;
   // dimensions are given, so these must stay aspect-correct.
   const maxDimension = comicMaxDecodeDimension;
   if (width > maxDimension || height > maxDimension) {
-    final shrink = math.max(
-      width / maxDimension,
-      height / maxDimension,
-    );
+    final shrink = math.max(width / maxDimension, height / maxDimension);
     width = (width / shrink).floor();
     height = (height / shrink).floor();
   }
@@ -92,10 +88,8 @@ const comicMaxDecodePixels = 4 * 1024 * 1024;
 /// which can miss the warmed entry. Building it here — once — keeps the key
 /// reliable and lets `ResizeImage(…, allowUpscaling: false)` cap decodes at
 /// native resolution.
-ImageProvider comicPageImageProvider(
-  Uint8List bytes,
-  (int, int) bounds,
-) => ResizeImage(
+ImageProvider comicPageImageProvider(Uint8List bytes, (int, int) bounds) =>
+    ResizeImage(
       MemoryImage(bytes),
       width: bounds.$1,
       height: bounds.$2,
@@ -110,107 +104,303 @@ typedef ComicPageBytesLoader = Future<Uint8List?> Function(int index);
 typedef ComicBoundsResolver = (int, int)? Function(int index);
 
 /// Submits [provider] for caching — production wires this to
-/// `precacheImage(provider, context)`; tests record instead.
-typedef ComicImageWarmer = void Function(ImageProvider provider);
+/// `precacheImage(provider, context)`; tests record instead. Returning a
+/// future lets the scheduler count the actual decode until it settles.
+typedef ComicImageWarmer = FutureOr<void> Function(ImageProvider provider);
+
+/// Default queue shape, overridable at build time for device experiments.
+/// Byte reads and image warmups have separate concurrency limits, and match
+/// the page-byte cache and decoded-image pixel budget independently.
+const int comicDecodeAheadDefaultWindow = int.fromEnvironment(
+  'BURROW_COMIC_DECODE_WINDOW',
+  defaultValue: 1,
+);
+const int comicDecodeAheadDefaultMaxWarmups = int.fromEnvironment(
+  'BURROW_COMIC_DECODE_WARMUPS',
+  defaultValue: 1,
+);
+const int comicDecodeAheadDefaultMaxReads = int.fromEnvironment(
+  'BURROW_COMIC_DECODE_READS',
+  defaultValue: 2,
+);
 
 /// Decodes comic pages ahead of the visible one into Flutter's image cache,
 /// so flipping paints instantly instead of decoding at press time.
 ///
-/// Dataplane contract: page *bytes* are cheap (the CBZ provider keeps the
-/// whole archive decompressed, CBR holds every page from parse), so this
-/// cache only adds the expensive half — an async decode per page, evaluated
-/// over a window around the reader position. Both the ahead pass and the
-/// rendering widget must build the same `ResizeImage(MemoryImage(bytes))`
-/// provider; the produced `Uint8List` keeps instance identity in the byte
-/// LRU, so the two constructions hit the same image-cache key exactly.
+/// Page bytes come from the active source; CBR currently holds every page
+/// from parse. This cache adds an async decode per page, evaluated over a
+/// window around the reader position. Both the ahead pass and the rendering
+/// widget must build the same `ResizeImage(MemoryImage(bytes))` provider; the
+/// produced `Uint8List` keeps instance identity in the byte LRU, so the two
+/// constructions hit the same image-cache key exactly.
 ///
-/// Triggered from the screen on open and on every page change:
-/// advancing does not repaint anything; it only warms.
+/// Work is queued in reading priority: the visible page first, then nearby
+/// pages toward the direction of travel. A bounded number of prefetches and
+/// actual image warmups run at once. Jumping, resetting, or disposing drops
+/// queued work and invalidates in-flight results without cancelling futures
+/// that the platform cannot cancel.
 class ComicDecodeAhead {
   ComicDecodeAhead({
     required this.loadBytes,
     required this.resolveBounds,
     required this.warmup,
-    this.window = 3,
+    this.window = comicDecodeAheadDefaultWindow,
+    int maxConcurrentReads = comicDecodeAheadDefaultMaxReads,
+    int maxConcurrentWarmups = comicDecodeAheadDefaultMaxWarmups,
     this.onSkip,
-  });
+  }) : maxConcurrentReads = math.max(1, maxConcurrentReads),
+       maxConcurrentWarmups = math.max(1, maxConcurrentWarmups);
 
   /// Pages prefetched on each side of the reader position.
   int window;
+
+  /// Maximum page-byte loads active at once (separate byte-cache budget).
+  final int maxConcurrentReads;
+
+  /// Maximum image warmups actually in flight at once (decoded-image budget).
+  final int maxConcurrentWarmups;
 
   final ComicPageBytesLoader loadBytes;
   final ComicBoundsResolver resolveBounds;
   final ComicImageWarmer warmup;
 
-  /// Observability hook for the "skipped, decode impossible" case.
+  /// Observability hook for a page that cannot be decoded.
   final void Function(int index, Object reason)? onSkip;
 
   final Map<int, _DecodeTicket> _tickets = {};
+  final List<int> _order = [];
+  final List<int> _queue = [];
+  final List<Completer<void>> _idleWaiters = [];
+  int? _lastCenter;
+  int _direction = 1;
+  int _readsActive = 0;
+  int _warmupsActive = 0;
+  bool _disposed = false;
 
-  /// Resolves once all currently pending decodes settle (never throws).
-  Future<void> get debugIdle =>
-      Future.wait(_tickets.values.map((t) => t.done.future)).then<void>((_) {});
+  /// Resolves once all currently pending work settles (never throws).
+  Future<void> get debugIdle {
+    if (_isIdle) return Future<void>.value();
+    final completer = Completer<void>();
+    _idleWaiters.add(completer);
+    return completer.future;
+  }
 
-  /// Requests decodes for pages in [center − window, center + window].
+  /// Requests decodes in [center]'s window, prioritizing visible pages and
+  /// pages in the direction of travel. A nonzero [direction] overrides the
+  /// direction inferred from center changes.
   ///
-  /// Idempotent per page: in-flight and already-warmed pages dedupe.
-  /// Finished tickets persist (so repeats skip) but are pruned when they
-  /// fall out of the window — revisiting then re-warms, cheap when the
-  /// image cache still holds the frame, a fresh decode when it does not.
-  void advance(int center) {
-    final window = this.window;
-    _tickets.removeWhere(
-      (index, ticket) => !ticket.waiting && (index - center).abs() > window,
-    );
-    for (var i = center - window; i <= center + window; i++) {
-      if (i < 0) continue;
-      if (_tickets.containsKey(i)) continue;
-      final ticket = _DecodeTicket();
-      _tickets[i] = ticket;
-      unawaited(_decode(i, ticket));
+  /// Idempotent per page: queued, in-flight, and already-warmed pages dedupe.
+  /// Finished tickets stay while inside the window so repeating advance is
+  /// free; they are pruned when the window moves away, and revisiting re-warms
+  /// (cheap when the image cache still holds the frame, a fresh decode when it
+  /// does not).
+  void advance(int center, {int? direction}) {
+    if (_disposed) return;
+    final previous = _lastCenter;
+    if (direction != null && direction != 0) {
+      _direction = direction > 0 ? 1 : -1;
+    } else if (previous != null && center != previous) {
+      _direction = center > previous ? 1 : -1;
     }
+    _lastCenter = center;
+
+    final order = _desiredOrder(center, _direction);
+    final keep = order.toSet();
+    final removed = <int>[];
+    _tickets.forEach((index, ticket) {
+      if (keep.contains(index)) return;
+      ticket.stale = true;
+      if (!ticket.done.isCompleted) ticket.done.complete();
+      removed.add(index);
+    });
+    for (final index in removed) {
+      _tickets.remove(index);
+    }
+
+    _order
+      ..clear()
+      ..addAll(order);
+    for (final index in order) {
+      _tickets.putIfAbsent(index, () => _DecodeTicket(index));
+    }
+    _queue.clear();
+    for (final index in order) {
+      final ticket = _tickets[index]!;
+      if (ticket.phase == _DecodePhase.queued) _queue.add(index);
+    }
+    _pump();
+    _notifyIdle();
   }
 
   /// Drops all bookkeeping (called when the provider or book changes).
   void reset() {
     for (final ticket in _tickets.values) {
+      ticket.stale = true;
       if (!ticket.done.isCompleted) ticket.done.complete();
     }
     _tickets.clear();
+    _order.clear();
+    _queue.clear();
+    _lastCenter = null;
+    _direction = 1;
+    _notifyIdle();
   }
 
-  void dispose() => reset();
+  void dispose() {
+    _disposed = true;
+    reset();
+  }
 
-  /// Indices either warmed or currently decoding (test/debug observability).
+  /// Indices in the current window (test/debug observability).
   @visibleForTesting
   Set<int> get debugDecoded => _tickets.keys.toSet();
 
-  Future<void> _decode(int index, _DecodeTicket ticket) async {
+  @visibleForTesting
+  int get debugActiveReads => _readsActive;
+
+  @visibleForTesting
+  int get debugActiveWarmups => _warmupsActive;
+
+  List<int> _desiredOrder(int center, int direction) {
+    final order = <int>[];
+    final span = math.max(0, window);
+    for (var distance = 0; distance <= span; distance++) {
+      if (distance == 0) {
+        order.add(center);
+        continue;
+      }
+      final ahead = center + direction * distance;
+      final behind = center - direction * distance;
+      if (ahead >= 0) order.add(ahead);
+      if (behind >= 0 && behind != ahead) order.add(behind);
+    }
+    return order;
+  }
+
+  bool get _isIdle {
+    if (_queue.isNotEmpty || _readsActive > 0 || _warmupsActive > 0) {
+      return false;
+    }
+    for (final ticket in _tickets.values) {
+      if (!ticket.done.isCompleted) return false;
+    }
+    return true;
+  }
+
+  void _notifyIdle() {
+    if (!_isIdle || _idleWaiters.isEmpty) return;
+    final waiters = List<Completer<void>>.of(_idleWaiters);
+    _idleWaiters.clear();
+    for (final waiter in waiters) {
+      if (!waiter.isCompleted) waiter.complete();
+    }
+  }
+
+  void _pump() {
+    if (_disposed) return;
+    while (_readsActive < maxConcurrentReads && _queue.isNotEmpty) {
+      final index = _queue.removeAt(0);
+      final ticket = _tickets[index];
+      if (ticket == null ||
+          ticket.stale ||
+          ticket.phase != _DecodePhase.queued) {
+        continue;
+      }
+      ticket.phase = _DecodePhase.reading;
+      _readsActive++;
+      unawaited(_load(index, ticket));
+    }
+    for (final index in _order) {
+      if (_warmupsActive >= maxConcurrentWarmups) break;
+      final ticket = _tickets[index];
+      if (ticket == null ||
+          ticket.stale ||
+          ticket.phase != _DecodePhase.readyToWarm) {
+        continue;
+      }
+      final provider = ticket.provider;
+      if (provider == null) continue;
+      ticket.phase = _DecodePhase.warming;
+      _warmupsActive++;
+      unawaited(_warm(index, ticket, provider));
+    }
+  }
+
+  void _completeTicket(_DecodeTicket ticket) {
+    ticket.phase = _DecodePhase.done;
+    if (!ticket.done.isCompleted) ticket.done.complete();
+  }
+
+  void _skip(int index, Object reason) {
+    try {
+      onSkip?.call(index, reason);
+    } catch (_) {}
+  }
+
+  Future<void> _load(int index, _DecodeTicket ticket) async {
     try {
       final bytes = await loadBytes(index);
+      if (_disposed || ticket.stale || !identical(_tickets[index], ticket)) {
+        return;
+      }
       if (bytes == null || bytes.isEmpty) {
-        onSkip?.call(index, 'no bytes');
+        _skip(index, 'no bytes');
+        _completeTicket(ticket);
         return;
       }
       final bounds = resolveBounds(index);
       if (bounds == null) {
-        onSkip?.call(index, 'no bounds');
+        _skip(index, 'no bounds');
+        _completeTicket(ticket);
         return;
       }
-      warmup(comicPageImageProvider(bytes, bounds));
+      ticket.provider = comicPageImageProvider(bytes, bounds);
+      ticket.phase = _DecodePhase.readyToWarm;
     } catch (error) {
-      onSkip?.call(index, error);
+      if (!_disposed && !ticket.stale && identical(_tickets[index], ticket)) {
+        _skip(index, error);
+        _completeTicket(ticket);
+      }
     } finally {
-      if (!ticket.done.isCompleted) ticket.done.complete();
+      _readsActive--;
+      if (!_disposed) _pump();
+      _notifyIdle();
+    }
+  }
+
+  Future<void> _warm(
+    int index,
+    _DecodeTicket ticket,
+    ImageProvider provider,
+  ) async {
+    try {
+      await Future<void>.sync(() => warmup(provider));
+      if (_disposed || ticket.stale || !identical(_tickets[index], ticket)) {
+        return;
+      }
+      _completeTicket(ticket);
+    } catch (error) {
+      if (!_disposed && !ticket.stale && identical(_tickets[index], ticket)) {
+        _skip(index, error);
+        _completeTicket(ticket);
+      }
+    } finally {
+      _warmupsActive--;
+      if (!_disposed) _pump();
+      _notifyIdle();
     }
   }
 }
 
-/// Track one requested decode; `done` completes when the decode settles
-/// (successfully or not), `waiting` is true while work is pending.
-class _DecodeTicket {
-  _DecodeTicket();
+enum _DecodePhase { queued, reading, readyToWarm, warming, done }
 
+/// Tracks one requested page through its byte read and image warmup.
+class _DecodeTicket {
+  _DecodeTicket(this.index);
+
+  final int index;
   final Completer<void> done = Completer<void>();
-  bool get waiting => !done.isCompleted;
+  _DecodePhase phase = _DecodePhase.queued;
+  ImageProvider? provider;
+  bool stale = false;
 }
