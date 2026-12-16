@@ -36,6 +36,8 @@ class BurrowLinearProgressIndicator extends StatefulWidget {
     this.stopSize = 4,
     this.wavelength,
     this.waveAmplitude,
+    this.strokeWidth,
+    this.ensureMinWave = false,
     this.animate = true,
     this.semanticsLabel,
     this.semanticsValue,
@@ -72,6 +74,14 @@ class BurrowLinearProgressIndicator extends StatefulWidget {
   /// Peak wave offset from the centre line. Defaults to the space left by
   /// the stroke, which is 3 dp at the 10 dp M3E size.
   final double? waveAmplitude;
+
+  /// Explicit active and track stroke. Defaults to the M3 cap of 4 dp, or
+  /// [height] when the indicator is shorter.
+  final double? strokeWidth;
+
+  /// Keeps at least one full wavelength of active wave visible at very low
+  /// progress, so a 3% bar reads as a wave rather than a single dot.
+  final bool ensureMinWave;
 
   /// Whether the value tween runs. Set false inside a parent that is already
   /// animating, or when progress updates arrive every frame.
@@ -146,7 +156,7 @@ class _BurrowLinearProgressIndicatorState
         scheme.primaryContainer;
     final stopColor = widget.stopColor ?? color;
     final height = widget.height;
-    final stroke = math.min(4.0, height);
+    final stroke = math.min(widget.strokeWidth ?? 4.0, height);
     final amplitude =
         widget.waveAmplitude ?? math.max(0.0, (height - stroke) / 2);
     final wavelength = widget.wavelength ?? (_isIndeterminate ? 20.0 : 40.0);
@@ -187,6 +197,7 @@ class _BurrowLinearProgressIndicatorState
           stopSize: math.min(widget.stopSize, height),
           wavelength: wavelength,
           amplitude: amplitude,
+          ensureMinWave: widget.ensureMinWave,
           textDirection: Directionality.of(context),
         ),
       );
@@ -236,6 +247,7 @@ class _WavyLinearProgressPainter extends CustomPainter {
     required this.stopSize,
     required this.wavelength,
     required this.amplitude,
+    required this.ensureMinWave,
     required this.textDirection,
   });
 
@@ -251,6 +263,7 @@ class _WavyLinearProgressPainter extends CustomPainter {
   final double stopSize;
   final double wavelength;
   final double amplitude;
+  final bool ensureMinWave;
   final TextDirection textDirection;
 
   @override
@@ -286,8 +299,17 @@ class _WavyLinearProgressPainter extends CustomPainter {
     double radius,
   ) {
     final clamped = value.clamp(0.0, 1.0);
-    final barHead = (clamped * width).clamp(radius, width - radius);
-    final trackStart = _trackStart(clamped, width, radius);
+    var barHead = (clamped * width).clamp(radius, width - radius);
+    // At very low progress the active segment is shorter than one wave, so
+    // the sine curve collapses into a dot. Extend the visible wave to one
+    // full cycle while keeping the reported value unchanged.
+    if (ensureMinWave && clamped > 0) {
+      barHead = math.max(
+        barHead,
+        math.min(width - radius, radius + wavelength),
+      );
+    }
+    final trackStart = _trackStart(clamped, barHead, width, radius);
 
     if (trackStart < width - radius) {
       _drawLine(canvas, trackStart, width - radius, centerY, trackColor);
@@ -380,11 +402,16 @@ class _WavyLinearProgressPainter extends CustomPainter {
     }
   }
 
-  double _trackStart(double clamped, double width, double radius) {
-    final barHead = clamped * width;
+  double _trackStart(
+    double clamped,
+    double barHead,
+    double width,
+    double radius,
+  ) {
+    final rawHead = clamped * width;
     // When the active indicator is still only its start cap, the gap is not
     // taken out of the track yet.
-    final effectiveGap = barHead < radius ? 0.0 : gap;
+    final effectiveGap = rawHead < radius ? 0.0 : gap;
     return (barHead + effectiveGap + stroke).clamp(radius, width - radius);
   }
 
@@ -392,8 +419,13 @@ class _WavyLinearProgressPainter extends CustomPainter {
     if (amplitude <= 0) {
       return 0;
     }
-    final grow = (progress / 0.10).clamp(0.0, 1.0);
     final shrink = ((1 - progress) / 0.05).clamp(0.0, 1.0);
+    if (ensureMinWave) {
+      // Keep the low-progress wave at full height so the first few percent
+      // still read as a wave instead of a flat line.
+      return amplitude * shrink;
+    }
+    final grow = (progress / 0.10).clamp(0.0, 1.0);
     return amplitude * math.min(grow, shrink);
   }
 
@@ -506,6 +538,7 @@ class _WavyLinearProgressPainter extends CustomPainter {
         oldDelegate.stopSize != stopSize ||
         oldDelegate.wavelength != wavelength ||
         oldDelegate.amplitude != amplitude ||
+        oldDelegate.ensureMinWave != ensureMinWave ||
         oldDelegate.textDirection != textDirection;
   }
 }

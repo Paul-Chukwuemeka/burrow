@@ -23,6 +23,16 @@ String formatDate(int ms) {
   return '${_monthNames[d.month - 1]} ${d.day}, ${d.year}';
 }
 
+/// Formats milliseconds-since-epoch as `"Sep 1"`, adding the year only when
+/// it differs from [now]'s year. Returns an empty string for a missing date.
+String formatShortDate(int ms, {DateTime? now}) {
+  if (ms <= 0) return '';
+  final d = DateTime.fromMillisecondsSinceEpoch(ms);
+  final currentYear = (now ?? DateTime.now()).year;
+  final monthDay = '${_monthNames[d.month - 1]} ${d.day}';
+  return d.year == currentYear ? monthDay : '$monthDay, ${d.year}';
+}
+
 /// Formats a [DateTime] as `"Sep 1, 2026"`.
 String formatDateTime(DateTime d) =>
     '${_monthNames[d.month - 1]} ${d.day}, ${d.year}';
