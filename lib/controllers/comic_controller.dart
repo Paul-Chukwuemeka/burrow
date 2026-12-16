@@ -20,12 +20,18 @@ class ComicReaderController extends ChangeNotifier {
     required this.settings,
     required this.library,
     this.onPageFlipped,
+    this.onHorizontalPageTarget,
   });
 
   final Book book;
   final ReaderSettings settings;
   final LibraryService library;
   final VoidCallback? onPageFlipped;
+
+  /// Called synchronously with the target page before a horizontal flip,
+  /// slider jump, or go-to-page moves the pager, so the decode-ahead queue
+  /// can prioritize that page before the pager starts animating.
+  final ValueChanged<int>? onHorizontalPageTarget;
 
   List<Uint8List> comicPages = [];
 
@@ -291,6 +297,7 @@ class ComicReaderController extends ChangeNotifier {
     }
     final pc = comicPageController;
     if (pc == null || !pc.hasClients) return;
+    onHorizontalPageTarget?.call(target);
     pc.animateToPage(
       target,
       duration: flipDuration,
@@ -314,11 +321,15 @@ class ComicReaderController extends ChangeNotifier {
     }
     final pc = comicPageController;
     if (pc == null || !pc.hasClients) return;
-    pc.animateToPage(
-      page,
-      duration: flipDuration,
-      curve: Curves.easeOutCubic,
-    );
+    onHorizontalPageTarget?.call(page);
+    // Slide only to a neighbour. A long jump animated across the whole book
+    // makes PageView build and decode every page along the scroll path, which
+    // spikes memory and delays the target page. Jump directly instead.
+    if ((page - comicPage).abs() <= 1) {
+      pc.animateToPage(page, duration: flipDuration, curve: Curves.easeOutCubic);
+    } else {
+      pc.jumpToPage(page);
+    }
   }
 
   void _scrollVerticalTo(int page, double? viewportHeight) {

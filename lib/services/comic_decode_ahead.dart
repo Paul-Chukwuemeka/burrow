@@ -148,6 +148,7 @@ class ComicDecodeAhead {
     int maxConcurrentReads = comicDecodeAheadDefaultMaxReads,
     int maxConcurrentWarmups = comicDecodeAheadDefaultMaxWarmups,
     this.onSkip,
+    this.onEvict,
   }) : maxConcurrentReads = math.max(1, maxConcurrentReads),
        maxConcurrentWarmups = math.max(1, maxConcurrentWarmups);
 
@@ -166,6 +167,10 @@ class ComicDecodeAhead {
 
   /// Observability hook for a page that cannot be decoded.
   final void Function(int index, Object reason)? onSkip;
+
+  /// Called when a warmed page leaves the active window (or on reset/dispose)
+  /// so the caller can drop its decoded image from the image cache.
+  final void Function(ImageProvider provider)? onEvict;
 
   final Map<int, _DecodeTicket> _tickets = {};
   final List<int> _order = [];
@@ -207,14 +212,20 @@ class ComicDecodeAhead {
     final order = _desiredOrder(center, _direction);
     final keep = order.toSet();
     final removed = <int>[];
+    final evicted = <ImageProvider>[];
     _tickets.forEach((index, ticket) {
       if (keep.contains(index)) return;
       ticket.stale = true;
       if (!ticket.done.isCompleted) ticket.done.complete();
       removed.add(index);
+      final provider = ticket.provider;
+      if (provider != null) evicted.add(provider);
     });
     for (final index in removed) {
       _tickets.remove(index);
+    }
+    for (final provider in evicted) {
+      _evict(provider);
     }
 
     _order
@@ -234,16 +245,28 @@ class ComicDecodeAhead {
 
   /// Drops all bookkeeping (called when the provider or book changes).
   void reset() {
+    final evicted = <ImageProvider>[];
     for (final ticket in _tickets.values) {
       ticket.stale = true;
       if (!ticket.done.isCompleted) ticket.done.complete();
+      final provider = ticket.provider;
+      if (provider != null) evicted.add(provider);
     }
     _tickets.clear();
     _order.clear();
     _queue.clear();
     _lastCenter = null;
     _direction = 1;
+    for (final provider in evicted) {
+      _evict(provider);
+    }
     _notifyIdle();
+  }
+
+  void _evict(ImageProvider provider) {
+    try {
+      onEvict?.call(provider);
+    } catch (_) {}
   }
 
   void dispose() {

@@ -527,3 +527,185 @@ include release-mode Burrow, before using these figures as a final product
 claim. The benchmark fixture, recordings, scripts, isolated package, and
 device overlays were cleaned up or restored after the runs; normal Burrow and
 CDisplayEx user data were left intact.
+
+## Comic reader memory and jump optimization, 2026-12-16
+
+This pass targeted two gaps from the head-to-head above: retained decoded
+images and long-jump latency. It used the same Galaxy S10 (SM-G973F,
+Android 12, serial `RF8M91XQSAB`, display override 1080 x 2280 at density 345,
+warm cache, horizontal single-page reading, synthetic 100-page CBZ fixture)
+and the same screen-recorded touch choreography and visible-page endpoint.
+
+### Investigation
+
+Temporary instrumentation in the benchmark build read Flutter `ImageCache`
+counts, live page widget indices, `ProcessInfo.currentRss`, `/proc` memory,
+and staged `dumpsys meminfo` output during the normal touch sequence.
+
+Before the fix:
+
+- `ImageCache.currentSize` grew with reading and ended at 9 decoded pages,
+  about 96 MiB of tracked decoded images, even though only 3 page widgets
+  and 3 live image entries stayed in the tree. Pages removed from the
+  decode-ahead window were never evicted from the image cache.
+- The pager built intermediate pages during long slider jumps because
+  `PageController.animateToPage` animated across the whole book. The touch
+  trace showed pages such as 82-85, 27-30, and 45-48 being built during
+  jumps, starting extra loads and decodes along the way.
+- The decode-ahead window was only recentered from `onPageChanged`, after the
+  jump animation was already under way, so the target page was not prioritized
+  at touch time.
+- Sequence diagnostics showed Graphics rising from about 158 MiB after page
+  turns to 297 MiB after the first long jump, with final PSS about 522 MiB.
+  A single-page diagnostic run ended at about 92 MiB Graphics with 2 live
+  pages, confirming that live decoded pages and GPU allocations, not the
+  Rust archive reader, dominate this metric.
+
+### Changes made
+
+- `ComicReaderController.jumpToPage` now slides only to a neighbour page.
+  Jumps of more than one page use `PageController.jumpToPage`, so the pager
+  does not build every page along the scroll path. Neighbour flips and
+  neighbour slider moves still animate.
+- Horizontal flip and jump targets are reported to the reader synchronously
+  before navigation, so the decode-ahead queue drops stale work and starts the
+  target window immediately.
+- `ComicDecodeAhead` accepts an `onEvict` callback and reports providers for
+  pages leaving its window, on reset, and on disposal. The reader evicts those
+  entries from Flutter's image cache. The page-byte cache stays separate and
+  unchanged.
+- Lazy comic page widgets evict their active image provider when the widget is
+  disposed or its page or bounds change, and use a load generation counter so
+  a late byte load cannot update the wrong page. Vertical lazy pages benefit
+  from the same disposal cleanup.
+- Decode bounds, zoom headroom (1.5), 2048 px cap, 4 MP pixel cap, page order,
+  and resume handling were not changed. No resolution or zoom-quality trade-off
+  was made.
+
+After the fix, the instrumented cache stayed at 3 decoded pages, about
+32 MiB, through page turns and all jumps, with no intermediate pages built
+during long jumps. Stage diagnostics after page turns fell from about 158 MiB
+to 117 MiB Graphics, after the first long jump from 297 MiB to 207 MiB, and
+at the tail from about 522 MiB to 430 MiB PSS. The remaining Graphics high-water
+is still much higher than the size of three decoded images; Flutter/Impeller
+and the Android graphics driver retain additional allocation, so graphics
+memory is not yet equivalent to the active-page count.
+
+### Baseline and improved measurements
+
+Two phases ran on the same device and fixture with the same scripts:
+
+- Baseline: the pre-change touch build of the isolated `.benchmark` package.
+- Improved: the same package rebuilt with the changes above.
+- Each phase ran one excluded warm-up per app, then four measured trials per
+  app in alternating order `B1 C1 B2 C2 B3 C3 B4 C4`.
+- The baseline phase ran 19:09-19:17 and the improved phase ran 19:37-19:44
+  on the same day. No completed measured trial was dropped. The baseline
+  sample included one slow rapid retarget (1679 ms) and one slow backward jump
+  (1086 ms); both remain in the tables and medians.
+- Timing is touch-down (red `Prs` overlay frame) to the first frame matching
+  the target reference page in the page-body region with MAD below 12/255 and
+  staying matched for three frames. All timings are screen-recorded action
+  latencies, not Burrow internal frame timestamps. Frame jank was not compared
+  because an equivalent Android-level method for both apps was not available.
+- Memory methods match the previous head-to-head: `VmHWM` and `VmRSS` from
+  `/proc/<pid>/status`, a ~0.15 s `VmRSS` sampler, and end-of-trial
+  `dumpsys meminfo` for TOTAL PSS, TOTAL RSS, and Graphics. Peak PSS sampling
+  remained unavailable because shell access to `/proc/<pid>/smaps_rollup` is
+  denied.
+
+Burrow baseline versus improved, milliseconds, median (range across 4 trials).
+"Rapid first" runs from the first rapid touch to page 60 visible; "rapid
+second" runs from the second rapid touch to page 60 visible. Sequential turns
+pool 20 taps per app per phase.
+
+| Burrow measure | Baseline | Improved | Paired median change |
+| --- | ---: | ---: | ---: |
+| Open book to page 1 | 708 (562-835) | 866 (780-1256) | +236 ms; not improved, higher in this run |
+| Sequential page turn | 702 (684-735) | 701 (681-803) | -2 ms; unchanged |
+| Jump to page 90 | 775 (622-788) | 467 (432-484) | -308 ms (range -356 to -138) |
+| Backward jump to page 11 | 813 (668-1086) | 476 (417-536) | -396 ms (range -553 to -131) |
+| Rapid retarget, first touch to page 60 | 945 (903-1928) | 659 (633-687) | -295 ms (range -1241 to -252) |
+| Rapid retarget, second touch to page 60 | 691 (652-1679) | 393 (368-403) | -308 ms (range -1276 to -264) |
+
+Memory, MiB, median (range across 4 trials). Negative change means Burrow used
+less memory after the fix.
+
+| Burrow memory measure | Baseline | Improved | Paired median change |
+| --- | ---: | ---: | ---: |
+| Peak process RSS (`VmHWM`) | 706.3 (684.5-729.2) | 569.7 (554.4-587.6) | -138.5 MiB (range -163.3 to -104.6) |
+| Final TOTAL PSS | 539.0 (504.1-572.6) | 427.6 (414.7-455.7) | -109.9 MiB (range -157.9 to -51.5) |
+| Final TOTAL RSS | 624.6 (587.9-658.2) | 519.8 (507.5-544.1) | -102.5 MiB (range -150.3 to -48.8) |
+| Final Graphics | 294.4 (245.3-297.4) | 204.9 (198.6-221.7) | -89.5 MiB (range -98.8 to -23.6) |
+
+### Improved Burrow against CDisplayEx
+
+CDisplayEx was re-run in the same two phases under the same scripts. Its
+results were stable across the two phases; the improved-phase medians are
+shown here. Burrow is still the profile build, while CDisplayEx is the
+installed full 1.3.96 (6296) release-style app. A matched release-mode Burrow
+run was not done, so build-type overhead remains a limitation.
+
+Milliseconds, median (range across 4 trials), improved phase:
+
+| Measure | Burrow improved | CDisplayEx | Paired median B - C |
+| --- | ---: | ---: | ---: |
+| Open book to page 1 | 866 (780-1256) | 658 (649-684) | +191 ms (CD faster in all 4 pairs) |
+| Sequential page turn | 701 (681-803) | 769 (766-800) | -70 ms (Burrow faster in all 4 pairs) |
+| Jump to page 90 | 467 (432-484) | 389 (366-431) | +60 ms (CD faster in all 4 pairs) |
+| Backward jump to page 11 | 476 (417-536) | 400 (362-449) | +70 ms (CD faster in 3 of 4 pairs; one pair -17 ms) |
+| Rapid retarget, first touch to page 60 | 659 (633-687) | 734 (636-751) | -85 ms (Burrow faster in 3 of 4 pairs) |
+| Rapid retarget, second touch to page 60 | 393 (368-403) | 452 (385-469) | -68 ms (Burrow faster in 3 of 4 pairs) |
+
+Memory, MiB, median (range across 4 trials), improved phase:
+
+| Measure | Burrow improved | CDisplayEx | Paired median B - C |
+| --- | ---: | ---: | ---: |
+| Peak process RSS (`VmHWM`) | 569.7 (554.4-587.6) | 301.6 (299.5-302.8) | +267.6 MiB |
+| Final TOTAL PSS | 427.6 (414.7-455.7) | 139.1 (138.1-146.6) | +289.1 MiB |
+| Final TOTAL RSS | 519.8 (507.5-544.1) | 293.8 (291.4-294.0) | +227.1 MiB |
+| Final Graphics | 204.9 (198.6-221.7) | 28.7 (28.6-29.4) | +175.8 MiB |
+
+The largest Burrow gains are long jumps and rapid retargeting: jump medians
+are now about 60-70 ms behind CDisplayEx instead of about 300-400 ms behind,
+and rapid second-touch response is slightly faster than CDisplayEx in this
+sample. Sequential turns remain about 70 ms faster. Opening the book was
+slower for Burrow in this run and remains a gap. Memory dropped by roughly
+20-30% across peak RSS, PSS, and Graphics, but Burrow is still about 2.7x
+CDisplayEx on peak RSS/PSS and about 7x on Graphics. The remaining memory gap
+is mainly Graphics and native/Flutter allocations, not compressed page bytes.
+
+### Limits and conclusion
+
+- One synthetic warm-cache CBZ on one phone in horizontal single-page mode;
+  real scanned comics, CBR/compressed archives, vertical reading, cold storage,
+  low-memory conditions, and zoom quality were not re-benchmarked in this pass.
+  Decode resolution and zoom headroom were left unchanged, so this change did
+  not trade away zoom detail.
+- Profile-mode Burrow against release-style CDisplayEx. The absolute memory
+  and timing values are not matched release-mode results.
+- Four measured trials per app per phase, with baseline outliers retained.
+  Tail estimates remain weak, and the higher open latency in the improved
+  phase was not isolated to a specific cause.
+- No equivalent frame-jank comparison was added; all interaction numbers are
+  screen-recorded touch-to-visible-page latencies.
+- New unit tests cover decode-ahead eviction on window moves, reset and
+  disposal, stale loads without providers, and controller target prioritization
+  with immediate long jumps. Targeted decode-ahead, controller, and new tests
+  pass, and Flutter analysis reported no issues for the changed files. The
+  existing preview-strip widget test still fails in this working tree because
+  its thumbnail pages load asynchronously without test-time async pumping.
+
+Recommendation: keep these changes. They remove the unbounded decoded-image
+cache growth and long-animation page flood, cut long-jump and rapid-retarget
+latency by 40-50%, and reduce Burrow memory by roughly 100-150 MiB without
+changing page resolution or sequential turn speed. Continue work on retained
+GPU/Flutter graphics memory and on opening latency, and validate with a
+release-mode build, real scanned comics, vertical mode, and a low-memory
+phone before calling Burrow equal to or better than CDisplayEx overall.
+
+The isolated `.benchmark` package, fixture copies, recordings, scripts, and
+device settings used for this pass were removed or restored afterwards. The
+normal Burrow and CDisplayEx installs, personal comic files, and reading
+progress were left intact; the CDisplayEx benchmark item showed page 1 before
+its temporary fixture copy was deleted.

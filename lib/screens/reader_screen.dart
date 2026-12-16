@@ -358,6 +358,7 @@ class ReaderScreenState extends State<ReaderScreen>
       settings: _settings,
       library: widget.library,
       onPageFlipped: _sessionCtrl.onPageFlipped,
+      onHorizontalPageTarget: _advanceComicWindow,
     );
     _comicCtrl.addListener(() {
       if (mounted) setState(() {});
@@ -3146,6 +3147,9 @@ class ReaderScreenState extends State<ReaderScreen>
     },
     onSkip: (index, reason) =>
         debugPrint('comic decode-ahead skipped page $index: $reason'),
+    onEvict: (provider) {
+      unawaited(provider.evict());
+    },
   );
 
   void _scrollToPreviewPage(int page) => _comicCtrl.scrollToPreviewPage(page);
@@ -4415,6 +4419,8 @@ class _LazyComicPageWidgetState extends State<_LazyComicPageWidget> {
   Uint8List? _bytes;
   bool _loading = false;
   Object? _error;
+  ImageProvider? _activeProvider;
+  int _loadGeneration = 0;
 
   @override
   void initState() {
@@ -4427,25 +4433,51 @@ class _LazyComicPageWidgetState extends State<_LazyComicPageWidget> {
   void didUpdateWidget(covariant _LazyComicPageWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.pageIndex != widget.pageIndex) {
+      _evictActiveProvider();
+      _loadGeneration++;
+      _loading = false;
       _bytes = widget.provider.peekPage(widget.pageIndex);
       _error = null;
-      if (_bytes == null && !_loading) _load();
+      if (_bytes == null) _load();
     }
+  }
+
+  void _evictActiveProvider() {
+    final provider = _activeProvider;
+    _activeProvider = null;
+    if (provider != null) unawaited(provider.evict());
+  }
+
+  @override
+  void dispose() {
+    _loadGeneration++;
+    _evictActiveProvider();
+    super.dispose();
   }
 
   Future<void> _load() async {
     if (_loading) return;
     _loading = true;
+    final generation = ++_loadGeneration;
+    final index = widget.pageIndex;
     try {
-      final bytes = await widget.provider.loadPage(widget.pageIndex);
-      if (!mounted) return;
+      final bytes = await widget.provider.loadPage(index);
+      if (!mounted ||
+          generation != _loadGeneration ||
+          index != widget.pageIndex) {
+        return;
+      }
       setState(() {
         _bytes = bytes;
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
-      debugPrint('Failed to load comic page ${widget.pageIndex}: $e');
+      if (!mounted ||
+          generation != _loadGeneration ||
+          index != widget.pageIndex) {
+        return;
+      }
+      debugPrint('Failed to load comic page $index: $e');
       setState(() {
         _error = e;
         _loading = false;
@@ -4470,12 +4502,20 @@ class _LazyComicPageWidgetState extends State<_LazyComicPageWidget> {
           intrinsic: (meta.intrinsicWidth, meta.intrinsicHeight),
         );
       }
+      final provider = bounds == null
+          ? null
+          : comicPageImageProvider(_bytes!, bounds);
+      if (provider == null) {
+        _evictActiveProvider();
+      } else if (provider != _activeProvider) {
+        final previous = _activeProvider;
+        _activeProvider = provider;
+        if (previous != null) unawaited(previous.evict());
+      }
       return ComicImage(
         bytes: _bytes!,
         fit: widget.fit,
-        provider: bounds == null
-            ? null
-            : comicPageImageProvider(_bytes!, bounds),
+        provider: provider,
         cacheWidth: widget.cacheWidth,
       );
     }
