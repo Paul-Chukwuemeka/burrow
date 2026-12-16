@@ -9,8 +9,8 @@ import '../theme/motion.dart';
 ///
 /// The 2024 M3 loading indicator morphs a filled shape through a fixed
 /// sequence. Flutter only ships the circular arc variant, so this widget
-/// implements the shape sequence directly with four representative silhouettes:
-/// burst, pentagon, rounded square and oval. Each shape is a radial profile
+/// implements the shape sequence directly with four Material silhouettes:
+/// square, four-sided cookie, pill and bun. Each shape is a radial profile
 /// sampled around the circle; consecutive profiles are blended with an eased
 /// radius so the outline flows instead of cross-fading.
 ///
@@ -106,7 +106,7 @@ class _ShapeMorphPainter extends CustomPainter {
   static const int _samples = 240;
 
   /// Shape held when the platform asks for reduced motion.
-  static const int _staticShape = 2;
+  static const int _staticShape = 0;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -178,41 +178,68 @@ abstract final class _ShapeProfiles {
     };
   }
 
-  static double Function(double angle) polygon({
-    required int sides,
-    required double round,
-    double rotation = 0,
-  }) {
-    final segment = 2 * math.pi / sides;
-    final base = math.cos(math.pi / sides);
+  /// Rounded square matching MaterialShapes.Square: corners sit on the
+  /// diagonals, with a corner radius of 0.3 of the full side.
+  static double Function(double angle) square() {
+    const corner = 0.6;
+    const straight = 1 - corner;
+    const maxRadius = straight * math.sqrt2 + corner;
     return (angle) {
-      final local = ((angle + rotation) % segment) - segment / 2;
-      final sharp = base / math.cos(local);
-      return sharp + (1 - sharp) * round;
+      final c = math.cos(angle).abs();
+      final s = math.sin(angle).abs();
+      final radius = s <= straight * c
+          ? 1 / c
+          : straight * (c + s) +
+                math.sqrt(
+                  straight * straight * (c + s) * (c + s) -
+                      2 * straight * straight +
+                      corner * corner,
+                );
+      return radius / maxRadius;
     };
   }
 
-  static double Function(double angle) ellipse({
-    required double rx,
-    required double ry,
-    double rotation = 0,
-  }) {
-    final cosRotation = math.cos(rotation);
-    final sinRotation = math.sin(rotation);
+  /// Horizontal capsule with rounded ends, running along the diagonals.
+  static double Function(double angle) pill() {
+    const halfHeight = 0.814;
+    const offset = 1 - halfHeight;
+    const rotation = -math.pi / 4;
     return (angle) {
-      final cos = math.cos(angle);
-      final sin = math.sin(angle);
-      final x = cos * cosRotation + sin * sinRotation;
-      final y = -cos * sinRotation + sin * cosRotation;
-      return 1 / math.sqrt((x / rx) * (x / rx) + (y / ry) * (y / ry));
+      final local = angle - rotation;
+      final c = math.cos(local).abs();
+      final s = math.sin(local).abs();
+      if (s < 1e-9) return 1;
+      if (c <= offset / halfHeight * s) return halfHeight / s;
+      return offset * c +
+          math.sqrt(
+            math.max(0, halfHeight * halfHeight - offset * offset * s * s),
+          );
+    };
+  }
+
+  /// MaterialShapes.Bun: soft lobes on the diagonals, a shallow flat top and
+  /// bottom, and the pinched waist on the horizontal axis.
+  static double Function(double angle) bun() {
+    const base = 0.72;
+    const vertical = 0.11;
+    const notch = 0.20;
+    return (angle) {
+      final cos2 = math.cos(2 * angle);
+      final lobe = 0.5 + 0.5 * math.cos(4 * (angle - math.pi / 4));
+      final verticalLift = math.max(0.0, -cos2);
+      final waist = math.max(0.0, cos2);
+      return base +
+          (1 - base) * lobe +
+          vertical * verticalLift * verticalLift -
+          notch * math.pow(waist, 40);
     };
   }
 
   /// The four shapes the loader cycles through.
   static final List<double Function(double angle)> sequence = [
-    burst(points: 12, inner: 0.72, sharpness: 2.0),
-    polygon(sides: 5, round: 0.18, rotation: -math.pi / 2),
-    polygon(sides: 4, round: 0.56, rotation: math.pi / 4),
-    ellipse(rx: 0.82, ry: 1, rotation: -0.35),
+    square(),
+    burst(points: 4, inner: 0.725, sharpness: 0.76, rotation: math.pi / 4),
+    pill(),
+    bun(),
   ];
 }
