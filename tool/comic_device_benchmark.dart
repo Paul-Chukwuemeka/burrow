@@ -24,6 +24,8 @@ int firstFrameMs = 0;
 int peakRss = 0;
 Timer? rssSampler;
 
+const bool touchBenchmark = bool.fromEnvironment('BURROW_BENCH_TOUCH');
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   initWatch.start();
@@ -63,6 +65,16 @@ Future<void> main() async {
     ..debugAddAll([book]);
   await database.insertBook(db.bookToCompanion(book));
 
+  if (touchBenchmark) {
+    print('BURROW_BENCH touch_mode=1');
+    runApp(
+      MaterialApp(
+        home: _BenchmarkLauncher(book: book, library: library),
+      ),
+    );
+    return;
+  }
+
   WidgetsBinding.instance.addTimingsCallback(frames.addAll);
   rssSampler = Timer.periodic(const Duration(milliseconds: 50), (_) {
     final rss = ProcessInfo.currentRss;
@@ -76,6 +88,49 @@ Future<void> main() async {
     ),
   );
   unawaited(runBenchmark());
+}
+
+/// Touch-driven mode used for a fair head-to-head comparison with another
+/// reader. It renders a single library entry; tapping anywhere opens the
+/// benchmark book with the same [ReaderScreen] and route as the real app.
+class _BenchmarkLauncher extends StatelessWidget {
+  const _BenchmarkLauncher({required this.book, required this.library});
+
+  final Book book;
+  final LibraryService library;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: InkWell(
+        key: const ValueKey('benchmark-open'),
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => ReaderScreen(book: book, library: library),
+            ),
+          );
+        },
+        child: const SizedBox.expand(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.menu_book_rounded, size: 72),
+                SizedBox(height: 16),
+                Text(
+                  'Benchmark',
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
+                ),
+                SizedBox(height: 8),
+                Text('Tap to open · 100 pages · 227 MiB'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 void tickFrame(Duration _) {

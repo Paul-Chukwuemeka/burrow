@@ -376,3 +376,154 @@ those devices.
 The isolated `.benchmark` package, its external fixture directory, and
 temporary benchmark files on the phone were removed after these runs. The
 normal `com.paulchukwuemeka.burrow` install was not updated or uninstalled.
+
+## Head-to-head against CDisplayEx on the same phone, 2026-12-16
+
+This test compared Burrow with CDisplayEx on the same Galaxy S10, Android 12
+(SM-G973F, ADB serial `RF8M91XQSAB`, display override 1080 x 2280 at density
+345, animation scales 1.5 / 1.0 / 1.5). Burrow was the profile build of the
+working tree at `com.paulchukwuemeka.burrow.benchmark` with the touch-mode
+launcher from `tool/comic_device_benchmark.dart` (`BURROW_BENCH_TOUCH=true`).
+CDisplayEx was the installed full edition 1.3.96 (6296) with its defaults
+left unchanged. Both apps used horizontal single-page mode, fit width, and
+the same 120 ms held touch injections. CDisplayEx page taps advance on the
+right side and open controls on the center; its bottom slider was used for
+jumps. Burrow used its own right-side page tap, center chrome tap, and bottom
+slider. The phone stayed unlocked on AC power; pointer location and touch
+location overlays were recorded, then all device settings and benchmark
+artifacts were restored or removed afterwards.
+
+Fixture: a deterministic synthetic CBZ with 100 stored JPEG pages,
+1600 x 2400 pixels each, 237,763,076 bytes (226.8 MiB), SHA-256
+`53a4c8cd17c51a5313bf28587cb06eda11d1651791dfdea1210f880a4f103939`,
+median JPEG size 2,376,501 bytes. Pages contain flat colour panels, circles,
+and simple shapes, not scanned comic art. Burrow staged the file into its
+app-internal documents directory before the timed section, matching the
+automatic harness above. CDisplayEx opened its shared-storage copy under
+`/sdcard/Download/burrow-bench/`. Both files were warm in the OS cache.
+
+Method:
+
+- Each trial force-stopped both apps, then launched the app under test fresh
+  and left it on its entry screen: Burrow's single-item benchmark launcher,
+  or CDisplayEx's Reading list with the benchmark item as the first row.
+  The timed section began later with a 2.5 s screen-recorder pre-roll, so
+  app process startup, Rust/Dart init, indexing, and fixture staging are not
+  included. The "open" measurement covers tapping the list/launcher entry
+  through the first visible page in the already-running app.
+- Choreography per trial: open the book; wait 2.5 s; tap next page five times
+  (pages 1 to 6) with 2.2 s between taps; tap center to show controls; wait
+  1.2 s; tap the slider at page 90; wait 2.5 s; tap the slider at page 11;
+  wait 2.5 s; tap the slider at page 20 and then at page 60 as soon as the
+  first touch command finished; wait 3 s. CDisplayEx then reset the slider to
+  page 1, pressed Back to save that position, and was force-stopped. Burrow
+  opens at page 1 after a force-stop. After all runs, CDisplayEx showed
+  "1 page read of 100" for the benchmark item, and its other library items
+  were untouched.
+- One excluded warm-up per app ran first. Then four measured trials per app
+  ran in alternating order, B1 C1 B2 C2 B3 C3 B4 C4, using the same script and
+  fixture. Earlier aborted recording attempts were caused by the shell
+  wrapper and screen recorder not finalizing the MP4; those attempts had no
+  valid recording and were rerun before measurement. No completed trial was
+  discarded.
+- Touch timing: each tap used `input motionevent DOWN x y`, slept 120 ms,
+  then `input motionevent UP x y`. Screen recording ran at 4 Mbit/s with
+  Android's pointer overlay visible. Press start was the first recorded frame
+  where the `Prs` overlay field showed the pressed red state. A page was
+  counted as visible at the first frame whose page-body region (left 850 px
+  of the 386-1900 px page area, leaving out chrome and slider) matched that
+  app's reference screenshot for the target page within a mean absolute
+  difference of 12/255 and stayed matched for three consecutive frames.
+  Reference screenshots were captured in the same app, layout, and page
+  position. Settled pages matched at 2.2-8.7 MAD; transition frames exceeded
+  the threshold. Video timestamps give roughly 17 ms frame resolution, with
+  screenrecord variable-frame-rate capture.
+- Memory: `VmHWM` (kernel peak RSS) and `VmRSS` came from
+  `/proc/<pid>/status` at the end of the trial, while a background sampler
+  polled `VmRSS` every ~0.15 s. `dumpsys meminfo` at the end of the trial
+  supplied TOTAL PSS, TOTAL RSS, and Graphics. `/proc/<pid>/smaps_rollup` was
+  permission-denied for the shell user, so in-trial peak PSS could not be
+  read.
+
+### Observed latency
+
+Milliseconds, median (range across 4 measured trials) unless noted. Each
+sequential-turn row pools 5 taps per trial (20 samples per app).
+
+| User action | Burrow | CDisplayEx | Paired median B - C |
+| --- | ---: | ---: | ---: |
+| Open book from entry screen to page 1 | 759 (601-1050) | 668 (664-684) | +83 ms (CD faster in 3 of 4 pairs; range -68 to +386) |
+| Sequential page turn (five next-page taps) | 704 (684-768) | 769 (752-802) | -67 ms (Burrow faster in all 4 pairs, by 54-69; per-trial medians) |
+| Long jump to page 90 via slider | 768 (636-837) | 431 (396-482) | +337 ms (CD faster in all 4 pairs, +235 to +407) |
+| Backward jump to page 11 via slider | 816 (675-970) | 399 (365-432) | +426 ms (CD faster in all 4 pairs, +293 to +538) |
+| Rapid retarget: first touch to page 60 visible | 992 (905-1002) | 652 (632-718) | +306 ms (CD faster in all 4 pairs, +255 to +370) |
+| Rapid retarget: second touch to page 60 visible | 719 (656-739) | 402 (382-452) | +298 ms (CD faster in all 4 pairs, +241 to +357) |
+
+One excluded warm-up trial per app gave: Burrow open 733, turns
+681-698, jumps 698-771, rapid first-to-final 902 and second touch to page 60
+647 ms; CDisplayEx open 665, turns 784-786, jumps 366-464, rapid first-to-final
+668 and second touch to page 60 413 ms. In the rapid sequence, neither app settled on the intermediate
+page 20 before page 60 appeared; the minimum MAD to page 20 was 41.4 for
+Burrow and 42.2 for CDisplayEx. The scripted down-to-down gap between the two
+rapid touches was similar for both apps (median 261 ms Burrow, 257 ms
+CDisplayEx, because each touch holds for 120 ms plus input command time).
+
+Observed user-facing pattern: Burrow was consistently about 50-70 ms faster
+on ordinary next-page taps and similar on opening the book, while CDisplayEx
+was consistently faster on slider jumps and rapid retargeting by about
+300-430 ms. Burrow's jump times were close to its page-turn times; CDisplayEx's
+slider jumps were faster than its own page-turn time under these settings.
+The cause of that difference (transition style, rendering path, or caching)
+was not instrumented here. These numbers include each app's own transition
+animation and touch response as captured on screen.
+
+### Observed memory
+
+MiB, median (range across 4 measured trials). VmHWM and sampled VmRSS are
+process totals from `/proc`; PSS, RSS, and Graphics are the final
+`dumpsys meminfo` readings after the last action. Paired differences show
+Burrow minus CDisplayEx.
+
+| Measure | Burrow | CDisplayEx | Paired median difference |
+| --- | ---: | ---: | ---: |
+| Peak process RSS (`VmHWM`) | 744.5 (733.2-778.7) | 307.3 (306.6-309.1) | +437.3 MiB |
+| Peak sampled `VmRSS` (~0.15 s polling) | 734.4 (730.1-746.7) | 307.2 (306.6-308.9) | not paired |
+| Final TOTAL PSS | 581.6 (573.7-616.6) | 159.0 (148.7-165.0) | +424.5 MiB (range +421.2 to +451.6) |
+| Final TOTAL RSS | 663.3 (657.0-695.4) | 298.3 (297.7-299.5) | not paired |
+| Final Graphics | 300.0 (296.5-311.9) | 28.8 (28.3-29.6) | +270.9 MiB (range +268.2 to +282.8) |
+
+Burrow's higher memory is dominated by Graphics memory, consistent with
+Flutter rendering and retained decoded page images; CDisplayEx showed about
+29 MiB Graphics. The measurement is limited to end-of-trial dumpsys for PSS
+and the kernel high-water RSS mark; it does not show peak PSS within a trial.
+The memory readings include all stages of the choreography (open, page turns,
+and jumps) and differ from the automatic harness above, which stages the file
+to internal storage and reads `ProcessInfo.currentRss`.
+
+### Limits and recommendation
+
+Not tested: cold app startup from launcher (both apps were already running
+before the timed tap), cold storage or network storage, real scanned comics
+with mixed page sizes and compressible content, CBR and compressed archives,
+vertical/continuous reading mode, zoom and pan, night or low-memory states,
+other devices, and release-mode Burrow. Burrow's profile build may carry
+debug overhead compared with a release build, while CDisplayEx was an
+installed release-style app; the launcher screen is also simpler than
+CDisplayEx's Reading list, so the open metric is not a matched UI comparison.
+Frame timing and jank were not compared because the apps use different
+rendering stacks and equivalent per-frame instrumentation was not available;
+the screen-recorded action latencies are the comparable user-facing result.
+One synthetic fixture and four measured trials per app keep tail estimates
+weak.
+
+Recommendation: keep sequential page-turn behavior, which is consistently a
+little faster than CDisplayEx, but treat memory and long jumps as the gaps
+worth closing. Burrow's roughly 745 MiB peak RSS, 582 MiB final PSS, and
+300 MiB Graphics on a 100-page synthetic comic are high for mid-range phones,
+so decoded-image retention and graphics-memory work should continue before
+claiming an overall win. Re-run this head-to-head on real scanned comics,
+vertical mode, cold startup, and at least one memory-constrained phone, and
+include release-mode Burrow, before using these figures as a final product
+claim. The benchmark fixture, recordings, scripts, isolated package, and
+device overlays were cleaned up or restored after the runs; normal Burrow and
+CDisplayEx user data were left intact.
