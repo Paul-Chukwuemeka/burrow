@@ -921,18 +921,6 @@ class _FormatProgressSection extends StatelessWidget {
             animate: false,
             semanticsLabel: 'Reading progress',
           ),
-          if (book.lastReadAt > 0) ...[
-            const SizedBox(height: 6),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Text(
-                'Last read ${formatShortDate(book.lastReadAt)}',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ],
         ],
       ),
     );
