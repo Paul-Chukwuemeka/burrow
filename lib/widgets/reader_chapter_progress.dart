@@ -20,7 +20,8 @@ class ReaderChapterProgress extends StatelessWidget {
   final ColorScheme scheme;
   final int? page;
   final int? total;
-  final VoidCallback onTap;
+  /// Null when the chip has nowhere to go; the chip is then plain text.
+  final VoidCallback? onTap;
 
   /// Action announced for the chip, matching what a tap actually opens.
   final String semanticLabel;
@@ -54,7 +55,7 @@ class ReaderChapterProgress extends StatelessWidget {
       children: [
         Flexible(
           child: Semantics(
-            button: true,
+            button: onTap != null,
             label: semanticLabel,
             excludeSemantics: true,
             child: Material(
