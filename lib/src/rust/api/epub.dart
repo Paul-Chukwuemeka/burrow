@@ -11,6 +11,8 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `build_flat`, `chapter_title_for`, `flat_chapters`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ComicSource`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `fmt`
 
 /// Smoke-test entry point for the Burrow EPUB engine Rust backend.
 ///
@@ -18,6 +20,59 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 /// `frb(sync)` makes the generated Dart binding a plain `String engineVersion()`
 /// (the version is a cheap constant, so there is no reason to hop isolates).
 String engineVersion() => RustLib.instance.api.crateApiEpubEngineVersion();
+
+Future<ComicHandle> openCbzPages({required String path}) =>
+    RustLib.instance.api.crateApiEpubOpenCbzPages(path: path);
+
+Future<ComicHandle> openCbrPages({
+  required String path,
+  required String scratchDir,
+}) => RustLib.instance.api.crateApiEpubOpenCbrPages(
+  path: path,
+  scratchDir: scratchDir,
+);
+
+Future<List<String>> cbzPageNames({required ComicHandle handle}) =>
+    RustLib.instance.api.crateApiEpubCbzPageNames(handle: handle);
+
+Future<Uint8List> readCbzPage({
+  required ComicHandle handle,
+  required int index,
+}) =>
+    RustLib.instance.api.crateApiEpubReadCbzPage(handle: handle, index: index);
+
+Future<bool> comicIsSolid({required ComicHandle handle}) =>
+    RustLib.instance.api.crateApiEpubComicIsSolid(handle: handle);
+
+Future<BigInt> comicDeclaredPageBytes({required ComicHandle handle}) =>
+    RustLib.instance.api.crateApiEpubComicDeclaredPageBytes(handle: handle);
+
+Future<void> cbrStartSolidExtraction({
+  required ComicHandle handle,
+  required String cacheDir,
+  required BigInt cacheQuotaBytes,
+}) => RustLib.instance.api.crateApiEpubCbrStartSolidExtraction(
+  handle: handle,
+  cacheDir: cacheDir,
+  cacheQuotaBytes: cacheQuotaBytes,
+);
+
+Future<SolidProgressDto> cbrSolidProgress({required ComicHandle handle}) =>
+    RustLib.instance.api.crateApiEpubCbrSolidProgress(handle: handle);
+
+Future<Uint8List> cbrReadSolidPage({
+  required ComicHandle handle,
+  required int index,
+}) => RustLib.instance.api.crateApiEpubCbrReadSolidPage(
+  handle: handle,
+  index: index,
+);
+
+Future<void> cbrCancelSolidExtraction({required ComicHandle handle}) =>
+    RustLib.instance.api.crateApiEpubCbrCancelSolidExtraction(handle: handle);
+
+Future<void> closeComic({required ComicHandle handle}) =>
+    RustLib.instance.api.crateApiEpubCloseComic(handle: handle);
 
 /// Opens an EPUB, extracts its metadata, and resolves manifest/spine/TOC,
 /// returning an opaque handle.
@@ -188,5 +243,51 @@ Future<ParsedComicDto> parseCbr({required String path}) =>
 Future<List<ChapterDto>> parsePdf({required String path}) =>
     RustLib.instance.api.crateApiEpubParsePdf(path: path);
 
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<ComicHandle>>
+abstract class ComicHandle implements RustOpaqueInterface {}
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<DocumentHandle>>
 abstract class DocumentHandle implements RustOpaqueInterface {}
+
+/// Snapshot of the background solid-CBR extraction pass.
+class SolidProgressDto {
+  final bool running;
+  final int completed;
+  final int total;
+  final List<bool> ready;
+  final String? error;
+  final bool cancelled;
+
+  const SolidProgressDto({
+    required this.running,
+    required this.completed,
+    required this.total,
+    required this.ready,
+    this.error,
+    required this.cancelled,
+  });
+
+  static Future<SolidProgressDto> default_() =>
+      RustLib.instance.api.crateApiEpubSolidProgressDtoDefault();
+
+  @override
+  int get hashCode =>
+      running.hashCode ^
+      completed.hashCode ^
+      total.hashCode ^
+      ready.hashCode ^
+      error.hashCode ^
+      cancelled.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SolidProgressDto &&
+          runtimeType == other.runtimeType &&
+          running == other.running &&
+          completed == other.completed &&
+          total == other.total &&
+          ready == other.ready &&
+          error == other.error &&
+          cancelled == other.cancelled;
+}

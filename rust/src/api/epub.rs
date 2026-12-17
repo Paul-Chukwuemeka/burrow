@@ -37,6 +37,124 @@ pub struct DocumentHandle {
     flat: Mutex<Option<Vec<ChapterDto>>>,
 }
 
+enum ComicSource {
+    Cbz(comic::CbzPageSource),
+    Cbr(comic::CbrPageSource),
+}
+
+/// File-backed CBZ/CBR reader; pages are extracted only when requested.
+#[flutter_rust_bridge::frb(opaque)]
+pub struct ComicHandle {
+    source: ComicSource,
+}
+
+/// Snapshot of the background solid-CBR extraction pass.
+#[derive(Debug, Clone, Default)]
+pub struct SolidProgressDto {
+    pub running: bool,
+    pub completed: u32,
+    pub total: u32,
+    pub ready: Vec<bool>,
+    pub error: Option<String>,
+    pub cancelled: bool,
+}
+
+pub fn open_cbz_pages(path: String) -> Result<ComicHandle, String> {
+    Ok(ComicHandle {
+        source: ComicSource::Cbz(comic::CbzPageSource::open(&path)?),
+    })
+}
+
+pub fn open_cbr_pages(path: String, scratch_dir: String) -> Result<ComicHandle, String> {
+    let scratch = if scratch_dir.is_empty() {
+        None
+    } else {
+        Some(scratch_dir.as_str())
+    };
+    Ok(ComicHandle {
+        source: ComicSource::Cbr(comic::CbrPageSource::open(&path, scratch)?),
+    })
+}
+
+pub fn cbz_page_names(handle: &ComicHandle) -> Vec<String> {
+    match &handle.source {
+        ComicSource::Cbz(source) => source.page_names(),
+        ComicSource::Cbr(source) => source.page_names(),
+    }
+}
+
+pub fn read_cbz_page(handle: &ComicHandle, index: u32) -> Result<Vec<u8>, String> {
+    match &handle.source {
+        ComicSource::Cbz(source) => source.read_page(index as usize),
+        ComicSource::Cbr(source) => {
+            if source.is_solid() && source.has_solid_job() {
+                source.read_solid_page(index as usize)
+            } else {
+                source.read_page(index as usize)
+            }
+        }
+    }
+}
+
+pub fn comic_is_solid(handle: &ComicHandle) -> bool {
+    match &handle.source {
+        ComicSource::Cbz(_) => false,
+        ComicSource::Cbr(source) => source.is_solid(),
+    }
+}
+
+pub fn comic_declared_page_bytes(handle: &ComicHandle) -> u64 {
+    match &handle.source {
+        ComicSource::Cbz(_) => 0,
+        ComicSource::Cbr(source) => source.declared_page_bytes(),
+    }
+}
+
+pub fn cbr_start_solid_extraction(
+    handle: &ComicHandle,
+    cache_dir: String,
+    cache_quota_bytes: u64,
+) -> Result<(), String> {
+    match &handle.source {
+        ComicSource::Cbz(_) => Err("INVALID_OPTION: archive is not solid".to_string()),
+        ComicSource::Cbr(source) => source.start_solid_extraction(&cache_dir, cache_quota_bytes),
+    }
+}
+
+pub fn cbr_solid_progress(handle: &ComicHandle) -> SolidProgressDto {
+    match &handle.source {
+        ComicSource::Cbz(_) => SolidProgressDto::default(),
+        ComicSource::Cbr(source) => {
+            let progress = source.solid_progress();
+            SolidProgressDto {
+                running: progress.running,
+                completed: progress.completed,
+                total: progress.total,
+                ready: progress.ready,
+                error: progress.error,
+                cancelled: progress.cancelled,
+            }
+        }
+    }
+}
+
+pub fn cbr_read_solid_page(handle: &ComicHandle, index: u32) -> Result<Vec<u8>, String> {
+    match &handle.source {
+        ComicSource::Cbz(_) => Err("INVALID_OPTION: archive is not solid".to_string()),
+        ComicSource::Cbr(source) => source.read_solid_page(index as usize),
+    }
+}
+
+pub fn cbr_cancel_solid_extraction(handle: &ComicHandle) {
+    if let ComicSource::Cbr(source) = &handle.source {
+        source.cancel_solid_extraction();
+    }
+}
+
+pub fn close_comic(handle: ComicHandle) {
+    drop(handle);
+}
+
 /// Opens an EPUB, extracts its metadata, and resolves manifest/spine/TOC,
 /// returning an opaque handle.
 ///
