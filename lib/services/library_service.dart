@@ -24,6 +24,7 @@ import '../utils/file_fingerprint.dart';
 import 'epub/epub_cache.dart';
 import 'epub/epub_engine_factory.dart';
 import 'missing_matcher.dart';
+import 'import_path_map.dart';
 
 /// Status event for metadata extraction.
 class MetadataStatus {
@@ -556,17 +557,24 @@ class LibraryService extends ChangeNotifier {
   /// Used after an import reports no new book so the caller can open the copy
   /// that already exists instead of leaving the tap with no visible result.
   Book? findExistingBook(String path) {
-    final byPath = _books.where((b) => b.path == path).firstOrNull;
+    final resolved = ImportPathMap.resolve(path);
+    final byPath = _books
+        .where((b) => b.path == path || b.path == resolved)
+        .firstOrNull;
     if (byPath != null) return byPath;
-    int? size;
-    try {
-      final stat = FileStat.statSync(path);
-      if (stat.type != FileSystemEntityType.notFound &&
-          stat.type != FileSystemEntityType.directory) {
-        size = stat.size;
-      }
-    } catch (_) {}
-    return _findContentDuplicate(path, size);
+    for (final candidate in [resolved, path]) {
+      int? size;
+      try {
+        final stat = FileStat.statSync(candidate);
+        if (stat.type != FileSystemEntityType.notFound &&
+            stat.type != FileSystemEntityType.directory) {
+          size = stat.size;
+        }
+      } catch (_) {}
+      final found = _findContentDuplicate(candidate, size);
+      if (found != null) return found;
+    }
+    return null;
   }
 
   Book? bookById(String id) => _books.where((b) => b.id == id).firstOrNull;

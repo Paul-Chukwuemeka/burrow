@@ -834,7 +834,9 @@ class _LibraryScreenState extends State<LibraryScreen>
       widget.library,
       paths,
       onFormatError: (e) => errors.add(e.message),
-      onError: (_) => errors.add('Could not open file'),
+      onError: (e) => errors.add(
+        e is BookImportException ? e.message : 'Could not open file',
+      ),
     );
     if (!mounted) return;
     if (openFirst) {
@@ -1657,8 +1659,15 @@ class _LibraryScreenState extends State<LibraryScreen>
       allowedExtensions: const ['epub', 'txt', 'pdf', 'cbz', 'cbr'],
     );
     if (files.isEmpty) return;
-    final path = files.map((f) => f.path).whereType<String>().firstOrNull;
-    if (path == null) return;
+    final picked = files.map((f) => f.path).whereType<String>().firstOrNull;
+    if (picked == null) return;
+    final String path;
+    try {
+      path = await BookImporter.persistPickedPath(picked);
+    } on BookImportException catch (e) {
+      if (mounted) _snack(e.message);
+      return;
+    }
     final relinked = await widget.library.relinkToPath(book.id, path);
     if (!mounted) return;
     _snack(

@@ -4,7 +4,21 @@ import 'package:path/path.dart' as p;
 
 import '../models/book.dart';
 import '../utils/file_fingerprint.dart';
+import 'import_path_map.dart';
 import 'library_service.dart';
+
+/// A picked file could not be written into durable app storage (for example,
+/// the device is out of space). Callers surface [message] without adding a
+/// library entry that points at the temporary picker cache.
+class BookImportException implements IOException {
+  const BookImportException(this.message, {this.cause});
+
+  final String message;
+  final Object? cause;
+
+  @override
+  String toString() => message;
+}
 
 /// Shared book-import pipeline used by the library screen and the onboarding
 /// flow so "import what we found" stays in one place.
@@ -60,18 +74,17 @@ abstract final class BookImporter {
     var pathList = paths.toList();
     final roots = ephemeralRoots ?? _ephemeralRoots;
     final dest = destinationDir ?? _destinationDir;
+    final failures = <Object>[];
     if (pathList.isNotEmpty && roots.isNotEmpty && dest != null) {
-      try {
-        pathList = await persistEphemeralFiles(
-          pathList,
-          ephemeralRoots: roots,
-          destinationDir: dest,
-        );
-      } catch (_) {
-        // Fall back to importing the source paths as-is.
-      }
+      final persisted = await _persistEphemeralFilesChecked(
+        pathList,
+        ephemeralRoots: roots,
+        destinationDir: dest,
+      );
+      pathList = persisted.paths;
+      failures.addAll(persisted.errors);
     }
-    final total = pathList.length;
+    final total = pathList.length + failures.length;
 
     // Bulk insert: one transaction and one notification for the whole batch.
     final (added, errors) = await library.importFilesFast(
@@ -79,6 +92,9 @@ abstract final class BookImporter {
       onProgress: onProgress,
     );
 
+    for (final error in failures) {
+      onError?.call(error);
+    }
     for (final error in errors) {
       if (error is FormatException) {
         onFormatError?.call(error);
@@ -88,14 +104,56 @@ abstract final class BookImporter {
     }
 
     onProgress?.call(total, total);
-    return (added, errors.length);
+    return (added, errors.length + failures.length);
   }
 
   /// Copies every file that lives under one of [ephemeralRoots] into
   /// [destinationDir] and returns the resulting import paths. Files outside
-  /// the ephemeral roots are returned unchanged; files whose copy fails keep
-  /// their original path so the importer reports them normally.
+  /// the ephemeral roots are returned unchanged; a failed copy throws
+  /// [BookImportException] so callers never reference a temporary copy.
   static Future<List<String>> persistEphemeralFiles(
+    Iterable<String> paths, {
+    required List<String> ephemeralRoots,
+    required String destinationDir,
+  }) async {
+    final result = await _persistEphemeralFilesChecked(
+      paths,
+      ephemeralRoots: ephemeralRoots,
+      destinationDir: destinationDir,
+    );
+    if (result.errors.isNotEmpty) {
+      final first = result.errors.first;
+      if (first is BookImportException) throw first;
+      throw BookImportException('Could not save the picked file', cause: first);
+    }
+    return result.paths;
+  }
+
+  /// Persists one picked file using the app-wide configured storage.
+  ///
+  /// Returns [path] unchanged when durable import storage is not configured or
+  /// when the file lives outside the picker cache. Throws
+  /// [BookImportException] when the durable copy fails, so callers can report
+  /// the failure instead of pointing a library entry at a temporary copy.
+  static Future<String> persistPickedPath(String path) async {
+    final roots = _ephemeralRoots;
+    final dest = _destinationDir;
+    if (roots.isEmpty || dest == null) return path;
+    final result = await _persistEphemeralFilesChecked(
+      [path],
+      ephemeralRoots: roots,
+      destinationDir: dest,
+    );
+    if (result.errors.isNotEmpty) {
+      final first = result.errors.first;
+      if (first is BookImportException) throw first;
+      throw BookImportException('Could not save the picked file', cause: first);
+    }
+    return result.paths.first;
+  }
+
+  static Future<({List<String> paths, List<Object> errors})>
+  _persistEphemeralFilesChecked(
     Iterable<String> paths, {
     required List<String> ephemeralRoots,
     required String destinationDir,
@@ -105,19 +163,82 @@ abstract final class BookImporter {
         if (root.isNotEmpty) p.normalize(root),
     ];
     final out = <String>[];
+    final errors = <Object>[];
     for (final path in paths) {
-      final inside = roots.any((root) => p.isWithin(root, path));
+      final normalized = p.normalize(path);
+      final inside = roots.any((root) => p.isWithin(root, normalized));
       if (!inside) {
         out.add(path);
         continue;
       }
       try {
-        out.add(await _copyToDestination(path, destinationDir));
-      } catch (_) {
-        out.add(path);
+        final target = await _copyToDestination(path, destinationDir);
+        ImportPathMap.record(path, target);
+        out.add(target);
+        if (_isPickerCachePath(normalized, roots)) {
+          await _removePickerCopy(path);
+        }
+      } catch (error) {
+        if (error is BookImportException) {
+          errors.add(error);
+        } else {
+          errors.add(
+            BookImportException(
+              _storageMessage(path, error),
+              cause: error,
+            ),
+          );
+        }
       }
     }
-    return out;
+    return (paths: out, errors: errors);
+  }
+
+  static bool _isPickerCachePath(String normalizedPath, List<String> roots) {
+    final parts = p.split(normalizedPath);
+    for (var i = 0; i + 1 < parts.length; i++) {
+      if (parts[i] == 'cache' && parts[i + 1] == 'file_picker') return true;
+    }
+    // Tests and custom roots may use the picker root itself; only remove when
+    // the file is demonstrably inside a configured ephemeral root.
+    return roots.any(
+      (root) =>
+          p.basename(root) == 'file_picker' && p.isWithin(root, normalizedPath),
+    );
+  }
+
+  static Future<void> _removePickerCopy(String path) async {
+    try {
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+      // Prune now-empty picker subdirectories, stopping at `file_picker`.
+      var dir = file.parent;
+      while (dir.existsSync() && dir.listSync().isEmpty) {
+        final name = p.basename(dir.path);
+        try {
+          await dir.delete();
+        } catch (_) {
+          break;
+        }
+        if (name == 'file_picker') break;
+        dir = dir.parent;
+      }
+    } catch (_) {
+      // Removing the temporary copy is best-effort; the durable copy exists.
+    }
+  }
+
+  static String _storageMessage(String path, Object error) {
+    final text = error.toString().toLowerCase();
+    final outOfSpace = text.contains('no space left') ||
+        text.contains('enospc') ||
+        text.contains('disk full') ||
+        text.contains('error 28');
+    final name = p.basename(path);
+    if (outOfSpace) {
+      return 'Not enough storage to import "$name". Free some space and try again.';
+    }
+    return 'Could not save "$name" to app storage. Check free space and try again.';
   }
 
   static Future<String> _copyToDestination(String path, String dir) async {
@@ -125,7 +246,9 @@ abstract final class BookImporter {
     final stat = source.statSync();
     if (stat.type == FileSystemEntityType.notFound ||
         stat.type == FileSystemEntityType.directory) {
-      return path;
+      throw BookImportException(
+        'Could not read "${p.basename(path)}" from the picker cache.',
+      );
     }
     await Directory(dir).create(recursive: true);
     final stem = p.basenameWithoutExtension(path);
@@ -147,8 +270,53 @@ abstract final class BookImporter {
       target = p.join(dir, '$stem ($n)$ext');
       n++;
     }
-    await source.copy(target);
-    return target;
+    // Copy to a sibling temporary file first so an interrupted import never
+    // publishes a truncated book at the durable path.
+    final part = File(
+      p.join(
+        dir,
+        '.${p.basename(target)}.importing-'
+        '${DateTime.now().microsecondsSinceEpoch}',
+      ),
+    );
+    try {
+      await source.copy(part.path);
+      final copied = await part.length();
+      if (copied != stat.size) {
+        throw BookImportException(
+          'Import of "${p.basename(path)}" was interrupted before it finished.',
+        );
+      }
+      await part.rename(target);
+      return target;
+    } on BookImportException {
+      await _deleteQuietly(part);
+      rethrow;
+    } catch (error) {
+      await _deleteQuietly(part);
+      if (error is FileSystemException) {
+        final code = error.osError?.errorCode;
+        final text = error.toString().toLowerCase();
+        if (code == 28 ||
+            text.contains('no space left') ||
+            text.contains('enospc')) {
+          throw BookImportException(
+            _storageMessage(path, error),
+            cause: error,
+          );
+        }
+      }
+      throw BookImportException(
+        _storageMessage(path, error),
+        cause: error,
+      );
+    }
+  }
+
+  static Future<void> _deleteQuietly(File file) async {
+    try {
+      if (await file.exists()) await file.delete();
+    } catch (_) {}
   }
 
   /// Runs [scan], imports every result and returns the scan paths alongside
