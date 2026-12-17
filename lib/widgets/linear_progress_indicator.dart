@@ -325,16 +325,7 @@ class _WavyLinearProgressPainter extends CustomPainter {
       // put as progress grows. Only the leading edge changes, which makes the
       // wave read as advancing from the front instead of wiggling in place.
       final phase = 2 * math.pi * radius / wavelength;
-      final taper = math.min(wavelength / 2, (barHead - radius) / 2);
-      _drawWave(
-        canvas,
-        radius,
-        barHead,
-        centerY,
-        wave,
-        phase,
-        endFade: taper,
-      );
+      _drawWave(canvas, radius, barHead, centerY, wave, phase);
     }
   }
 
@@ -469,9 +460,8 @@ class _WavyLinearProgressPainter extends CustomPainter {
     double end,
     double centerY,
     double waveAmplitude,
-    double phase, {
-    double endFade = 0,
-  }) {
+    double phase,
+  ) {
     if (end <= start) {
       return;
     }
@@ -487,26 +477,19 @@ class _WavyLinearProgressPainter extends CustomPainter {
       return;
     }
 
-    double offsetAt(double x) {
-      var amplitudeAtX = waveAmplitude;
-      if (endFade > 0 && x > end - endFade) {
-        final fromEnd = ((end - x) / endFade).clamp(0.0, 1.0);
-        final blend = fromEnd * fromEnd * (3 - 2 * fromEnd);
-        amplitudeAtX *= blend;
-      }
-      return amplitudeAtX * math.sin(_waveAngle(x, phase));
-    }
-
     final path = Path();
     final step = math.max(1.0, wavelength / 16);
     var x = start;
-    path.moveTo(x, centerY + offsetAt(x));
+    path.moveTo(x, centerY + waveAmplitude * math.sin(_waveAngle(x, phase)));
     x += step;
     while (x < end) {
-      path.lineTo(x, centerY + offsetAt(x));
+      path.lineTo(x, centerY + waveAmplitude * math.sin(_waveAngle(x, phase)));
       x += step;
     }
-    path.lineTo(end, centerY + offsetAt(end));
+    path.lineTo(
+      end,
+      centerY + waveAmplitude * math.sin(_waveAngle(end, phase)),
+    );
     canvas.drawPath(path, paint);
   }
 
