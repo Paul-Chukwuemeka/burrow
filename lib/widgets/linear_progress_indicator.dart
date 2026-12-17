@@ -319,7 +319,14 @@ class _WavyLinearProgressPainter extends CustomPainter {
 
     if (barHead > radius) {
       final wave = _amplitudeFor(clamped);
-      _drawWave(canvas, radius, barHead, centerY, wave, 0);
+      _drawWave(
+        canvas,
+        radius,
+        barHead,
+        centerY,
+        wave,
+        _phaseEndingOnCentre(barHead),
+      );
     }
   }
 
@@ -471,38 +478,31 @@ class _WavyLinearProgressPainter extends CustomPainter {
       return;
     }
 
-    // Fade the wave into the centre line at both ends so the round caps sit
-    // on the vertical centre regardless of the phase at the progress point.
-    final length = end - start;
-    final fade = math.min(wavelength / 4, length / 4);
-    if (fade <= 0) {
-      canvas.drawLine(Offset(start, centerY), Offset(end, centerY), paint);
-      return;
-    }
-
-    double offsetAt(double x) {
-      final fromStart = ((x - start) / fade).clamp(0.0, 1.0);
-      final fromEnd = ((end - x) / fade).clamp(0.0, 1.0);
-      final startBlend = fromStart * fromStart * (3 - 2 * fromStart);
-      final endBlend = fromEnd * fromEnd * (3 - 2 * fromEnd);
-      return waveAmplitude *
-          math.min(startBlend, endBlend) *
-          math.sin(_waveAngle(x, phase));
-    }
-
-    final path = Path()..moveTo(start, centerY);
+    final path = Path();
     final step = math.max(1.0, wavelength / 16);
-    var x = start + step;
+    var x = start;
+    path.moveTo(x, centerY + waveAmplitude * math.sin(_waveAngle(x, phase)));
+    x += step;
     while (x < end) {
-      path.lineTo(x, centerY + offsetAt(x));
+      path.lineTo(x, centerY + waveAmplitude * math.sin(_waveAngle(x, phase)));
       x += step;
     }
-    path.lineTo(end, centerY);
+    path.lineTo(
+      end,
+      centerY + waveAmplitude * math.sin(_waveAngle(end, phase)),
+    );
     canvas.drawPath(path, paint);
   }
 
   double _waveAngle(double x, double phase) =>
       2 * math.pi * x / wavelength - phase;
+
+  /// Phase that makes the wave cross the centre line at [end], so the active
+  /// cap finishes halfway through a wave instead of tapering into a tail.
+  double _phaseEndingOnCentre(double end) {
+    final angle = 2 * math.pi * end / wavelength;
+    return angle - (angle / math.pi).round() * math.pi;
+  }
 
   void _drawStop(
     Canvas canvas,
