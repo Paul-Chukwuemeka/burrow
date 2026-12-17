@@ -64,6 +64,7 @@ import '../widgets/read_aloud_card.dart';
 import '../widgets/reader_chapter_progress.dart';
 import '../widgets/reader_circle_button.dart';
 import '../widgets/reader_glass_band.dart';
+import '../widgets/reader_menu_button.dart';
 import '../widgets/m3_loading_indicator.dart';
 import '../widgets/progressive_blur.dart';
 import '../widgets/scrubber_geometry.dart';
@@ -91,6 +92,8 @@ List<int> fillOrderFor(int count, int anchor) {
     for (var c = a - 1; c >= 0; c--) c,
   ];
 }
+
+enum _PdfFitAction { width, page }
 
 class ReaderScreen extends StatefulWidget {
   const ReaderScreen({
@@ -1639,6 +1642,97 @@ class ReaderScreenState extends State<ReaderScreen>
     setState(() => _orientationMode = mode);
     _applyOrientation();
   }
+
+  void _updateReaderSetting(void Function() mutate) {
+    mutate();
+    _onSettingsChanged();
+  }
+
+  void _togglePaginatedReading() {
+    _updateReaderSetting(() {
+      _settings.comicReadingMode =
+          _settings.comicReadingMode == ComicReadingMode.paginated
+          ? ComicReadingMode.vertical
+          : ComicReadingMode.paginated;
+    });
+  }
+
+  void _toggleLandscapeSpreads() {
+    _updateReaderSetting(
+      () => _settings.landscapeSpreads = !_settings.landscapeSpreads,
+    );
+  }
+
+  void _setPdfLayoutDirection(PdfLayoutDirection direction) {
+    if (_settings.pdfLayoutDirection == direction) return;
+    _updateReaderSetting(() => _settings.pdfLayoutDirection = direction);
+  }
+
+  void _setComicReadingDirection(ComicReadingDirection direction) {
+    if (_settings.comicReadingDirection == direction) return;
+    _updateReaderSetting(() => _settings.comicReadingDirection = direction);
+  }
+
+  void _setComicFitMode(ComicFitMode mode) {
+    if (_settings.comicFitMode == mode) return;
+    _updateReaderSetting(() => _settings.comicFitMode = mode);
+  }
+
+  void _fitPdfWidth() {
+    if (!_isPdf) return;
+    _pdfCtrl.pdfController.goToPage(
+      pageNumber: _pdfCtrl.pdfPage,
+      anchor: PdfPageAnchor.left,
+    );
+  }
+
+  void _fitPdfPage() {
+    if (!_isPdf) return;
+    _pdfCtrl.pdfController.goToPage(
+      pageNumber: _pdfCtrl.pdfPage,
+      anchor: PdfPageAnchor.center,
+    );
+  }
+
+  IconData get _orientationIcon => switch (_orientationMode) {
+    ReaderOrientationMode.system => Icons.screen_rotation,
+    ReaderOrientationMode.portrait => Icons.stay_current_portrait,
+    ReaderOrientationMode.landscape => Icons.stay_current_landscape,
+  };
+
+  String get _orientationLabel => switch (_orientationMode) {
+    ReaderOrientationMode.system => 'Auto',
+    ReaderOrientationMode.portrait => 'Portrait',
+    ReaderOrientationMode.landscape => 'Landscape',
+  };
+
+  IconData get _pdfDirectionIcon => switch (_settings.pdfLayoutDirection) {
+    PdfLayoutDirection.vertical => Icons.swap_vert,
+    PdfLayoutDirection.horizontalLtr => Icons.arrow_back,
+    PdfLayoutDirection.horizontalRtl => Icons.arrow_forward,
+  };
+
+  String get _pdfDirectionLabel => switch (_settings.pdfLayoutDirection) {
+    PdfLayoutDirection.vertical => 'Vertical',
+    PdfLayoutDirection.horizontalLtr => 'Left to right',
+    PdfLayoutDirection.horizontalRtl => 'Right to left',
+  };
+
+  IconData get _comicDirectionIcon =>
+      _settings.comicReadingDirection == ComicReadingDirection.ltr
+      ? Icons.arrow_back
+      : Icons.arrow_forward;
+
+  String get _comicDirectionLabel =>
+      _settings.comicReadingDirection == ComicReadingDirection.ltr
+      ? 'Left to right'
+      : 'Right to left';
+
+  String get _comicFitLabel => switch (_settings.comicFitMode) {
+    ComicFitMode.contain => 'Fit',
+    ComicFitMode.fitWidth => 'Width',
+    ComicFitMode.fitHeight => 'Height',
+  };
 
   void _onSettingsChanged() {
     _settingsSaveDebounce?.cancel();
@@ -4187,7 +4281,7 @@ class ReaderScreenState extends State<ReaderScreen>
             right: 0,
             child: ReaderGlassBand(
               visible: _chromeVisible,
-              height: bottomInset + 190,
+              height: bottomInset + 240,
               background: theme.background,
               direction: ProgressiveBlurDirection.bottomToTop,
             ),
@@ -4227,56 +4321,54 @@ class ReaderScreenState extends State<ReaderScreen>
               ),
             ),
           ),
-          if (_isComic && _comicCtrl.comicPreviewVisible)
-            Positioned(
-              left: leftInset,
-              right: rightInset,
-              bottom: bottomInset + 92 + 44 + 8,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: kReaderMeasureMaxWidth,
-                  ),
-                  child: _buildComicPreviewSurface(theme, scheme),
-                ),
-              ),
-            ),
           Positioned(
             left: leftInset,
             right: rightInset,
-            bottom: bottomInset + 92,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: kReaderMeasureMaxWidth,
+            bottom: bottomInset + 16,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_isComic && _comicCtrl.comicPreviewVisible) ...[
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: kReaderMeasureMaxWidth,
+                      ),
+                      child: _buildComicPreviewSurface(theme, scheme),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: kReaderMeasureMaxWidth,
+                    ),
+                    child: _buildReaderProgressCapsule(
+                      theme: theme,
+                      scheme: scheme,
+                      sliderMax: sliderMax,
+                      sliderValue: sliderValue,
+                      sliderMin: scrubberMin,
+                      chapterStarts: scrubberChapterStarts,
+                      chapterTitles: scrubberChapterTitles,
+                      pageForValue: scrubberPageForValue,
+                      semanticLabel: scrubberSemanticLabel,
+                      semanticValueLabel: scrubberSemanticValueLabel,
+                      onSliderChanged: onSliderChanged,
+                    ),
+                  ),
                 ),
-                child: _buildReaderProgressCapsule(
+                const SizedBox(height: 12),
+                _buildReaderToolbar(
                   theme: theme,
                   scheme: scheme,
-                  sliderMax: sliderMax,
-                  sliderValue: sliderValue,
-                  sliderMin: scrubberMin,
-                  chapterStarts: scrubberChapterStarts,
-                  chapterTitles: scrubberChapterTitles,
-                  pageForValue: scrubberPageForValue,
-                  semanticLabel: scrubberSemanticLabel,
-                  semanticValueLabel: scrubberSemanticValueLabel,
-                  onSliderChanged: onSliderChanged,
+                  marked: _bookmarkCtrl.isCurrentPageBookmarked,
+                  inSeries: inSeries,
+                  prevIssue: prevIssue,
+                  nextIssue: nextIssue,
                 ),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 12,
-            right: 12,
-            bottom: bottomInset + 16,
-            child: _buildReaderToolbar(
-              theme: theme,
-              scheme: scheme,
-              marked: _bookmarkCtrl.isCurrentPageBookmarked,
-              inSeries: inSeries,
-              prevIssue: prevIssue,
-              nextIssue: nextIssue,
+              ],
             ),
           ),
         ],
@@ -4439,20 +4531,6 @@ class ReaderScreenState extends State<ReaderScreen>
       settings: _settings,
       onChanged: _onSettingsChanged,
       format: _book.format,
-      orientation: _orientationMode,
-      onOrientationChanged: _setOrientation,
-      onPdfFitWidth: _isPdf
-          ? () => _pdfCtrl.pdfController.goToPage(
-              pageNumber: _pdfCtrl.pdfPage,
-              anchor: PdfPageAnchor.left,
-            )
-          : null,
-      onPdfFitPage: _isPdf
-          ? () => _pdfCtrl.pdfController.goToPage(
-              pageNumber: _pdfCtrl.pdfPage,
-              anchor: PdfPageAnchor.center,
-            )
-          : null,
     );
   }
 
@@ -4498,6 +4576,129 @@ class ReaderScreenState extends State<ReaderScreen>
     ),
   );
 
+  List<Widget> _buildReaderLayoutActions() {
+    final paginated =
+        _settings.comicReadingMode == ComicReadingMode.paginated;
+    return [
+      ReaderMenuButton<ReaderOrientationMode>(
+        icon: _orientationIcon,
+        label: 'Rotation: $_orientationLabel',
+        selectedValue: _orientationMode,
+        options: const [
+          ReaderMenuOption(
+            value: ReaderOrientationMode.system,
+            label: 'Auto',
+            icon: Icons.screen_rotation,
+          ),
+          ReaderMenuOption(
+            value: ReaderOrientationMode.portrait,
+            label: 'Portrait',
+            icon: Icons.stay_current_portrait,
+          ),
+          ReaderMenuOption(
+            value: ReaderOrientationMode.landscape,
+            label: 'Landscape',
+            icon: Icons.stay_current_landscape,
+          ),
+        ],
+        onSelected: _setOrientation,
+      ),
+      if (_isComic)
+        ReaderCircleButton(
+          icon: const Icon(Icons.menu_book),
+          label: 'Paginated reading',
+          selected: paginated,
+          onPressed: _togglePaginatedReading,
+        ),
+      if (_isPdf || (_isComic && paginated))
+        ReaderCircleButton(
+          icon: const Icon(Icons.auto_stories),
+          label: 'Landscape spreads',
+          selected: _settings.landscapeSpreads,
+          onPressed: _toggleLandscapeSpreads,
+        ),
+      if (_isPdf)
+        ReaderMenuButton<PdfLayoutDirection>(
+          icon: _pdfDirectionIcon,
+          label: 'Reading direction: $_pdfDirectionLabel',
+          selectedValue: _settings.pdfLayoutDirection,
+          options: const [
+            ReaderMenuOption(
+              value: PdfLayoutDirection.vertical,
+              label: 'Vertical',
+              icon: Icons.swap_vert,
+            ),
+            ReaderMenuOption(
+              value: PdfLayoutDirection.horizontalLtr,
+              label: 'Left to right',
+              icon: Icons.arrow_back,
+            ),
+            ReaderMenuOption(
+              value: PdfLayoutDirection.horizontalRtl,
+              label: 'Right to left',
+              icon: Icons.arrow_forward,
+            ),
+          ],
+          onSelected: _setPdfLayoutDirection,
+        )
+      else if (_isComic && paginated)
+        ReaderMenuButton<ComicReadingDirection>(
+          icon: _comicDirectionIcon,
+          label: 'Reading direction: $_comicDirectionLabel',
+          selectedValue: _settings.comicReadingDirection,
+          options: const [
+            ReaderMenuOption(
+              value: ComicReadingDirection.ltr,
+              label: 'Left to right',
+              icon: Icons.arrow_back,
+            ),
+            ReaderMenuOption(
+              value: ComicReadingDirection.rtl,
+              label: 'Right to left',
+              icon: Icons.arrow_forward,
+            ),
+          ],
+          onSelected: _setComicReadingDirection,
+        ),
+      if (_isPdf)
+        ReaderMenuButton<_PdfFitAction>(
+          icon: Icons.fit_screen,
+          label: 'Zoom fit',
+          options: const [
+            ReaderMenuOption(
+              value: _PdfFitAction.width,
+              label: 'Fit width',
+              icon: Icons.swap_horiz,
+            ),
+            ReaderMenuOption(
+              value: _PdfFitAction.page,
+              label: 'Fit page',
+              icon: Icons.fit_screen,
+            ),
+          ],
+          onSelected: (action) {
+            if (action == _PdfFitAction.width) {
+              _fitPdfWidth();
+            } else {
+              _fitPdfPage();
+            }
+          },
+        )
+      else if (_isComic)
+        ReaderMenuButton<ComicFitMode>(
+          icon: Icons.fit_screen,
+          label: 'Image fit: $_comicFitLabel',
+          selectedValue: _settings.comicFitMode,
+          options: const [
+            ReaderMenuOption(value: ComicFitMode.contain, label: 'Fit'),
+            ReaderMenuOption(value: ComicFitMode.fitWidth, label: 'Width'),
+            ReaderMenuOption(value: ComicFitMode.fitHeight, label: 'Height'),
+          ],
+          onSelected: _setComicFitMode,
+        ),
+    ];
+  }
+
   Widget _buildReaderToolbar({
     required ReaderTheme theme,
     required ColorScheme scheme,
@@ -4520,6 +4721,7 @@ class ReaderScreenState extends State<ReaderScreen>
           selected: marked,
           onPressed: _bookmarkCtrl.toggleBookmark,
         ),
+      ..._buildReaderLayoutActions(),
       ReaderCircleButton(
         icon: const Icon(Icons.settings),
         label: 'Display settings',

@@ -31,10 +31,6 @@ abstract final class SettingsSheet {
     required ReaderSettings settings,
     required VoidCallback onChanged,
     BookFormat format = BookFormat.epub,
-    VoidCallback? onPdfFitWidth,
-    VoidCallback? onPdfFitPage,
-    ReaderOrientationMode orientation = ReaderOrientationMode.system,
-    ValueChanged<ReaderOrientationMode>? onOrientationChanged,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -45,10 +41,6 @@ abstract final class SettingsSheet {
         settings: settings,
         onChanged: onChanged,
         format: format,
-        onPdfFitWidth: onPdfFitWidth,
-        onPdfFitPage: onPdfFitPage,
-        orientation: orientation,
-        onOrientationChanged: onOrientationChanged,
       ),
     );
   }
@@ -59,18 +51,10 @@ class _ThemedSheet extends StatefulWidget {
     required this.settings,
     required this.onChanged,
     this.format = BookFormat.epub,
-    this.onPdfFitWidth,
-    this.onPdfFitPage,
-    this.orientation = ReaderOrientationMode.system,
-    this.onOrientationChanged,
   });
   final ReaderSettings settings;
   final VoidCallback onChanged;
   final BookFormat format;
-  final VoidCallback? onPdfFitWidth;
-  final VoidCallback? onPdfFitPage;
-  final ReaderOrientationMode orientation;
-  final ValueChanged<ReaderOrientationMode>? onOrientationChanged;
 
   @override
   State<_ThemedSheet> createState() => _ThemedSheetState();
@@ -86,14 +70,11 @@ class _ThemedSheetState extends State<_ThemedSheet> {
   /// while the setting is on Auto. It is never written back to the setting.
   double? _systemLevel;
 
-  late ReaderOrientationMode _orientation;
-
   ReaderSettings get settings => widget.settings;
 
   @override
   void initState() {
     super.initState();
-    _orientation = widget.orientation;
     if (settings.brightness == null) {
       unawaited(_refreshSystemLevel());
     }
@@ -260,41 +241,6 @@ class _ThemedSheetState extends State<_ThemedSheet> {
           ],
         ),
       ],
-    );
-  }
-
-  Widget _buildOrientationRow(ReaderTheme theme) {
-    return _SettingRow(
-      theme: theme,
-      stack: true,
-      icon: Icons.screen_rotation,
-      label: 'Rotation',
-      trailing: SegmentedButton<ReaderOrientationMode>(
-        segments: [
-          ButtonSegment(
-            value: ReaderOrientationMode.system,
-            label: Text('Auto', style: TextStyle(color: theme.text)),
-          ),
-          ButtonSegment(
-            value: ReaderOrientationMode.portrait,
-            label: Text('Portrait', style: TextStyle(color: theme.text)),
-          ),
-          ButtonSegment(
-            value: ReaderOrientationMode.landscape,
-            label: Text('Landscape', style: TextStyle(color: theme.text)),
-          ),
-        ],
-        selected: {_orientation},
-        showSelectedIcon: false,
-        style: const ButtonStyle(
-          minimumSize: WidgetStatePropertyAll(Size(0, kMinTouchTarget)),
-        ),
-        onSelectionChanged: (selection) {
-          final mode = selection.first;
-          setState(() => _orientation = mode);
-          widget.onOrientationChanged?.call(mode);
-        },
-      ),
     );
   }
 
@@ -570,7 +516,6 @@ class _ThemedSheetState extends State<_ThemedSheet> {
         children: [
           _buildBrightness(theme, scheme),
           _buildThemeSwatches(theme),
-          if (widget.onOrientationChanged != null) _buildOrientationRow(theme),
           _buildFontRow(theme, scheme),
         ],
       ),
@@ -584,48 +529,12 @@ class _ThemedSheetState extends State<_ThemedSheet> {
       _SectionGroup(
         label: 'Appearance',
         scheme: scheme,
-        children: [
-          _buildBrightness(theme, scheme),
-          _buildThemeSwatches(theme),
-          if (widget.onOrientationChanged != null) _buildOrientationRow(theme),
-        ],
+        children: [_buildBrightness(theme, scheme), _buildThemeSwatches(theme)],
       ),
       _SectionGroup(
         label: 'Reading',
         scheme: scheme,
         children: [
-          _SettingRow(
-            theme: theme,
-            stack: true,
-            icon: Icons.swap_horiz,
-            label: 'Scroll direction',
-            trailing: SegmentedButton<PdfLayoutDirection>(
-              segments: [
-                ButtonSegment(
-                  value: PdfLayoutDirection.vertical,
-                  label: Text('Vert', style: TextStyle(color: theme.text)),
-                  icon: Icon(Icons.swap_vert, size: 16),
-                ),
-                ButtonSegment(
-                  value: PdfLayoutDirection.horizontalLtr,
-                  label: Text('\u2190', style: TextStyle(color: theme.text)),
-                  icon: Icon(Icons.arrow_back, size: 16),
-                ),
-                ButtonSegment(
-                  value: PdfLayoutDirection.horizontalRtl,
-                  label: Text('\u2192', style: TextStyle(color: theme.text)),
-                  icon: Icon(Icons.arrow_forward, size: 16),
-                ),
-              ],
-              selected: {settings.pdfLayoutDirection},
-              showSelectedIcon: false,
-              style: const ButtonStyle(
-                minimumSize: WidgetStatePropertyAll(Size(0, kMinTouchTarget)),
-              ),
-              onSelectionChanged: (s) =>
-                  _update(() => settings.pdfLayoutDirection = s.first),
-            ),
-          ),
           _ToggleRow(
             icon: Icons.view_stream,
             label: 'Continuous scroll',
@@ -634,42 +543,6 @@ class _ThemedSheetState extends State<_ThemedSheet> {
             scheme: scheme,
             onChanged: (v) => _update(() => settings.pdfContinuousScroll = v),
           ),
-          _ToggleRow(
-            icon: Icons.auto_stories,
-            label: 'Landscape spreads',
-            description: 'Show two pages side by side in landscape.',
-            value: settings.landscapeSpreads,
-            theme: theme,
-            scheme: scheme,
-            onChanged: (v) => _update(() => settings.landscapeSpreads = v),
-          ),
-          if (widget.onPdfFitWidth != null || widget.onPdfFitPage != null)
-            _SettingRow(
-              theme: theme,
-              icon: Icons.zoom_in,
-              label: 'Zoom fit',
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (widget.onPdfFitWidth != null)
-                    TextButton(
-                      onPressed: widget.onPdfFitWidth,
-                      child: Text(
-                        'Width',
-                        style: TextStyle(color: theme.accent, fontSize: 13),
-                      ),
-                    ),
-                  if (widget.onPdfFitPage != null)
-                    TextButton(
-                      onPressed: widget.onPdfFitPage,
-                      child: Text(
-                        'Page',
-                        style: TextStyle(color: theme.accent, fontSize: 13),
-                      ),
-                    ),
-                ],
-              ),
-            ),
         ],
       ),
       _buildBehaviorGroup(theme, scheme, includeEpubStyles: false),
@@ -681,96 +554,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
       _SectionGroup(
         label: 'Appearance',
         scheme: scheme,
-        children: [
-          _buildBrightness(theme, scheme),
-          _buildThemeSwatches(theme),
-          if (widget.onOrientationChanged != null) _buildOrientationRow(theme),
-        ],
-      ),
-      _SectionGroup(
-        label: 'Reading',
-        scheme: scheme,
-        children: [
-          _ToggleRow(
-            icon: Icons.menu_book,
-            label: 'Paginated reading',
-            value: settings.comicReadingMode == ComicReadingMode.paginated,
-            theme: theme,
-            scheme: scheme,
-            onChanged: (v) => _update(
-              () => settings.comicReadingMode = v
-                  ? ComicReadingMode.paginated
-                  : ComicReadingMode.vertical,
-            ),
-          ),
-          if (settings.comicReadingMode == ComicReadingMode.paginated)
-            _ToggleRow(
-              icon: Icons.auto_stories,
-              label: 'Landscape spreads',
-              description: 'Show two pages side by side in landscape.',
-              value: settings.landscapeSpreads,
-              theme: theme,
-              scheme: scheme,
-              onChanged: (v) => _update(() => settings.landscapeSpreads = v),
-            ),
-          if (settings.comicReadingMode == ComicReadingMode.paginated)
-            _SettingRow(
-              theme: theme,
-              stack: true,
-              icon: Icons.swap_horiz,
-              label: 'Scroll direction',
-              trailing: SegmentedButton<ComicReadingDirection>(
-                segments: [
-                  ButtonSegment(
-                    value: ComicReadingDirection.ltr,
-                    label: Text('\u2190', style: TextStyle(color: theme.text)),
-                    icon: Icon(Icons.arrow_back, size: 16),
-                  ),
-                  ButtonSegment(
-                    value: ComicReadingDirection.rtl,
-                    label: Text('\u2192', style: TextStyle(color: theme.text)),
-                    icon: Icon(Icons.arrow_forward, size: 16),
-                  ),
-                ],
-                selected: {settings.comicReadingDirection},
-                showSelectedIcon: false,
-                style: const ButtonStyle(
-                  minimumSize: WidgetStatePropertyAll(Size(0, kMinTouchTarget)),
-                ),
-                onSelectionChanged: (s) =>
-                    _update(() => settings.comicReadingDirection = s.first),
-              ),
-            ),
-          _SettingRow(
-            theme: theme,
-            stack: true,
-            icon: Icons.fit_screen,
-            label: 'Image fit',
-            trailing: SegmentedButton<ComicFitMode>(
-              segments: [
-                ButtonSegment(
-                  value: ComicFitMode.contain,
-                  label: Text('Fit', style: TextStyle(color: theme.text)),
-                ),
-                ButtonSegment(
-                  value: ComicFitMode.fitWidth,
-                  label: Text('Width', style: TextStyle(color: theme.text)),
-                ),
-                ButtonSegment(
-                  value: ComicFitMode.fitHeight,
-                  label: Text('Height', style: TextStyle(color: theme.text)),
-                ),
-              ],
-              selected: {settings.comicFitMode},
-              showSelectedIcon: false,
-              style: const ButtonStyle(
-                minimumSize: WidgetStatePropertyAll(Size(0, kMinTouchTarget)),
-              ),
-              onSelectionChanged: (s) =>
-                  _update(() => settings.comicFitMode = s.first),
-            ),
-          ),
-        ],
+        children: [_buildBrightness(theme, scheme), _buildThemeSwatches(theme)],
       ),
       _buildBehaviorGroup(theme, scheme, includeEpubStyles: false),
     ];
@@ -904,17 +688,12 @@ class _SettingRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.trailing,
-    this.stack = false,
   });
 
   final ReaderTheme theme;
   final IconData icon;
   final String label;
   final Widget trailing;
-
-  /// Put the control on its own line even when the row has room. Used for wide
-  /// segmented controls whose labels cannot shrink like text.
-  final bool stack;
 
   @override
   Widget build(BuildContext context) {
@@ -937,7 +716,7 @@ class _SettingRow extends StatelessWidget {
     );
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (stack || constraints.maxWidth < 320) {
+        if (constraints.maxWidth < 320) {
           return ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             child: Column(
