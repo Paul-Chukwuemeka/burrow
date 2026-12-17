@@ -1518,6 +1518,30 @@ class LibraryService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Clears reading position and progress, returning the book to unread.
+  Future<void> resetProgress(String id) async {
+    final book = _books.where((b) => b.id == id).firstOrNull;
+    if (book == null) return;
+    book
+      ..lastChapter = 0
+      ..lastOffset = 0
+      ..progress = 0
+      ..lastReadAt = 0;
+    _invalidateSortCache();
+    if (_db != null) {
+      await _db!.updateBook(
+        db.positionToUpdate(
+          id: id,
+          lastChapter: 0,
+          lastOffset: 0,
+          progress: 0,
+          lastReadAt: 0,
+        ),
+      );
+    }
+    notifyListeners();
+  }
+
   // ---------------------------------------------------------------------------
   // Cover storage
   // ---------------------------------------------------------------------------

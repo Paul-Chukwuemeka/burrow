@@ -171,9 +171,11 @@ class _BookInfoScreenState extends State<BookInfoScreen>
     _showMessage('Marked as finished');
   }
 
-  void _resetProgress() {
-    // TODO: wire to a library reset method once one exists.
-    _showMessage('Reset progress is not available yet');
+  Future<void> _resetProgress() async {
+    await widget.library.resetProgress(_book.id);
+    if (!mounted) return;
+    setState(() {});
+    _showMessage('Progress reset');
   }
 
   Future<void> _shareBook() async {
@@ -225,7 +227,7 @@ class _BookInfoScreenState extends State<BookInfoScreen>
       case _BookMenuAction.finished:
         await _markFinished();
       case _BookMenuAction.reset:
-        _resetProgress();
+        await _resetProgress();
       case _BookMenuAction.share:
         await _shareBook();
       case null:
@@ -948,7 +950,7 @@ class _StatCards extends StatelessWidget {
           children: [
             Expanded(
               child: _StatCard(
-                icon: Icons.folder_outlined,
+                icon: Icons.album_outlined,
                 value: fileSize,
                 label: 'File size',
               ),
@@ -1336,7 +1338,14 @@ class _MenuItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      children: [Icon(icon, size: 20), const SizedBox(width: 12), Text(label)],
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 20),
+        const SizedBox(width: 12),
+        Flexible(
+          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      ],
     );
   }
 }
