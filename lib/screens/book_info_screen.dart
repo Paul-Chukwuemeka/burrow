@@ -15,6 +15,7 @@ import '../widgets/book_cover.dart';
 import '../widgets/dispose_on_unmount.dart';
 import '../widgets/library_sheet_widgets.dart';
 import '../widgets/linear_progress_indicator.dart';
+import '../widgets/progressive_blur.dart';
 import 'author_screen.dart';
 import 'collection_screen.dart';
 import 'edit_book_screen.dart';
@@ -398,104 +399,103 @@ class _BookInfoScreenState extends State<BookInfoScreen>
       backgroundColor: scheme.surface,
       body: Stack(
         children: [
-          Column(
-            children: [
-              Expanded(
-                child: CustomScrollView(
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: _StaggeredReveal(
-                        controller: _reveal,
-                        index: 0,
-                        child: _HeaderSection(
-                          book: book,
-                          topInset: MediaQuery.paddingOf(context).top,
-                          heroTag: heroTag,
-                        ),
-                      ),
-                    ),
-                    SliverToBoxAdapter(
-                      child: _StaggeredReveal(
-                        controller: _reveal,
-                        index: 1,
-                        child: _TitleBlock(
-                          book: book,
-                          parsed: parsedTitle,
-                          onAuthorTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => AuthorScreen(
-                                author: book.author,
-                                library: widget.library,
-                              ),
-                            ),
-                          ),
-                          onSeriesTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => SeriesScreen(
-                                series: book.seriesName!,
-                                library: widget.library,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    SliverToBoxAdapter(
-                      child: _StaggeredReveal(
-                        controller: _reveal,
-                        index: 2,
-                        child: _FormatProgressSection(book: book),
-                      ),
-                    ),
-                    SliverToBoxAdapter(
-                      child: _StaggeredReveal(
-                        controller: _reveal,
-                        index: 3,
-                        child: _StatCards(
-                          fileSize: fileSize,
-                          added: added,
-                          lastRead: lastRead,
-                        ),
-                      ),
-                    ),
-                    SliverToBoxAdapter(
-                      child: _StaggeredReveal(
-                        controller: _reveal,
-                        index: 4,
-                        child: _FileLocationTile(path: book.path),
-                      ),
-                    ),
-                    SliverToBoxAdapter(
-                      child: _StaggeredReveal(
-                        controller: _reveal,
-                        index: 5,
-                        child: _CollectionsSection(
-                          collections: _collections,
-                          onOpenCollection: (collection) =>
-                              Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => CollectionScreen(
-                                    collection: collection,
-                                    library: widget.library,
-                                  ),
-                                ),
-                              ),
-                          onAdd: _showAddToCollectionSheet,
-                        ),
-                      ),
-                    ),
-                    const SliverToBoxAdapter(
-                      child: SizedBox(height: _bottomBarReserve),
-                    ),
-                  ],
+          CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: _StaggeredReveal(
+                  controller: _reveal,
+                  index: 0,
+                  child: _HeaderSection(
+                    book: book,
+                    topInset: MediaQuery.paddingOf(context).top,
+                    heroTag: heroTag,
+                  ),
                 ),
               ),
-              _BottomBar(
-                book: book,
-                onRead: _openReader,
-                onMenu: _showBookMenu,
+              SliverToBoxAdapter(
+                child: _StaggeredReveal(
+                  controller: _reveal,
+                  index: 1,
+                  child: _TitleBlock(
+                    book: book,
+                    parsed: parsedTitle,
+                    onAuthorTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => AuthorScreen(
+                          author: book.author,
+                          library: widget.library,
+                        ),
+                      ),
+                    ),
+                    onSeriesTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => SeriesScreen(
+                          series: book.seriesName!,
+                          library: widget.library,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: _StaggeredReveal(
+                  controller: _reveal,
+                  index: 2,
+                  child: _FormatProgressSection(book: book),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: _StaggeredReveal(
+                  controller: _reveal,
+                  index: 3,
+                  child: _StatCards(
+                    fileSize: fileSize,
+                    added: added,
+                    lastRead: lastRead,
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: _StaggeredReveal(
+                  controller: _reveal,
+                  index: 4,
+                  child: _FileLocationTile(path: book.path),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: _StaggeredReveal(
+                  controller: _reveal,
+                  index: 5,
+                  child: _CollectionsSection(
+                    collections: _collections,
+                    onOpenCollection: (collection) =>
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => CollectionScreen(
+                              collection: collection,
+                              library: widget.library,
+                            ),
+                          ),
+                        ),
+                    onAdd: _showAddToCollectionSheet,
+                  ),
+                ),
+              ),
+              const SliverToBoxAdapter(
+                child: SizedBox(height: _bottomBarReserve),
               ),
             ],
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: _BottomBar(
+              book: book,
+              onRead: _openReader,
+              onMenu: _showBookMenu,
+            ),
           ),
           Positioned(
             top: 0,
@@ -1239,73 +1239,86 @@ class _BottomBar extends StatelessWidget {
         ? 'Start reading'
         : 'Continue';
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    return Stack(
       children: [
-        IgnorePointer(
-          child: Container(
-            height: 16,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [scheme.surface.withValues(alpha: 0), scheme.surface],
-              ),
+        Positioned.fill(
+          child: ClipRect(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                const IgnorePointer(
+                  child: ProgressiveBlur(
+                    maxSigma: 16,
+                    direction: ProgressiveBlurDirection.bottomToTop,
+                  ),
+                ),
+                IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.bottomCenter,
+                        end: Alignment.topCenter,
+                        colors: [
+                          scheme.surface.withValues(alpha: 0.80),
+                          scheme.surface.withValues(alpha: 0.35),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-        ColoredBox(
-          color: scheme.surface,
-          child: SafeArea(
-            top: false,
-            minimum: const EdgeInsets.only(bottom: 28),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: Row(
-                children: [
-                  Builder(
-                    builder: (anchorContext) => SizedBox(
-                      width: 56,
-                      height: 56,
-                      child: IconButton.filledTonal(
-                        onPressed: () => onMenu(anchorContext),
-                        tooltip: 'More actions',
-                        icon: const Icon(Icons.more_vert_rounded),
-                        style: IconButton.styleFrom(
-                          minimumSize: const Size(56, 56),
-                          maximumSize: const Size(56, 56),
-                          padding: EdgeInsets.zero,
-                          backgroundColor: scheme.secondaryContainer,
-                          foregroundColor: scheme.onSecondaryContainer,
-                          shape: const CircleBorder(),
+        SafeArea(
+          top: false,
+          minimum: const EdgeInsets.only(bottom: 28),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 28, 16, 0),
+            child: Row(
+              children: [
+                Builder(
+                  builder: (anchorContext) => SizedBox(
+                    width: 56,
+                    height: 56,
+                    child: IconButton.filledTonal(
+                      onPressed: () => onMenu(anchorContext),
+                      tooltip: 'More actions',
+                      icon: const Icon(Icons.more_vert_rounded),
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size(56, 56),
+                        maximumSize: const Size(56, 56),
+                        padding: EdgeInsets.zero,
+                        backgroundColor: scheme.secondaryContainer,
+                        foregroundColor: scheme.onSecondaryContainer,
+                        shape: const CircleBorder(),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: SizedBox(
+                    height: 56,
+                    child: FilledButton.icon(
+                      onPressed: onRead,
+                      icon: const Icon(Icons.menu_book_rounded, size: 20),
+                      label: Text(label),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(56),
+                        backgroundColor: scheme.primary,
+                        foregroundColor: scheme.onPrimary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(28),
+                        ),
+                        textStyle: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: SizedBox(
-                      height: 56,
-                      child: FilledButton.icon(
-                        onPressed: onRead,
-                        icon: const Icon(Icons.menu_book_rounded, size: 20),
-                        label: Text(label),
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(56),
-                          backgroundColor: scheme.primary,
-                          foregroundColor: scheme.onPrimary,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(28),
-                          ),
-                          textStyle: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
