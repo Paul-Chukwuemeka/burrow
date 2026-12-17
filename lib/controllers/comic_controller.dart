@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../models/book.dart';
+import '../models/page_spread.dart';
 import '../models/reader_settings.dart';
 import '../services/comic_page_provider.dart';
 import '../services/comic_errors.dart';
@@ -49,6 +50,11 @@ class ComicReaderController extends ChangeNotifier {
 
   int comicPage = 0;
   bool comicLoading = true;
+
+  /// Whether the paged viewer currently pairs pages side by side.
+  bool spreadMode = false;
+  bool _pagingSpreads = false;
+  bool _pagingStale = false;
   ScrollController? comicVerticalScrollController;
   bool comicVerticalListenerAttached = false;
   ComicPageSource? comicPageProvider;
@@ -135,6 +141,59 @@ class ComicReaderController extends ChangeNotifier {
   bool get _isRtl =>
       settings.comicReadingDirection == ComicReadingDirection.rtl;
 
+  bool get _useSpreads => spreadMode && !_isVertical;
+
+  /// Number of visual items the horizontal pager shows.
+  int get visualPageCount =>
+      _useSpreads ? PageSpreads.spreadCount(comicPageCount) : comicPageCount;
+
+  /// Visual pager index that contains physical page [page].
+  int visualIndexForPage(int page) =>
+      _useSpreads ? PageSpreads.spreadIndexForPage(page) : page;
+
+  /// Physical page shown first at visual pager index [index].
+  int pageForVisualIndex(int index) => _useSpreads
+      ? PageSpreads.firstPageOfSpread(index, comicPageCount)
+      : index;
+
+  /// Prepares the pager for the current layout when the paginated viewer
+  /// builds. Rotating or toggling spreads changes the meaning of pager
+  /// indices, so the controller is recreated at the same reading position.
+  void ensurePagingController({required bool spreads}) {
+    if (comicPageController == null) {
+      spreadMode = spreads;
+      _pagingSpreads = spreads;
+      _pagingStale = false;
+      return;
+    }
+    if (_pagingSpreads == spreads && !_pagingStale) return;
+    _pagingSpreads = spreads;
+    _pagingStale = false;
+    spreadMode = spreads;
+    _recreatePageController();
+  }
+
+  /// Marks the pager position stale while the vertical list owns the reading
+  /// position, so returning to paginated mode lands on [comicPage].
+  void noteVerticalLayout() {
+    if (comicPageController != null) _pagingStale = true;
+  }
+
+  void _recreatePageController() {
+    final old = comicPageController;
+    final initial = _isVertical
+        ? comicPage
+        : _useSpreads
+        ? PageSpreads.spreadIndexForPage(comicPage)
+        : comicPage;
+    comicPageController = PageController(
+      initialPage: initial.clamp(0, math.max(0, visualPageCount - 1)),
+    );
+    if (old != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    }
+  }
+
   bool _mounted = true;
 
   Future<void> loadComicPages({VoidCallback? onLoaded}) async {
@@ -178,8 +237,14 @@ class ComicReaderController extends ChangeNotifier {
       comicLoading = false;
       notifyListeners();
       comicPageController = PageController(
-        initialPage: comicPage.clamp(0, math.max(0, comicPageCount - 1)),
+        initialPage:
+            (_useSpreads
+                    ? PageSpreads.spreadIndexForPage(comicPage)
+                    : comicPage)
+                .clamp(0, math.max(0, visualPageCount - 1)),
       );
+      _pagingSpreads = _useSpreads;
+      _pagingStale = false;
       onLoaded?.call();
       // Backfill deferred covers (no-op when one already exists).
       unawaited(_backfillComicCover(provider, firstBytes));
@@ -337,17 +402,22 @@ class ComicReaderController extends ChangeNotifier {
   /// caller (it owns the [BuildContext]) when in vertical mode.
   void flip(int direction, {double? verticalViewportHeight}) {
     if (comicPageCount == 0) return;
-    final target = comicPage + (_isRtl ? -direction : direction);
-    if (target < 0 || target >= comicPageCount) return;
     if (_isVertical) {
+      final target = comicPage + (_isRtl ? -direction : direction);
+      if (target < 0 || target >= comicPageCount) return;
       _scrollVerticalTo(target, verticalViewportHeight);
       return;
     }
     final pc = comicPageController;
     if (pc == null || !pc.hasClients) return;
+    final delta = _isRtl ? -direction : direction;
+    final currentVisual = visualIndexForPage(comicPage);
+    final targetVisual = currentVisual + delta;
+    if (targetVisual < 0 || targetVisual >= visualPageCount) return;
+    final target = pageForVisualIndex(targetVisual);
     onHorizontalPageTarget?.call(target);
     pc.animateToPage(
-      target,
+      targetVisual,
       duration: flipDuration,
       curve: Curves.easeOutCubic,
     );
@@ -361,6 +431,12 @@ class ComicReaderController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Records that the pager settled on visual [index], mapping it to the
+  /// physical page the spread starts on.
+  void noteVisualPageChanged(int index) {
+    notePageChanged(pageForVisualIndex(index));
+  }
+
   void jumpToPage(int page, {double? verticalViewportHeight}) {
     if (page < 0 || page >= comicPageCount) return;
     if (_isVertical) {
@@ -370,17 +446,19 @@ class ComicReaderController extends ChangeNotifier {
     final pc = comicPageController;
     if (pc == null || !pc.hasClients) return;
     onHorizontalPageTarget?.call(page);
+    final targetVisual = visualIndexForPage(page);
+    final currentVisual = visualIndexForPage(comicPage);
     // Slide only to a neighbour. A long jump animated across the whole book
     // makes PageView build and decode every page along the scroll path, which
     // spikes memory and delays the target page. Jump directly instead.
-    if ((page - comicPage).abs() <= 1) {
+    if ((targetVisual - currentVisual).abs() <= 1) {
       pc.animateToPage(
-        page,
+        targetVisual,
         duration: flipDuration,
         curve: Curves.easeOutCubic,
       );
     } else {
-      pc.jumpToPage(page);
+      pc.jumpToPage(targetVisual);
     }
   }
 

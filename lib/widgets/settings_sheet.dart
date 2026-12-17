@@ -634,6 +634,15 @@ class _ThemedSheetState extends State<_ThemedSheet> {
             scheme: scheme,
             onChanged: (v) => _update(() => settings.pdfContinuousScroll = v),
           ),
+          _ToggleRow(
+            icon: Icons.auto_stories,
+            label: 'Landscape spreads',
+            description: 'Show two pages side by side in landscape.',
+            value: settings.landscapeSpreads,
+            theme: theme,
+            scheme: scheme,
+            onChanged: (v) => _update(() => settings.landscapeSpreads = v),
+          ),
           if (widget.onPdfFitWidth != null || widget.onPdfFitPage != null)
             _SettingRow(
               theme: theme,
@@ -694,6 +703,16 @@ class _ThemedSheetState extends State<_ThemedSheet> {
                   : ComicReadingMode.vertical,
             ),
           ),
+          if (settings.comicReadingMode == ComicReadingMode.paginated)
+            _ToggleRow(
+              icon: Icons.auto_stories,
+              label: 'Landscape spreads',
+              description: 'Show two pages side by side in landscape.',
+              value: settings.landscapeSpreads,
+              theme: theme,
+              scheme: scheme,
+              onChanged: (v) => _update(() => settings.landscapeSpreads = v),
+            ),
           if (settings.comicReadingMode == ComicReadingMode.paginated)
             _SettingRow(
               theme: theme,

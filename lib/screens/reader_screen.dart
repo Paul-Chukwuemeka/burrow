@@ -33,6 +33,7 @@ import '../services/import_helper.dart';
 import '../models/book.dart';
 import '../models/highlight_palette.dart';
 import '../models/neural_voice.dart';
+import '../models/page_spread.dart';
 import '../models/reader_settings.dart';
 import '../models/style_run.dart';
 import '../services/book_search.dart';
@@ -321,6 +322,28 @@ class ReaderScreenState extends State<ReaderScreen>
   }
 
   bool get _isPdf => _book.format == BookFormat.pdf;
+
+  bool _isLandscape(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    return size.width > size.height;
+  }
+
+  bool _pdfSpreadsActive(BuildContext context) =>
+      _settings.landscapeSpreads && _isLandscape(context);
+
+  String _spreadLabel({
+    required int pageIndex,
+    required int pageCount,
+    required bool spreads,
+  }) {
+    if (pageCount == 0) return '-/-';
+    if (!spreads) return 'Page ${pageIndex + 1} of $pageCount';
+    final spread = PageSpreads.spreadIndexForPage(pageIndex);
+    final pages = PageSpreads.pagesOfSpread(spread, pageCount);
+    if (pages.length < 2) return 'Page ${pages[0] + 1} of $pageCount';
+    return 'Pages ${pages[0] + 1}-${pages[1] + 1} of $pageCount';
+  }
+
   bool get _isComic =>
       _book.format == BookFormat.cbz || _book.format == BookFormat.cbr;
   bool get _showSearch => !_isComic;
@@ -2765,6 +2788,7 @@ class ReaderScreenState extends State<ReaderScreen>
         onRelinked: _retryAfterRelink,
       );
     }
+    final spreads = _settings.landscapeSpreads && _isLandscape(context);
     final viewer = PdfViewer.file(
       _book.path,
       key: ValueKey(_book.path),
@@ -2872,7 +2896,26 @@ class ReaderScreenState extends State<ReaderScreen>
         scrollPhysics: _settings.pdfContinuousScroll
             ? null
             : const NeverScrollableScrollPhysics(),
-        layoutPages: _settings.pdfLayoutDirection == PdfLayoutDirection.vertical
+        layoutPages: spreads
+            ? (pages, params) {
+                final geometry = layoutPageSpreads(
+                  pageSizes: [
+                    for (final page in pages) Size(page.width, page.height),
+                  ],
+                  margin: params.margin,
+                  rtl:
+                      _settings.pdfLayoutDirection ==
+                      PdfLayoutDirection.horizontalRtl,
+                  horizontal:
+                      _settings.pdfLayoutDirection !=
+                      PdfLayoutDirection.vertical,
+                );
+                return PdfPageLayout(
+                  pageLayouts: geometry.pageRects,
+                  documentSize: geometry.documentSize,
+                );
+              }
+            : _settings.pdfLayoutDirection == PdfLayoutDirection.vertical
             ? null
             : (pages, params) {
                 final margin = params.margin;
@@ -2964,9 +3007,11 @@ class ReaderScreenState extends State<ReaderScreen>
         IgnorePointer(
           ignoring: !_chromeVisible,
           child: _chrome(
-            centerLabel: _pdfCtrl.pdfPageCount == 0
-                ? '-/-'
-                : 'Page ${_pdfCtrl.pdfPage} of ${_pdfCtrl.pdfPageCount}',
+            centerLabel: _spreadLabel(
+              pageIndex: _pdfCtrl.pdfPage - 1,
+              pageCount: _pdfCtrl.pdfPageCount,
+              spreads: spreads,
+            ),
             sliderMax: _pdfCtrl.pdfPageCount > 1 ? _pdfCtrl.pdfPageCount : 1,
             sliderValue: _pdfCtrl.pdfPage.clamp(
               1,
@@ -3074,6 +3119,11 @@ class ReaderScreenState extends State<ReaderScreen>
 
   Widget _buildComicPaginated(ReaderTheme theme) {
     final rtl = _settings.comicReadingDirection == ComicReadingDirection.rtl;
+    final pageCount = _comicCtrl.comicPageCount;
+    final spreads = _settings.landscapeSpreads && _isLandscape(context);
+    _comicCtrl.ensurePagingController(spreads: spreads);
+    final pageController = _comicCtrl.comicPageController!;
+    final visualCount = _comicCtrl.visualPageCount;
     _comicTransformationController ??= TransformationController();
     _listenComicTransform(_comicTransformationController!);
     // While the page is zoomed in, the pager must not compete for the drag:
@@ -3104,64 +3154,92 @@ class ReaderScreenState extends State<ReaderScreen>
             onDoubleTapDown: (_) => _toggleZoomMode(),
             child: PageView.builder(
               reverse: rtl,
-              controller: _comicCtrl.comicPageController!,
+              controller: pageController,
               physics: zoomed ? const NeverScrollableScrollPhysics() : null,
               // Warm the adjacent pages during flips: combined with the
               // decode-ahead window they render without a decode stall.
               allowImplicitScrolling: true,
-              itemCount: _comicCtrl.comicPageCount,
+              itemCount: visualCount,
               onPageChanged: (i) {
-                _comicCtrl.notePageChanged(i);
+                final page = _comicCtrl.pageForVisualIndex(i);
+                _comicCtrl.notePageChanged(page);
                 _updateIssuePopup(userDriven: true);
                 widget.library.savePosition(
                   id: _book.id,
-                  chapter: i,
+                  chapter: page,
                   offset: 0,
-                  progress: _comicCtrl.comicPageCount == 0
-                      ? 0
-                      : (i + 1) / _comicCtrl.comicPageCount,
+                  progress: pageCount == 0 ? 0 : (page + 1) / pageCount,
                 );
-                _advanceComicWindow(i);
-                if (_comicCtrl.comicPreviewVisible) _scrollToPreviewPage(i);
+                _advanceComicWindow(page);
+                if (_comicCtrl.comicPreviewVisible) _scrollToPreviewPage(page);
               },
               itemBuilder: (context, i) {
-                final meta = _comicCtrl.pageMetaAt(i);
-                final bounds = meta == null
-                    ? null
-                    : comicPageDecodeBounds(
-                        fit: _comicCtrl.boxFit,
-                        viewport: MediaQuery.sizeOf(context),
-                        devicePixelRatio: MediaQuery.devicePixelRatioOf(
-                          context,
-                        ),
-                        intrinsic: (meta.intrinsicWidth, meta.intrinsicHeight),
-                      );
-                final page = _comicCtrl.isLazy
-                    ? _LazyComicPageWidget(
-                        provider: _comicCtrl.comicPageProvider!,
-                        pageIndex: i,
-                        fit: _comicCtrl.boxFit,
-                        bounds: bounds,
-                      )
-                    : ComicImage(
-                        bytes: _comicCtrl.comicPages[i],
-                        fit: _comicCtrl.boxFit,
-                        provider: bounds == null
-                            ? null
-                            : comicPageImageProvider(
-                                _comicCtrl.comicPages[i],
-                                bounds,
-                              ),
-                      );
+                final pages = spreads
+                    ? PageSpreads.pagesOfSpread(i, pageCount)
+                    : [i];
+                if (pages.isEmpty) return const SizedBox.shrink();
+                final viewport = MediaQuery.sizeOf(context);
+                final pageViewport = pages.length == 2
+                    ? Size(viewport.width / 2, viewport.height)
+                    : viewport;
+
+                Widget buildPage(int pageIndex) {
+                  final meta = _comicCtrl.pageMetaAt(pageIndex);
+                  final bounds = meta == null
+                      ? null
+                      : comicPageDecodeBounds(
+                          fit: _comicCtrl.boxFit,
+                          viewport: pageViewport,
+                          devicePixelRatio: MediaQuery.devicePixelRatioOf(
+                            context,
+                          ),
+                          intrinsic: (
+                            meta.intrinsicWidth,
+                            meta.intrinsicHeight,
+                          ),
+                        );
+                  if (_comicCtrl.isLazy) {
+                    return _LazyComicPageWidget(
+                      provider: _comicCtrl.comicPageProvider!,
+                      pageIndex: pageIndex,
+                      fit: _comicCtrl.boxFit,
+                      bounds: bounds,
+                    );
+                  }
+                  return ComicImage(
+                    bytes: _comicCtrl.comicPages[pageIndex],
+                    fit: _comicCtrl.boxFit,
+                    provider: bounds == null
+                        ? null
+                        : comicPageImageProvider(
+                            _comicCtrl.comicPages[pageIndex],
+                            bounds,
+                          ),
+                  );
+                }
+
+                final Widget content;
+                if (pages.length == 2) {
+                  content = Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+                    children: [
+                      Expanded(child: buildPage(pages[0])),
+                      Expanded(child: buildPage(pages[1])),
+                    ],
+                  );
+                } else {
+                  content = Center(child: buildPage(pages[0]));
+                }
                 if (_zoomMode) {
                   return InteractiveViewer(
                     transformationController: _comicTransformationController,
                     minScale: 1.0,
                     maxScale: _zoomMax,
-                    child: Center(child: page),
+                    child: content,
                   );
                 }
-                return Center(child: page);
+                return content;
               },
             ),
           ),
@@ -3169,20 +3247,20 @@ class ReaderScreenState extends State<ReaderScreen>
         IgnorePointer(
           ignoring: !_chromeVisible,
           child: _chrome(
-            centerLabel:
-                'Page ${_comicCtrl.comicPage + 1} of ${_comicCtrl.comicPageCount}',
-            sliderMax: _comicCtrl.comicPageCount > 1
-                ? _comicCtrl.comicPageCount
-                : 1,
+            centerLabel: _spreadLabel(
+              pageIndex: _comicCtrl.comicPage,
+              pageCount: pageCount,
+              spreads: spreads,
+            ),
+            sliderMax: pageCount > 1 ? pageCount : 1,
             sliderValue: (_comicCtrl.comicPage + 1).clamp(
               1,
-              _comicCtrl.comicPageCount > 0 ? _comicCtrl.comicPageCount : 1,
+              pageCount > 0 ? pageCount : 1,
             ),
             scrubberPageForValue: (v) => v,
             scrubberSemanticLabel: 'Page scrubber',
             scrubberMin: 1,
-            scrubberSemanticValueLabel: (v) =>
-                'Page $v of ${_comicCtrl.comicPageCount}',
+            scrubberSemanticValueLabel: (v) => 'Page $v of $pageCount',
             onSliderChanged: (v) {
               _comicCtrl.jumpToPage(v - 1);
             },
@@ -3194,6 +3272,7 @@ class ReaderScreenState extends State<ReaderScreen>
   }
 
   Widget _buildComicVertical(ReaderTheme theme) {
+    _comicCtrl.noteVerticalLayout();
     _comicCtrl.comicVerticalScrollController ??= ScrollController();
     final controller = _comicCtrl.comicVerticalScrollController!;
     final cutout = displayCutoutInsets(MediaQuery.of(context));
@@ -3704,6 +3783,21 @@ class ReaderScreenState extends State<ReaderScreen>
   void _flip(int direction) {
     if (_isPdf) {
       if (!_pdfCtrl.pdfController.isReady) return;
+      if (_pdfSpreadsActive(context)) {
+        final count = _pdfCtrl.pdfPageCount;
+        if (count == 0) return;
+        final currentSpread = PageSpreads.spreadIndexForPage(
+          (_pdfCtrl.pdfPage - 1).clamp(0, count - 1),
+        );
+        final targetSpread = currentSpread + direction;
+        if (targetSpread < 0 ||
+            targetSpread >= PageSpreads.spreadCount(count)) {
+          return;
+        }
+        final targetPage = PageSpreads.firstPageOfSpread(targetSpread, count);
+        _pdfCtrl.pdfController.goToPage(pageNumber: targetPage + 1);
+        return;
+      }
       final target = _pdfCtrl.pdfPage + direction;
       if (target < 1 || target > _pdfCtrl.pdfPageCount) return;
       _pdfCtrl.pdfController.goToPage(pageNumber: target);

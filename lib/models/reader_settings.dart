@@ -256,6 +256,7 @@ class ReaderSettings {
     this.volumeKeyTurns = false,
     this.pdfLayoutDirection = PdfLayoutDirection.vertical,
     this.pdfContinuousScroll = true,
+    this.landscapeSpreads = false,
     this.comicReadingMode = ComicReadingMode.paginated,
     this.comicReadingDirection = ComicReadingDirection.ltr,
     this.textJustification = TextJustification.justify,
@@ -304,6 +305,10 @@ class ReaderSettings {
 
   PdfLayoutDirection pdfLayoutDirection;
   bool pdfContinuousScroll;
+
+  /// Pair pages side by side when the reader is in landscape. Applies to PDF
+  /// and paginated comics; portrait stays single-page.
+  bool landscapeSpreads;
   ComicReadingMode comicReadingMode;
   ComicReadingDirection comicReadingDirection;
   TextJustification textJustification;
@@ -371,6 +376,7 @@ class ReaderSettings {
     'volumeKeyTurns': volumeKeyTurns,
     'pdfLayoutDirection': pdfLayoutDirection.name,
     'pdfContinuousScroll': pdfContinuousScroll,
+    'landscapeSpreads': landscapeSpreads,
     'comicReadingMode': comicReadingMode.name,
     'comicReadingDirection': comicReadingDirection.name,
     'textJustification': textJustification.name,
@@ -434,6 +440,7 @@ class ReaderSettings {
       orElse: () => PdfLayoutDirection.vertical,
     ),
     pdfContinuousScroll: json['pdfContinuousScroll'] as bool? ?? true,
+    landscapeSpreads: json['landscapeSpreads'] as bool? ?? false,
     comicReadingMode: ComicReadingMode.values.firstWhere(
       (m) => m.name == json['comicReadingMode'],
       orElse: () => ComicReadingMode.paginated,
