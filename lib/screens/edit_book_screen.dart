@@ -5,6 +5,7 @@ import '../services/epub/epub_engine_factory.dart';
 import '../services/library_service.dart';
 import '../services/metadata_api_service.dart';
 import '../theme/burrow_tokens.dart';
+import '../theme/component_tokens.dart';
 import '../theme/expressive_buttons.dart';
 import '../utils/date_format.dart';
 import '../widgets/book_cover.dart';
@@ -29,6 +30,7 @@ class _EditBookScreenState extends State<EditBookScreen> {
   late final TextEditingController _annotationCtrl;
   late final TextEditingController _genreCtrl;
   late final TextEditingController _seriesNameCtrl;
+  final _seriesNameFocusNode = FocusNode();
   late final TextEditingController _seriesIndexCtrl;
   late final TextEditingController _publisherCtrl;
   late final TextEditingController _isbnCtrl;
@@ -77,6 +79,7 @@ class _EditBookScreenState extends State<EditBookScreen> {
     _annotationCtrl.dispose();
     _genreCtrl.dispose();
     _seriesNameCtrl.dispose();
+    _seriesNameFocusNode.dispose();
     _seriesIndexCtrl.dispose();
     _publisherCtrl.dispose();
     _isbnCtrl.dispose();
@@ -315,7 +318,11 @@ class _EditBookScreenState extends State<EditBookScreen> {
             Row(
               children: [
                 Expanded(
-                  child: _Field(label: 'Series', controller: _seriesNameCtrl),
+                  child: _SeriesField(
+                    controller: _seriesNameCtrl,
+                    focusNode: _seriesNameFocusNode,
+                    series: widget.library.uniqueSeries,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 SizedBox(
@@ -394,6 +401,12 @@ class _EditBookScreenState extends State<EditBookScreen> {
   }
 }
 
+InputDecoration _fieldDecoration(String label) => InputDecoration(
+  labelText: label,
+  border: const OutlineInputBorder(),
+  isDense: true,
+);
+
 class _Field extends StatelessWidget {
   const _Field({
     required this.label,
@@ -416,12 +429,98 @@ class _Field extends StatelessWidget {
       autofocus: autofocus,
       maxLines: maxLines,
       keyboardType: keyboardType,
-      decoration: InputDecoration(
-        labelText: label,
-        border: const OutlineInputBorder(),
-        isDense: true,
-      ),
+      decoration: _fieldDecoration(label),
       textCapitalization: TextCapitalization.sentences,
+    );
+  }
+}
+
+class _SeriesField extends StatelessWidget {
+  const _SeriesField({
+    required this.controller,
+    required this.focusNode,
+    required this.series,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final List<String> series;
+
+  @override
+  Widget build(BuildContext context) {
+    return Autocomplete<String>(
+      textEditingController: controller,
+      focusNode: focusNode,
+      optionsBuilder: (value) {
+        final query = value.text.trim().toLowerCase();
+        if (query.isEmpty) return const Iterable<String>.empty();
+        return series.where((name) => name.toLowerCase().contains(query));
+      },
+      fieldViewBuilder:
+          (context, textEditingController, fieldFocusNode, onFieldSubmitted) {
+            return TextField(
+              controller: textEditingController,
+              focusNode: fieldFocusNode,
+              decoration: _fieldDecoration('Series'),
+              textCapitalization: TextCapitalization.sentences,
+              onSubmitted: (_) => onFieldSubmitted(),
+            );
+          },
+      optionsViewBuilder: (context, onSelected, options) {
+        return _SeriesOptions(
+          options: options.toList(),
+          onSelected: onSelected,
+        );
+      },
+    );
+  }
+}
+
+class _SeriesOptions extends StatelessWidget {
+  const _SeriesOptions({required this.options, required this.onSelected});
+
+  final List<String> options;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final highlightedIndex = AutocompleteHighlightedOption.of(context);
+
+    return Material(
+      elevation: 4,
+      color: scheme.surfaceContainerHigh,
+      shape: RoundedRectangleBorder(
+        borderRadius: Burrow.r(BurrowComponents.menu),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 240),
+        child: ListView.builder(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          shrinkWrap: true,
+          itemCount: options.length,
+          itemBuilder: (context, index) {
+            final option = options[index];
+            final highlighted = highlightedIndex == index;
+            return InkWell(
+              onTap: () => onSelected(option),
+              child: ColoredBox(
+                color: highlighted ? theme.focusColor : Colors.transparent,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                  child: Text(option, style: theme.textTheme.bodyLarge),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }
