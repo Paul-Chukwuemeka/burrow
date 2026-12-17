@@ -15,8 +15,8 @@ import '../theme/motion.dart';
 /// amplitude follows the official rule: flat at the very start and end, full
 /// amplitude from 10% to 95%.
 ///
-/// The track height is the component height. At 10 dp the wave has the
-/// expressive 3 dp amplitude. At 6 dp it still ripples subtly. At 4 dp or
+/// The track height is the component height. At 10 dp the wave has a
+/// pronounced 4.5 dp amplitude. At 6 dp it still ripples subtly. At 4 dp or
 /// less there is no room for a wave, so the indicator falls back to the flat
 /// M3 Expressive shape with the same gap and stop indicator.
 ///
@@ -72,8 +72,8 @@ class BurrowLinearProgressIndicator extends StatefulWidget {
   /// 20 dp indeterminate.
   final double? wavelength;
 
-  /// Peak wave offset from the centre line. Defaults to the space left by
-  /// the stroke, which is 3 dp at the 10 dp M3E size.
+  /// Peak wave offset from the centre line. Defaults to three quarters of
+  /// the space left by the stroke, which is 4.5 dp at the 10 dp M3E size.
   final double? waveAmplitude;
 
   /// Explicit active and track stroke. Defaults to the M3 cap of 4 dp, or
@@ -159,7 +159,7 @@ class _BurrowLinearProgressIndicatorState
     final height = widget.height;
     final stroke = math.min(widget.strokeWidth ?? 4.0, height);
     final amplitude =
-        widget.waveAmplitude ?? math.max(0.0, (height - stroke) / 2);
+        widget.waveAmplitude ?? math.max(0.0, (height - stroke) * 0.75);
     final wavelength = widget.wavelength ?? (_isIndeterminate ? 20.0 : 40.0);
 
     // A progress bar role requires a numeric value. Allow a numeric override,
