@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import '../models/book.dart';
 import '../models/reader_settings.dart';
 import '../services/comic_page_provider.dart';
-import '../services/epub/epub_engine_factory.dart';
+import '../services/comic_errors.dart';
 import '../services/library_service.dart';
 
 class ComicReaderController extends ChangeNotifier {
@@ -46,6 +46,7 @@ class ComicReaderController extends ChangeNotifier {
     final source = comicPageProvider?.pages ?? comicPageMetas;
     return index >= 0 && index < source.length ? source[index] : null;
   }
+
   int comicPage = 0;
   bool comicLoading = true;
   ScrollController? comicVerticalScrollController;
@@ -55,6 +56,9 @@ class ComicReaderController extends ChangeNotifier {
   PageController? comicPageController;
   bool comicPreviewVisible = false;
   String? comicError;
+  bool comicErrorCanRelink = false;
+  ComicProgress comicProgress = ComicProgress.idle;
+  StreamSubscription<ComicProgress>? _comicProgressSubscription;
   final ScrollController comicPreviewScrollController = ScrollController();
 
   /// Per-page keys for the vertical list. Comic pages have variable heights,
@@ -135,88 +139,120 @@ class ComicReaderController extends ChangeNotifier {
 
   Future<void> loadComicPages({VoidCallback? onLoaded}) async {
     _verticalPageKeys.clear();
+    comicPages = [];
+    comicLoading = true;
     comicError = null;
+    comicErrorCanRelink = false;
+    comicProgress = ComicProgress.idle;
+    await _comicProgressSubscription?.cancel();
+    _comicProgressSubscription = null;
+    final previous = comicPageProvider;
+    comicPageProvider = null;
+    previous?.dispose();
+    ComicPageProvider? opened;
     try {
-      if (book.format == BookFormat.cbz) {
-        final provider = await ComicPageProvider.open(book.path);
-        if (!_mounted) return;
-        comicPageProvider = provider;
-        if (provider.pageCount == 0) {
-          comicPages = [];
-          comicLoading = false;
-          notifyListeners();
-          return;
-        }
-        comicPage = book.lastChapter.clamp(0, provider.pageCount - 1);
-        final firstBytes = await provider.loadPage(comicPage);
-        if (!_mounted) return;
-        comicPages = [firstBytes];
-        comicLoading = false;
-        notifyListeners();
-        comicPageController = PageController(
-          initialPage: comicPage.clamp(0, math.max(0, comicPageCount - 1)),
-        );
-        onLoaded?.call();
-        // Backfill deferred covers (no-op when one already exists).
-        unawaited(library.setCoverIfMissing(book, firstBytes));
+      final provider = await ComicPageProvider.open(book.path);
+      if (!_mounted) {
+        provider.dispose();
         return;
       }
-
-      // Non-CBZ comics (CBR) parse through the Rust content engine
-      // (`rars`); there is no Dart engine anymore.
-      final doc = await createEpubEngine(library.epubEngine).parse(book.path);
-      final pages = <Uint8List>[];
-      final metas = <ComicPageMeta>[];
-      for (final chapter in doc.chapters) {
-        for (final img in chapter.images) {
-          pages.add(img.bytes);
-          metas.add(
-            ComicPageMeta(
-              index: metas.length,
-              entryName: '',
-              intrinsicWidth: img.intrinsicWidth,
-              intrinsicHeight: img.intrinsicHeight,
-            ),
-          );
-        }
-      }
-      if (!_mounted) return;
-      comicPages = pages;
-      comicPageMetas = metas;
-      if (pages.isEmpty) {
+      opened = provider;
+      _watchProgress(provider);
+      comicPageProvider = provider;
+      comicProgress = (provider as ComicPageProgressSource).progress;
+      if (provider.pageCount == 0) {
+        comicPages = [];
         comicLoading = false;
+        provider.dispose();
+        comicPageProvider = null;
         notifyListeners();
         return;
       }
-      comicPage = book.lastChapter.clamp(0, pages.length - 1);
+      comicPage = book.lastChapter.clamp(0, provider.pageCount - 1);
+      final firstBytes = await provider.loadPage(comicPage);
+      if (!_mounted) {
+        provider.dispose();
+        return;
+      }
+      comicPages = [firstBytes];
       comicLoading = false;
       notifyListeners();
       comicPageController = PageController(
-        initialPage: comicPage.clamp(0, math.max(0, comicPages.length - 1)),
+        initialPage: comicPage.clamp(0, math.max(0, comicPageCount - 1)),
       );
-      restoreComicPosition();
-      // CBR covers are deferred by metadata extraction; save the first page.
-      if (pages.isNotEmpty) {
-        unawaited(library.setCoverIfMissing(book, pages.first));
-      }
+      onLoaded?.call();
+      // Backfill deferred covers (no-op when one already exists).
+      unawaited(_backfillComicCover(provider, firstBytes));
+    } on ComicException catch (e) {
+      _failComicLoad(
+        opened,
+        e.engineDetail ?? e.message,
+        canRelink: e.canRelink,
+      );
     } on FileSystemException {
-      if (!_mounted) return;
-      comicLoading = false;
-      comicError = 'File not found — it was moved or deleted.';
-      notifyListeners();
+      _failComicLoad(
+        opened,
+        'File not found — it was moved or deleted.',
+        canRelink: true,
+      );
     } on FormatException catch (e) {
-      if (!_mounted) return;
-      comicLoading = false;
-      comicError = e.message.trim().isEmpty
-          ? 'Could not open this comic.'
-          : e.message;
-      notifyListeners();
+      final parsed = ComicException.parse(e);
+      final text = e.message.trim();
+      _failComicLoad(
+        opened,
+        text.isEmpty
+            ? 'Could not open this comic.'
+            : (parsed.engineDetail ?? e.message),
+        canRelink: parsed.canRelink,
+      );
     } catch (e) {
+      final parsed = ComicException.parse(e);
+      if (parsed.kind != ComicErrorKind.other) {
+        _failComicLoad(opened, parsed.message, canRelink: parsed.canRelink);
+      } else {
+        debugPrint('Failed to open comic: $e');
+        _failComicLoad(opened, 'Could not open this comic.');
+      }
+    }
+  }
+
+  void _failComicLoad(
+    ComicPageProvider? opened,
+    String message, {
+    bool canRelink = false,
+  }) {
+    _comicProgressSubscription?.cancel();
+    _comicProgressSubscription = null;
+    comicPageProvider = null;
+    opened?.dispose();
+    if (!_mounted) return;
+    comicLoading = false;
+    comicError = message;
+    comicErrorCanRelink = canRelink;
+    notifyListeners();
+  }
+
+  void _watchProgress(ComicPageSource provider) {
+    if (provider is! ComicPageProgressSource) return;
+    final source = provider as ComicPageProgressSource;
+    comicProgress = source.progress;
+    _comicProgressSubscription = source.progressStream.listen((next) {
       if (!_mounted) return;
-      comicLoading = false;
-      debugPrint('Failed to open comic: $e');
-      comicError = 'Could not open this comic.';
+      comicProgress = next;
       notifyListeners();
+    });
+  }
+
+  Future<void> _backfillComicCover(
+    ComicPageSource provider,
+    Uint8List current,
+  ) async {
+    try {
+      if ((library.bookById(book.id) ?? book).coverPath != null) return;
+      final cover = comicPage == 0 ? current : await provider.loadPage(0);
+      await library.setCoverIfMissing(book, cover);
+    } catch (error) {
+      debugPrint('Could not backfill comic cover: $error');
     }
   }
 
@@ -253,6 +289,14 @@ class ComicReaderController extends ChangeNotifier {
   Future<void> prefetchComicPages(int center) async {
     final provider = comicPageProvider;
     if (provider == null) return;
+    if (provider is ComicPageProgressSource) {
+      final progressSource = provider as ComicPageProgressSource;
+      if (progressSource.isSolid && progressSource.progress.running) {
+        // Solid extraction is sequential on disk: do not queue waits for pages
+        // the background pass has not reached yet.
+        return;
+      }
+    }
     const buffer = 3;
     final futures = <Future<void>>[];
     for (var i = center - buffer; i <= center + buffer; i++) {
@@ -260,13 +304,17 @@ class ComicReaderController extends ChangeNotifier {
       if (provider.isCached(i) || comicPagesLoading.contains(i)) continue;
       comicPagesLoading.add(i);
       futures.add(
-        provider.loadPage(i).then((_) {
-          if (_mounted) notifyListeners();
-        }).whenComplete(() {
-          comicPagesLoading.remove(i);
-        }).catchError((Object e) {
-          debugPrint('Comic prefetch failed for page $i: $e');
-        }),
+        provider
+            .loadPage(i)
+            .then((_) {
+              if (_mounted) notifyListeners();
+            })
+            .whenComplete(() {
+              comicPagesLoading.remove(i);
+            })
+            .catchError((Object e) {
+              debugPrint('Comic prefetch failed for page $i: $e');
+            }),
       );
     }
     provider.evictOutside(center, margin: 3);
@@ -326,7 +374,11 @@ class ComicReaderController extends ChangeNotifier {
     // makes PageView build and decode every page along the scroll path, which
     // spikes memory and delays the target page. Jump directly instead.
     if ((page - comicPage).abs() <= 1) {
-      pc.animateToPage(page, duration: flipDuration, curve: Curves.easeOutCubic);
+      pc.animateToPage(
+        page,
+        duration: flipDuration,
+        curve: Curves.easeOutCubic,
+      );
     } else {
       pc.jumpToPage(page);
     }
@@ -371,6 +423,8 @@ class ComicReaderController extends ChangeNotifier {
   @override
   void dispose() {
     _mounted = false;
+    _comicProgressSubscription?.cancel();
+    _comicProgressSubscription = null;
     comicPageController?.dispose();
     comicVerticalScrollController?.dispose();
     comicVerticalListenerAttached = false;

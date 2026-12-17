@@ -16,6 +16,7 @@ import 'screens/reader_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/dictionary_service.dart';
 import 'services/epub/rust_status.dart';
+import 'services/comic_page_provider.dart';
 import 'services/import_helper.dart';
 import 'services/library_service.dart';
 import 'services/system_ui.dart';
@@ -70,7 +71,9 @@ Future<void> main() async {
       roots.add((await getTemporaryDirectory()).path);
     } catch (_) {}
     try {
-      roots.add((await getApplicationCacheDirectory()).path);
+      final cacheDir = await getApplicationCacheDirectory();
+      roots.add(cacheDir.path);
+      ComicPageProvider.configureCacheDirectory(cacheDir);
     } catch (_) {}
     final docs = await getApplicationDocumentsDirectory();
     BookImporter.configureEphemeralStorage(

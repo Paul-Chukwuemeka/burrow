@@ -1,12 +1,15 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:archive/archive.dart';
-import 'package:burrow/utils/comic_archive.dart';
+import 'package:path/path.dart' as p;
 
-/// Read access to comic page bytes, decoupled from how they are fetched so
-/// the reader controller can be tested with an in-memory fake.
+import '../src/rust/api/epub.dart' as rust;
+import '../utils/comic_archive.dart';
+import 'comic_errors.dart';
+
+/// Read access to comic page bytes, decoupled from the archive format.
 abstract interface class ComicPageSource {
   int get pageCount;
   List<ComicPageMeta> get pages;
@@ -17,162 +20,403 @@ abstract interface class ComicPageSource {
   void dispose();
 }
 
-/// Lazy provider for comic book pages from a CBZ archive.
-///
-/// Memory model: `ZipDecoder().decodeBytes()` decompresses all entries into
-/// the [_archive] object, which is held for the provider's lifetime. The raw
-/// file bytes are released after [open] returns. The LRU cache holds
-/// additional copies of recently viewed pages — keep it small to avoid
-/// doubling memory pressure. A full fix requires switching to a ZIP library
-/// that supports random-access reads (e.g. reading the central directory
-/// without decompressing all entries).
-class ComicPageProvider implements ComicPageSource {
-  ComicPageProvider._({
-    required this.pageCount,
-    required this.pages,
-    required Archive archive,
-  }) : _archive = archive;
+/// Progress snapshot for a solid CBR's background extraction pass.
+class ComicProgress {
+  const ComicProgress({
+    required this.running,
+    required this.completed,
+    required this.total,
+    required this.cancelled,
+    this.error,
+  });
 
-  @override
-  final int pageCount;
+  static const idle = ComicProgress(
+    running: false,
+    completed: 0,
+    total: 0,
+    cancelled: false,
+  );
 
+  final bool running;
+  final int completed;
+  final int total;
+  final bool cancelled;
+  final String? error;
+
+  double get fraction => total == 0 ? 0 : (completed / total).clamp(0, 1);
+}
+
+/// Optional extension implemented by lazy sources that can report solid-CBR
+/// extraction progress and cancel it cleanly.
+abstract interface class ComicPageProgressSource {
+  bool get isSolid;
+  ComicProgress get progress;
+  Stream<ComicProgress> get progressStream;
+  Future<void> cancelSolidExtraction();
+}
+
+/// File-backed CBZ/CBR source. Only requested pages cross the Rust bridge.
+class ComicPageProvider implements ComicPageSource, ComicPageProgressSource {
+  ComicPageProvider._(
+    this._handle,
+    this.pages, {
+    required this.isSolid,
+    required Directory cacheRoot,
+    required String solidCacheDir,
+  }) : _cacheRoot = cacheRoot,
+       _solidCacheDir = solidCacheDir;
+
+  final rust.ComicHandle _handle;
   @override
   final List<ComicPageMeta> pages;
+  @override
+  final bool isSolid;
+  @override
+  int get pageCount => pages.length;
 
-  final Archive _archive;
+  static const _maxCacheBytes = 32 * 1024 * 1024;
+  static const _maxCacheEntries = 7;
+  static const _maxConcurrentReads = 2;
+  static const _solidPollInterval = Duration(milliseconds: 120);
+  static const _maxPageBytes = 512 * 1024 * 1024;
+  static const _maxDecodedEdge = 100000;
+  static const _maxDecodedPixels = 160000000;
+  static Directory? _configuredCacheRoot;
+  static int _nextCacheId = 0;
 
-  /// Small cache: the archive already holds all decompressed data, so this
-  /// only avoids the per-read copy cost. Keep low to limit extra copies.
-  static const _maxCacheSize = 7;
-
-  final LinkedHashMap<int, Uint8List> _cache = LinkedHashMap();
-
-  /// Maximum compressed CBZ size.
-  ///
-  /// Kept as a local constant (instead of importing the parser's) so the
-  /// reader path can never silently lose its guard if the parser changes.
-  static const _maxCompressedBytes = 500 * 1024 * 1024;
-
-  /// Maximum total decompressed bytes.
-  static const _maxDecompressedBytes = 512 * 1024 * 1024;
-
-  /// Opens a CBZ archive and builds page metadata without reading image bytes.
-  ///
-  /// Rejects oversized archives before decoding so a 500 MB CBZ or a
-  /// highly-compressible zip-bomb cannot OOM the reader on low-end Android.
-  /// (Round 12 added these guards here on the actual reader path.)
-  ///
-  /// TODO(#38): `ZipDecoder().decodeBytes()` decompresses all entries into
-  /// memory upfront. For large CBZ files this is O(archive_size). A proper
-  /// fix would use a ZIP library that supports random-access reads of the
-  /// central directory, decompressing entries only on demand in [loadPage].
-  ///
-  /// Known limitation (honest note, not a silent bound): the decompressed-sum
-  /// check below necessarily runs *after* full inflation — it bounds what we
-  /// retain, but cannot prevent the transient spike during decode. A header-
-  /// only central-directory pre-scan would need a ZIP reader that doesn't
-  /// inflate on open; `package:archive` offers none, so this stays a TODO
-  /// rather than a half-measure that still OOMs.
-  static Future<ComicPageProvider> open(String path) async {
-    final file = File(path);
-    final length = await file.length();
-    if (length > _maxCompressedBytes) {
-      throw const FormatException('CBZ file too large (limit 500 MB)');
-    }
-    final bytes = await file.readAsBytes();
-    final archive = ZipDecoder().decodeBytes(bytes);
-
-    var decompressed = 0;
-    for (final f in archive.files) {
-      decompressed += f.size;
-      if (decompressed > _maxDecompressedBytes) {
-        throw const FormatException(
-          'Archive decompressed size exceeds 512 MB',
-        );
-      }
-    }
-
-    final entries = archive.files
-        .where((f) => f.isFile && isImageEntry(f.name))
-        .toList();
-    entries.sort((a, b) => naturalCompare(a.name, b.name));
-
-    if (entries.isEmpty) {
-      throw const FormatException('No images found in comic archive');
-    }
-
-    final pageMetas = <ComicPageMeta>[];
-    for (var i = 0; i < entries.length; i++) {
-      final entry = entries[i];
-      final content = entry.content as List<int>;
-      final (w, h) = decodeImageDimensions(
-        Uint8List.fromList(content),
-      );
-      pageMetas.add(
-        ComicPageMeta(
-          index: i,
-          entryName: entry.name,
-          intrinsicWidth: w,
-          intrinsicHeight: h,
-        ),
-      );
-    }
-
-    return ComicPageProvider._(
-      pageCount: entries.length,
-      pages: pageMetas,
-      archive: archive,
-    );
+  /// Sets the app cache directory used for solid-extraction caches and RAR5
+  /// scratch files. Tests and headless tools fall back to the system temp dir.
+  static void configureCacheDirectory(Directory directory) {
+    _configuredCacheRoot = directory;
   }
 
-  /// Returns cached page bytes, or loads and caches them.
+  final LinkedHashMap<int, Uint8List> _cache = LinkedHashMap();
+  final Map<int, Future<Uint8List>> _pending = {};
+  int _cacheBytes = 0;
+  int _activeReads = 0;
+  final Queue<Completer<void>> _readWaiters = Queue();
+  bool _disposed = false;
+  bool _disposedCleanupStarted = false;
+  bool _solidCancelled = false;
+
+  final Directory _cacheRoot;
+  final String _solidCacheDir;
+  Timer? _solidPollTimer;
+  ComicProgress _progress = ComicProgress.idle;
+  final StreamController<ComicProgress> _progressController =
+      StreamController<ComicProgress>.broadcast();
+
   @override
-  Future<Uint8List> loadPage(int index) async {
+  ComicProgress get progress => _progress;
+
+  @override
+  Stream<ComicProgress> get progressStream => _progressController.stream;
+
+  static Future<ComicPageProvider> open(
+    String path, {
+    int solidCacheQuotaBytes = 2 * 1024 * 1024 * 1024,
+    int maxConcurrentReads = _maxConcurrentReads,
+  }) async {
+    // Preserve the reader's missing-file error while Rust opens the archive.
+    if (!File(path).existsSync()) {
+      throw FileSystemException('File not found', path);
+    }
+    final isCbr =
+        path.toLowerCase().endsWith('.cbr') ||
+        path.toLowerCase().endsWith('.rar');
+    final base = _configuredCacheRoot ?? Directory.systemTemp;
+    if (!await base.exists()) await base.create(recursive: true);
+    final safeId = '${DateTime.now().microsecondsSinceEpoch}_${_nextCacheId++}';
+    final cacheRoot = Directory(p.join(base.path, 'burrow_comic_$safeId'));
+    await cacheRoot.create(recursive: true);
+    rust.ComicHandle? handle;
+    try {
+      if (isCbr) {
+        final scratch = Directory(p.join(cacheRoot.path, 'scratch'));
+        await scratch.create(recursive: true);
+        handle = await rust.openCbrPages(path: path, scratchDir: scratch.path);
+      } else {
+        handle = await rust.openCbzPages(path: path);
+      }
+      final opened = handle;
+      final names = await rust.cbzPageNames(handle: opened);
+      final solid = isCbr && await rust.comicIsSolid(handle: opened);
+      final provider = ComicPageProvider._(
+        opened,
+        List.generate(
+          names.length,
+          (i) => ComicPageMeta(
+            index: i,
+            entryName: names[i],
+            intrinsicWidth: 0,
+            intrinsicHeight: 0,
+          ),
+        ),
+        isSolid: solid,
+        cacheRoot: cacheRoot,
+        solidCacheDir: isCbr ? p.join(cacheRoot.path, 'solid') : '',
+      );
+      provider._readConcurrencyLimit = maxConcurrentReads.clamp(1, 8);
+      if (solid) {
+        try {
+          await rust.cbrStartSolidExtraction(
+            handle: opened,
+            cacheDir: provider._solidCacheDir,
+            cacheQuotaBytes: BigInt.from(solidCacheQuotaBytes),
+          );
+        } catch (error) {
+          await rust.closeComic(handle: opened);
+          await _deleteQuietly(cacheRoot);
+          throw ComicException.parse(error);
+        }
+        provider._startSolidProgressPolling();
+      }
+      return provider;
+    } catch (error) {
+      final opened = handle;
+      if (opened != null) {
+        try {
+          await rust.closeComic(handle: opened);
+        } catch (_) {}
+      }
+      await _deleteQuietly(cacheRoot);
+      if (error is ComicException || error is FormatException) rethrow;
+      final parsed = ComicException.parse(error);
+      if (parsed.kind == ComicErrorKind.other) rethrow;
+      throw parsed;
+    }
+  }
+
+  int _readConcurrencyLimit = _maxConcurrentReads;
+
+  void _startSolidProgressPolling() {
+    unawaited(_refreshProgress());
+    _solidPollTimer?.cancel();
+    _solidPollTimer = Timer.periodic(_solidPollInterval, (_) {
+      unawaited(_refreshProgress());
+    });
+  }
+
+  Future<void> _refreshProgress() async {
+    if (_disposed) return;
+    try {
+      final dto = await rust.cbrSolidProgress(handle: _handle);
+      if (_disposed) return;
+      final next = ComicProgress(
+        running: dto.running,
+        completed: dto.completed,
+        total: dto.total,
+        cancelled: dto.cancelled,
+        error: dto.error,
+      );
+      final changed =
+          next.running != _progress.running ||
+          next.completed != _progress.completed ||
+          next.total != _progress.total ||
+          next.cancelled != _progress.cancelled ||
+          next.error != _progress.error;
+      _progress = next;
+      if (changed && !_progressController.isClosed) {
+        _progressController.add(next);
+      }
+      if (!next.running) {
+        _solidPollTimer?.cancel();
+        _solidPollTimer = null;
+      }
+    } catch (error) {
+      if (!_disposed) {
+        _progress = ComicProgress(
+          running: false,
+          completed: _progress.completed,
+          total: _progress.total,
+          cancelled: false,
+          error: ComicException.parse(error).message,
+        );
+        if (!_progressController.isClosed) {
+          _progressController.add(_progress);
+        }
+      }
+      _solidPollTimer?.cancel();
+      _solidPollTimer = null;
+    }
+  }
+
+  @override
+  Future<Uint8List> loadPage(int index) {
+    if (_disposed) return Future.error(StateError('Comic source is closed'));
+    if (index < 0 || index >= pageCount) {
+      return Future.error(RangeError.index(index, pages));
+    }
     final cached = _cache.remove(index);
     if (cached != null) {
-      // Re-insert at end (most recently used).
       _cache[index] = cached;
-      return cached;
+      return Future.value(cached);
     }
+    return _pending.putIfAbsent(index, () {
+      final future = _readPageBounded(index);
+      // Remove the request on either success or failure without introducing an
+      // unhandled error from a detached future.
+      future.then<void>(
+        (_) => _pending.remove(index),
+        onError: (Object _, StackTrace _) {
+          _pending.remove(index);
+        },
+      );
+      return future;
+    });
+  }
 
-    final entry = _archive.files.firstWhere(
-      (f) => f.name == pages[index].entryName,
-      orElse: () => throw FormatException(
-        'Archive entry not found: ${pages[index].entryName}',
-      ),
-    );
-    final bytes = Uint8List.fromList(entry.content);
-    _put(index, bytes);
+  Future<T> _withReadSlot<T>(Future<T> Function() action) async {
+    if (_activeReads >= _readConcurrencyLimit) {
+      final waiter = Completer<void>();
+      _readWaiters.add(waiter);
+      await waiter.future;
+    }
+    _activeReads++;
+    try {
+      return await action();
+    } finally {
+      _activeReads--;
+      if (_readWaiters.isNotEmpty) {
+        _readWaiters.removeFirst().complete();
+      }
+    }
+  }
+
+  Future<Uint8List> _readPageBounded(int index) {
+    return _withReadSlot(() => _readPage(index));
+  }
+
+  Future<Uint8List> _readPage(int index) async {
+    if (_disposed) throw StateError('Comic source is closed');
+    if (isSolid && (_solidCancelled || _progress.cancelled)) {
+      throw const ComicException(
+        kind: ComicErrorKind.cancelled,
+        message: 'Solid comic extraction was cancelled.',
+      );
+    }
+    late final Uint8List bytes;
+    try {
+      if (isSolid) {
+        bytes = await rust.cbrReadSolidPage(handle: _handle, index: index);
+      } else {
+        bytes = await rust.readCbzPage(handle: _handle, index: index);
+      }
+    } catch (error) {
+      throw ComicException.parse(error);
+    }
+    if (bytes.length > _maxPageBytes) {
+      throw ComicException(
+        kind: ComicErrorKind.limitPage,
+        message:
+            'Page ${index + 1} (${pages[index].entryName}) exceeds the 512 MB page limit.',
+      );
+    }
+    if (!_disposed) {
+      final (width, height) = decodeImageDimensions(bytes);
+      if (width > _maxDecodedEdge ||
+          height > _maxDecodedEdge ||
+          width * height > _maxDecodedPixels) {
+        throw ComicException(
+          kind: ComicErrorKind.limitPage,
+          message:
+              'Page ${index + 1} (${pages[index].entryName}) dimensions ${width}x$height exceed the decoded image limit.',
+        );
+      }
+      pages[index] = ComicPageMeta(
+        index: index,
+        entryName: pages[index].entryName,
+        intrinsicWidth: width,
+        intrinsicHeight: height,
+      );
+      _cache[index] = bytes;
+      _cacheBytes += bytes.length;
+      while (_cache.length > _maxCacheEntries ||
+          (_cacheBytes > _maxCacheBytes && _cache.length > 1)) {
+        final removed = _cache.remove(_cache.keys.first)!;
+        _cacheBytes -= removed.length;
+      }
+    }
     return bytes;
   }
 
-  /// Returns page bytes synchronously if cached, null otherwise.
   @override
   Uint8List? peekPage(int index) => _cache[index];
-
-  /// Whether the given page is currently in the in-memory cache.
   @override
   bool isCached(int index) => _cache.containsKey(index);
 
-  void _put(int index, Uint8List bytes) {
-    _cache[index] = bytes;
-    while (_cache.length > _maxCacheSize) {
-      _cache.remove(_cache.keys.first);
+  @override
+  void evictOutside(int center, {int margin = 5}) {
+    final remove = _cache.keys
+        .where((i) => (i - center).abs() > margin)
+        .toList();
+    for (final index in remove) {
+      _cacheBytes -= _cache.remove(index)!.length;
     }
   }
 
-  /// Evicts pages outside [center ± margin] from the cache.
   @override
-  void evictOutside(int center, {int margin = 5}) {
-    final keep = <int>{
-      for (var i = center - margin; i <= center + margin; i++) i,
-    };
-    _cache.removeWhere((key, _) => !keep.contains(key));
+  Future<void> cancelSolidExtraction() async {
+    if (!isSolid) return;
+    _solidCancelled = true;
+    _solidPollTimer?.cancel();
+    _solidPollTimer = null;
+    try {
+      await rust.cbrCancelSolidExtraction(handle: _handle);
+    } catch (_) {}
+    _progress = ComicProgress(
+      running: false,
+      completed: _progress.completed,
+      total: _progress.total,
+      cancelled: true,
+      error: _progress.error,
+    );
+    if (!_progressController.isClosed) {
+      _progressController.add(_progress);
+    }
   }
 
   @override
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    _solidPollTimer?.cancel();
+    _solidPollTimer = null;
     _cache.clear();
+    _cacheBytes = 0;
+    unawaited(_progressController.close());
+    unawaited(_disposeAsync());
+  }
+
+  Future<void> _disposeAsync() async {
+    // Release any readers blocked waiting on a solid extraction pass before
+    // waiting for those calls to settle.
+    try {
+      await rust.cbrCancelSolidExtraction(handle: _handle);
+    } catch (_) {}
+    // The bridge consumes the handle on close; wait for borrowed reads first.
+    final reads = _pending.values.toList();
+    await Future.wait(
+      reads.map(
+        (f) => f.then<void>((_) {}, onError: (Object _, StackTrace _) {}),
+      ),
+    );
+    try {
+      await rust.closeComic(handle: _handle);
+    } catch (_) {}
+    await _disposeStorage();
+  }
+
+  Future<void> _disposeStorage() async {
+    if (_disposedCleanupStarted) return;
+    _disposedCleanupStarted = true;
+    await _deleteQuietly(_cacheRoot);
+  }
+
+  static Future<void> _deleteQuietly(Directory dir) async {
+    try {
+      if (await dir.exists()) await dir.delete(recursive: true);
+    } catch (_) {}
   }
 }
 

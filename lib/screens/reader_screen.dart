@@ -29,12 +29,14 @@ import '../controllers/search_controller.dart';
 import '../db/database.dart' as db;
 import '../services/brightness_controller.dart';
 import '../services/comic_decode_ahead.dart';
+import '../services/import_helper.dart';
 import '../models/book.dart';
 import '../models/highlight_palette.dart';
 import '../models/neural_voice.dart';
 import '../models/reader_settings.dart';
 import '../models/style_run.dart';
 import '../services/book_search.dart';
+import '../services/comic_errors.dart';
 import '../services/comic_page_provider.dart';
 import '../models/document.dart';
 import '../services/epub/epub_engine_factory.dart';
@@ -2851,11 +2853,27 @@ class ReaderScreenState extends State<ReaderScreen>
 
   Widget _buildComic(ReaderTheme theme) {
     if (_comicCtrl.comicLoading) {
+      final progress = _comicCtrl.comicProgress;
       return Center(
-        child: M3LoadingIndicator(
-          size: 44,
-          color: readerColorScheme(theme).primary,
-          semanticsLabel: 'Loading comic pages',
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            M3LoadingIndicator(
+              size: 44,
+              color: readerColorScheme(theme).primary,
+              semanticsLabel: 'Loading comic pages',
+            ),
+            if (progress.running && progress.total > 0) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Extracting page ${progress.completed + 1} of ${progress.total}',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: theme.muted,
+                ),
+              ),
+            ],
+          ],
         ),
       );
     }
@@ -5130,21 +5148,61 @@ String readerErrorDetail(String message) {
   if (raw.contains('file is empty')) {
     return 'This file is empty.';
   }
-  if (raw.contains('file not found') ||
-      raw.contains('no such file') ||
-      raw.contains('os error 2')) {
-    return "Burrow can't find this file. It may have been moved or deleted.";
-  }
   if (raw.contains('no pages found in comic')) {
     return 'This comic has no readable pages.';
   }
-  if (raw.contains('too large')) {
-    return 'This file is too large to open.';
+  final parsed = ComicException.parse(message);
+  switch (parsed.kind) {
+    case ComicErrorKind.notFound:
+      return "Burrow can't find this file. It may have been moved or deleted.";
+    case ComicErrorKind.passwordRequired:
+      return 'This file is password-protected or encrypted.';
+    case ComicErrorKind.limitPage:
+      return 'A comic page exceeds the page size limit. ${parsed.message}';
+    case ComicErrorKind.limitArchive:
+      return 'This archive exceeds the archive limit. ${parsed.message}';
+    case ComicErrorKind.limitMetadata:
+      return 'This archive has too much header metadata to index. ${parsed.message}';
+    case ComicErrorKind.limitWorkspace:
+      return 'The decoder needs more workspace than the workspace limit allows. ${parsed.message}';
+    case ComicErrorKind.limitStorage:
+      final detail = parsed.message.toLowerCase();
+      if (detail.contains('convert') || detail.contains('quota')) {
+        return parsed.message;
+      }
+      return 'There is not enough free storage for this archive. '
+          'Convert it to CBZ to reduce its size, or free space. ${parsed.message}';
+    case ComicErrorKind.invalidArchive:
+      if (raw.contains('no images found') ||
+          raw.contains('no readable pages')) {
+        return 'This comic has no readable pages.';
+      }
+      return 'Burrow could not open this file. ${parsed.message}';
+    case ComicErrorKind.cancelled:
+      return 'Opening this file was cancelled.';
+    case ComicErrorKind.io:
+    case ComicErrorKind.other:
+      return 'Burrow could not open this file.';
   }
-  if (raw.contains('password') || raw.contains('encrypted')) {
-    return 'This file is password-protected or encrypted.';
+}
+
+/// Whether offering "Find the file" can address the failure: only a missing
+/// or moved file can be fixed by re-linking it to a valid path.
+bool readerErrorCanRelink(String message) {
+  final raw = message.toLowerCase();
+  if (raw.contains('no pages found') || raw.contains('password') ||
+      raw.contains('encrypted')) {
+    return false;
   }
-  return 'Burrow could not open this file.';
+  if (raw.contains('too large') || raw.contains('limit')) {
+    final parsed = ComicException.parse(message);
+    if (parsed.kind != ComicErrorKind.notFound) return false;
+  }
+  return ComicException.parse(message).kind == ComicErrorKind.notFound ||
+      raw.contains('file not found') ||
+      raw.contains('no such file') ||
+      raw.contains('os error 2') ||
+      raw.contains('moved or deleted');
 }
 
 class _ErrorView extends StatelessWidget {
@@ -5168,8 +5226,17 @@ class _ErrorView extends StatelessWidget {
       allowedExtensions: const ['epub', 'txt', 'pdf', 'cbz', 'cbr'],
     );
     if (files.isEmpty) return;
-    final path = files.map((f) => f.path).whereType<String>().firstOrNull;
-    if (path == null) return;
+    final picked = files.map((f) => f.path).whereType<String>().firstOrNull;
+    if (picked == null) return;
+    final String path;
+    try {
+      path = await BookImporter.persistPickedPath(picked);
+    } on BookImportException catch (e) {
+      if (context.mounted) {
+        BurrowToast.show(context, e.message, centered: true);
+      }
+      return;
+    }
     final relinked = await library.relinkToPath(book.id, path);
     if (!context.mounted) return;
     if (relinked != null) {
@@ -5341,12 +5408,14 @@ class _ErrorView extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 24),
-                FilledButton.icon(
-                  onPressed: () => _locate(context),
-                  icon: const Icon(Icons.folder_open_rounded, size: 20),
-                  label: const Text('Find the file'),
-                ),
-                const SizedBox(height: 10),
+                if (readerErrorCanRelink(message)) ...[
+                  FilledButton.icon(
+                    onPressed: () => _locate(context),
+                    icon: const Icon(Icons.folder_open_rounded, size: 20),
+                    label: const Text('Find the file'),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 OutlinedButton(
                   onPressed: () => Navigator.of(context).pop(),
                   child: const Text('Go back'),
