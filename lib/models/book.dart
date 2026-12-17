@@ -59,12 +59,13 @@ class Book {
     this.mtimeMs,
     this.archiveTier = ArchiveTier.none,
     this.archivedAt = 0,
+    this.archivedFromPath,
   });
 
   final String id;
   String title;
   String author;
-  final String path;
+  String path;
   final BookFormat format;
 
   /// Path to a cover image file inside the app's documents directory.
@@ -114,6 +115,10 @@ class Book {
   /// Epoch-ms when the book was archived; 0 while active.
   int archivedAt;
 
+  /// Original file path before the file moved into the archive directory;
+  /// null while active or when the file stayed in place.
+  String? archivedFromPath;
+
   bool get isArchived => archiveTier != ArchiveTier.none;
 
   bool get isStarted => lastReadAt > 0;
@@ -151,6 +156,7 @@ class Book {
     'mtimeMs': mtimeMs,
     'archiveTier': archiveTier.name,
     'archivedAt': archivedAt,
+    'archivedFromPath': archivedFromPath,
   };
 
   static Book fromJson(Map<String, dynamic> json) {
@@ -196,6 +202,7 @@ class Book {
       mtimeMs: json['mtimeMs'] as int?,
       archiveTier: _archiveTierFromName(json['archiveTier']),
       archivedAt: json['archivedAt'] as int? ?? 0,
+      archivedFromPath: json['archivedFromPath'] as String?,
     );
   }
 

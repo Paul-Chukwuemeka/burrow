@@ -50,6 +50,7 @@ class Books extends Table {
   IntColumn get archiveTier =>
       intEnum<ArchiveTier>().withDefault(const Constant(0))();
   IntColumn get archivedAt => integer().withDefault(const Constant(0))();
+  TextColumn? get archivedFromPath => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -168,7 +169,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.e);
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   /// Returns the local-midnight epoch-ms for the day containing [ms].
   /// Two timestamps on the same calendar day (in the device's local timezone)
@@ -334,6 +335,11 @@ class AppDatabase extends _$AppDatabase {
             'UPDATE books SET archive_tier = ${ArchiveTier.archive.index} '
             'WHERE archive_tier = 2',
           );
+        }
+      }
+      if (from < 12) {
+        if (!await hasColumn('books', 'archived_from_path')) {
+          await m.addColumn(books, books.archivedFromPath);
         }
       }
     },
@@ -783,6 +789,7 @@ Book bookFromRow(BookRow row) => Book(
   mtimeMs: row.mtimeMs,
   archiveTier: row.archiveTier,
   archivedAt: row.archivedAt,
+  archivedFromPath: row.archivedFromPath,
 );
 
 BooksCompanion bookToCompanion(Book book) => BooksCompanion.insert(
@@ -817,6 +824,7 @@ BooksCompanion bookToCompanion(Book book) => BooksCompanion.insert(
   mtimeMs: Value(book.mtimeMs),
   archiveTier: Value(book.archiveTier),
   archivedAt: Value(book.archivedAt),
+  archivedFromPath: Value(book.archivedFromPath),
 );
 
 BooksCompanion bookToCompanionForUpdate(Book book) => BooksCompanion(
@@ -851,6 +859,7 @@ BooksCompanion bookToCompanionForUpdate(Book book) => BooksCompanion(
   mtimeMs: Value(book.mtimeMs),
   archiveTier: Value(book.archiveTier),
   archivedAt: Value(book.archivedAt),
+  archivedFromPath: Value(book.archivedFromPath),
 );
 
 BooksCompanion positionToUpdate({

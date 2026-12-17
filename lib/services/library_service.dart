@@ -25,6 +25,7 @@ import 'epub/epub_cache.dart';
 import 'epub/epub_engine_factory.dart';
 import 'missing_matcher.dart';
 import 'import_path_map.dart';
+import 'archive_storage.dart';
 
 /// Status event for metadata extraction.
 class MetadataStatus {
@@ -579,15 +580,27 @@ class LibraryService extends ChangeNotifier {
 
   Book? bookById(String id) => _books.where((b) => b.id == id).firstOrNull;
 
-  /// Moves [ids] into the archive, returning how many books changed. Files,
-  /// covers, progress, bookmarks and collection links are untouched; only the
-  /// active-library view changes.
+  /// Moves [ids] into the archive, returning how many books changed.
+  ///
+  /// When the archive directory is configured the book file moves into it and
+  /// [Book.path] follows, with the original path remembered for restore. If the
+  /// file is missing or cannot be moved, the entry is still archived and keeps
+  /// its current path. Covers, progress, bookmarks and collection links are
+  /// untouched.
   Future<int> archiveBooks(Iterable<String> ids) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     var changed = 0;
     for (final id in ids.toSet()) {
       final book = bookById(id);
       if (book == null || book.isArchived) continue;
+      final oldPath = book.path;
+      final archivedPath = ArchiveStorage.moveToArchive(oldPath);
+      if (archivedPath != null) {
+        book
+          ..path = archivedPath
+          ..archivedFromPath = oldPath;
+        createEpubEngine(epubEngine).clearCacheFor(oldPath);
+      }
       book
         ..archiveTier = ArchiveTier.archive
         ..archivedAt = now;
@@ -603,15 +616,29 @@ class LibraryService extends ChangeNotifier {
     return changed;
   }
 
-  /// Returns archived [ids] to the active library.
+  /// Returns archived [ids] to the active library, moving each file back to
+  /// the path it came from when it was moved into the archive directory.
   Future<int> restoreBooks(Iterable<String> ids) async {
     var changed = 0;
     for (final id in ids.toSet()) {
       final book = bookById(id);
       if (book == null || !book.isArchived) continue;
+      final originalPath = book.archivedFromPath;
+      if (originalPath != null) {
+        final archivedPath = book.path;
+        final restoredPath = ArchiveStorage.moveBack(
+          archivedPath,
+          originalPath,
+        );
+        if (restoredPath != null) {
+          book.path = restoredPath;
+          createEpubEngine(epubEngine).clearCacheFor(archivedPath);
+        }
+      }
       book
         ..archiveTier = ArchiveTier.none
-        ..archivedAt = 0;
+        ..archivedAt = 0
+        ..archivedFromPath = null;
       if (_db != null) {
         await _db!.updateBook(db.bookToCompanionForUpdate(book));
       }
@@ -1380,6 +1407,9 @@ class LibraryService extends ChangeNotifier {
       metadataComplete: old.metadataComplete,
       fileSize: st.size,
       mtimeMs: st.modified.millisecondsSinceEpoch,
+      archiveTier: old.archiveTier,
+      archivedAt: old.archivedAt,
+      archivedFromPath: old.archivedFromPath,
     );
     _books[idx] = updated;
     if (_db != null) {

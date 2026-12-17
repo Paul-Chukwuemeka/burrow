@@ -14,6 +14,7 @@ import 'screens/app_shell.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/reader_screen.dart';
 import 'screens/splash_screen.dart';
+import 'services/archive_storage.dart';
 import 'services/dictionary_service.dart';
 import 'services/epub/rust_status.dart';
 import 'services/comic_page_provider.dart';
@@ -80,6 +81,7 @@ Future<void> main() async {
       ephemeralRoots: roots.toList(),
       destinationDir: p.join(docs.path, 'library'),
     );
+    ArchiveStorage.configure(archiveDir: p.join(docs.path, 'archive'));
   } catch (e) {
     debugPrint('Ephemeral import storage not configured: $e');
   }

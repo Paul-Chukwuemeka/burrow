@@ -336,6 +336,17 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _archivedFromPathMeta = const VerificationMeta(
+    'archivedFromPath',
+  );
+  @override
+  late final GeneratedColumn<String> archivedFromPath = GeneratedColumn<String>(
+    'archived_from_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -369,6 +380,7 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
     mtimeMs,
     archiveTier,
     archivedAt,
+    archivedFromPath,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -579,6 +591,15 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
         archivedAt.isAcceptableOrUnknown(data['archived_at']!, _archivedAtMeta),
       );
     }
+    if (data.containsKey('archived_from_path')) {
+      context.handle(
+        _archivedFromPathMeta,
+        archivedFromPath.isAcceptableOrUnknown(
+          data['archived_from_path']!,
+          _archivedFromPathMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -716,6 +737,10 @@ class $BooksTable extends Books with TableInfo<$BooksTable, BookRow> {
         DriftSqlType.int,
         data['${effectivePrefix}archived_at'],
       )!,
+      archivedFromPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}archived_from_path'],
+      ),
     );
   }
 
@@ -762,6 +787,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
   final int? mtimeMs;
   final ArchiveTier archiveTier;
   final int archivedAt;
+  final String? archivedFromPath;
   const BookRow({
     required this.id,
     required this.title,
@@ -794,6 +820,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     this.mtimeMs,
     required this.archiveTier,
     required this.archivedAt,
+    this.archivedFromPath,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -871,6 +898,9 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       );
     }
     map['archived_at'] = Variable<int>(archivedAt);
+    if (!nullToAbsent || archivedFromPath != null) {
+      map['archived_from_path'] = Variable<String>(archivedFromPath);
+    }
     return map;
   }
 
@@ -939,6 +969,9 @@ class BookRow extends DataClass implements Insertable<BookRow> {
           : Value(mtimeMs),
       archiveTier: Value(archiveTier),
       archivedAt: Value(archivedAt),
+      archivedFromPath: archivedFromPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(archivedFromPath),
     );
   }
 
@@ -983,6 +1016,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
         serializer.fromJson<int>(json['archiveTier']),
       ),
       archivedAt: serializer.fromJson<int>(json['archivedAt']),
+      archivedFromPath: serializer.fromJson<String?>(json['archivedFromPath']),
     );
   }
   @override
@@ -1024,6 +1058,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
         $BooksTable.$converterarchiveTier.toJson(archiveTier),
       ),
       'archivedAt': serializer.toJson<int>(archivedAt),
+      'archivedFromPath': serializer.toJson<String?>(archivedFromPath),
     };
   }
 
@@ -1059,6 +1094,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     Value<int?> mtimeMs = const Value.absent(),
     ArchiveTier? archiveTier,
     int? archivedAt,
+    Value<String?> archivedFromPath = const Value.absent(),
   }) => BookRow(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -1093,6 +1129,9 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     mtimeMs: mtimeMs.present ? mtimeMs.value : this.mtimeMs,
     archiveTier: archiveTier ?? this.archiveTier,
     archivedAt: archivedAt ?? this.archivedAt,
+    archivedFromPath: archivedFromPath.present
+        ? archivedFromPath.value
+        : this.archivedFromPath,
   );
   BookRow copyWithCompanion(BooksCompanion data) {
     return BookRow(
@@ -1151,6 +1190,9 @@ class BookRow extends DataClass implements Insertable<BookRow> {
       archivedAt: data.archivedAt.present
           ? data.archivedAt.value
           : this.archivedAt,
+      archivedFromPath: data.archivedFromPath.present
+          ? data.archivedFromPath.value
+          : this.archivedFromPath,
     );
   }
 
@@ -1187,7 +1229,8 @@ class BookRow extends DataClass implements Insertable<BookRow> {
           ..write('fileSize: $fileSize, ')
           ..write('mtimeMs: $mtimeMs, ')
           ..write('archiveTier: $archiveTier, ')
-          ..write('archivedAt: $archivedAt')
+          ..write('archivedAt: $archivedAt, ')
+          ..write('archivedFromPath: $archivedFromPath')
           ..write(')'))
         .toString();
   }
@@ -1225,6 +1268,7 @@ class BookRow extends DataClass implements Insertable<BookRow> {
     mtimeMs,
     archiveTier,
     archivedAt,
+    archivedFromPath,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -1260,7 +1304,8 @@ class BookRow extends DataClass implements Insertable<BookRow> {
           other.fileSize == this.fileSize &&
           other.mtimeMs == this.mtimeMs &&
           other.archiveTier == this.archiveTier &&
-          other.archivedAt == this.archivedAt);
+          other.archivedAt == this.archivedAt &&
+          other.archivedFromPath == this.archivedFromPath);
 }
 
 class BooksCompanion extends UpdateCompanion<BookRow> {
@@ -1295,6 +1340,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
   final Value<int?> mtimeMs;
   final Value<ArchiveTier> archiveTier;
   final Value<int> archivedAt;
+  final Value<String?> archivedFromPath;
   final Value<int> rowid;
   const BooksCompanion({
     this.id = const Value.absent(),
@@ -1328,6 +1374,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     this.mtimeMs = const Value.absent(),
     this.archiveTier = const Value.absent(),
     this.archivedAt = const Value.absent(),
+    this.archivedFromPath = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   BooksCompanion.insert({
@@ -1362,6 +1409,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     this.mtimeMs = const Value.absent(),
     this.archiveTier = const Value.absent(),
     this.archivedAt = const Value.absent(),
+    this.archivedFromPath = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        title = Value(title),
@@ -1400,6 +1448,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     Expression<int>? mtimeMs,
     Expression<int>? archiveTier,
     Expression<int>? archivedAt,
+    Expression<String>? archivedFromPath,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1434,6 +1483,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
       if (mtimeMs != null) 'mtime_ms': mtimeMs,
       if (archiveTier != null) 'archive_tier': archiveTier,
       if (archivedAt != null) 'archived_at': archivedAt,
+      if (archivedFromPath != null) 'archived_from_path': archivedFromPath,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1470,6 +1520,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     Value<int?>? mtimeMs,
     Value<ArchiveTier>? archiveTier,
     Value<int>? archivedAt,
+    Value<String?>? archivedFromPath,
     Value<int>? rowid,
   }) {
     return BooksCompanion(
@@ -1504,6 +1555,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
       mtimeMs: mtimeMs ?? this.mtimeMs,
       archiveTier: archiveTier ?? this.archiveTier,
       archivedAt: archivedAt ?? this.archivedAt,
+      archivedFromPath: archivedFromPath ?? this.archivedFromPath,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1608,6 +1660,9 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
     if (archivedAt.present) {
       map['archived_at'] = Variable<int>(archivedAt.value);
     }
+    if (archivedFromPath.present) {
+      map['archived_from_path'] = Variable<String>(archivedFromPath.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1648,6 +1703,7 @@ class BooksCompanion extends UpdateCompanion<BookRow> {
           ..write('mtimeMs: $mtimeMs, ')
           ..write('archiveTier: $archiveTier, ')
           ..write('archivedAt: $archivedAt, ')
+          ..write('archivedFromPath: $archivedFromPath, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4100,6 +4156,7 @@ typedef $$BooksTableCreateCompanionBuilder =
       Value<int?> mtimeMs,
       Value<ArchiveTier> archiveTier,
       Value<int> archivedAt,
+      Value<String?> archivedFromPath,
       Value<int> rowid,
     });
 typedef $$BooksTableUpdateCompanionBuilder =
@@ -4135,6 +4192,7 @@ typedef $$BooksTableUpdateCompanionBuilder =
       Value<int?> mtimeMs,
       Value<ArchiveTier> archiveTier,
       Value<int> archivedAt,
+      Value<String?> archivedFromPath,
       Value<int> rowid,
     });
 
@@ -4381,6 +4439,11 @@ class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
 
   ColumnFilters<int> get archivedAt => $composableBuilder(
     column: $table.archivedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get archivedFromPath => $composableBuilder(
+    column: $table.archivedFromPath,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4648,6 +4711,11 @@ class $$BooksTableOrderingComposer
     column: $table.archivedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get archivedFromPath => $composableBuilder(
+    column: $table.archivedFromPath,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$BooksTableAnnotationComposer
@@ -4774,6 +4842,11 @@ class $$BooksTableAnnotationComposer
 
   GeneratedColumn<int> get archivedAt => $composableBuilder(
     column: $table.archivedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get archivedFromPath => $composableBuilder(
+    column: $table.archivedFromPath,
     builder: (column) => column,
   );
 
@@ -4942,6 +5015,7 @@ class $$BooksTableTableManager
                 Value<int?> mtimeMs = const Value.absent(),
                 Value<ArchiveTier> archiveTier = const Value.absent(),
                 Value<int> archivedAt = const Value.absent(),
+                Value<String?> archivedFromPath = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BooksCompanion(
                 id: id,
@@ -4975,6 +5049,7 @@ class $$BooksTableTableManager
                 mtimeMs: mtimeMs,
                 archiveTier: archiveTier,
                 archivedAt: archivedAt,
+                archivedFromPath: archivedFromPath,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5010,6 +5085,7 @@ class $$BooksTableTableManager
                 Value<int?> mtimeMs = const Value.absent(),
                 Value<ArchiveTier> archiveTier = const Value.absent(),
                 Value<int> archivedAt = const Value.absent(),
+                Value<String?> archivedFromPath = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BooksCompanion.insert(
                 id: id,
@@ -5043,6 +5119,7 @@ class $$BooksTableTableManager
                 mtimeMs: mtimeMs,
                 archiveTier: archiveTier,
                 archivedAt: archivedAt,
+                archivedFromPath: archivedFromPath,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
