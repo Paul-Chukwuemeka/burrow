@@ -912,9 +912,9 @@ class _FormatProgressSection extends StatelessWidget {
           const SizedBox(height: 10),
           BurrowLinearProgressIndicator(
             value: book.progress.clamp(0.0, 1.0),
-            height: 24,
-            strokeWidth: 6,
-            waveAmplitude: 8.5,
+            height: 34,
+            strokeWidth: 7.8,
+            waveAmplitude: 12.75,
             ensureMinWave: true,
             gap: 4,
             stopSize: 0,

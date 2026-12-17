@@ -16,7 +16,7 @@ import '../theme/motion.dart';
 /// amplitude from 10% to 95%.
 ///
 /// The track height is the component height. At 10 dp the wave has a
-/// pronounced 4.5 dp amplitude. At 6 dp it still ripples subtly. At 4 dp or
+/// pronounced 6.75 dp amplitude. At 6 dp it still ripples subtly. At 4 dp or
 /// less there is no room for a wave, so the indicator falls back to the flat
 /// M3 Expressive shape with the same gap and stop indicator.
 ///
@@ -68,15 +68,16 @@ class BurrowLinearProgressIndicator extends StatefulWidget {
   /// track stroke and to [height].
   final double stopSize;
 
-  /// Wave length in logical pixels. Defaults to 40 dp determinate and
-  /// 20 dp indeterminate.
+  /// Wave length in logical pixels. Defaults to 32 dp determinate and
+  /// 16 dp indeterminate.
   final double? wavelength;
 
-  /// Peak wave offset from the centre line. Defaults to three quarters of
-  /// the space left by the stroke, which is 4.5 dp at the 10 dp M3E size.
+  /// Peak wave offset from the centre line. Defaults to 1.125 times the
+  /// space left by the 4 dp base stroke, which is 6.75 dp at the 10 dp M3E
+  /// size.
   final double? waveAmplitude;
 
-  /// Explicit active and track stroke. Defaults to the M3 cap of 4 dp, or
+  /// Explicit active and track stroke. Defaults to the M3 cap plus 30%, or
   /// [height] when the indicator is shorter.
   final double? strokeWidth;
 
@@ -157,10 +158,11 @@ class _BurrowLinearProgressIndicatorState
         scheme.primaryContainer;
     final stopColor = widget.stopColor ?? color;
     final height = widget.height;
-    final stroke = math.min(widget.strokeWidth ?? 4.0, height);
+    final baseStroke = math.min(widget.strokeWidth ?? 4.0, height);
+    final stroke = math.min(widget.strokeWidth ?? 5.2, height);
     final amplitude =
-        widget.waveAmplitude ?? math.max(0.0, (height - stroke) * 0.75);
-    final wavelength = widget.wavelength ?? (_isIndeterminate ? 20.0 : 40.0);
+        widget.waveAmplitude ?? math.max(0.0, (height - baseStroke) * 1.125);
+    final wavelength = widget.wavelength ?? (_isIndeterminate ? 16.0 : 32.0);
 
     // A progress bar role requires a numeric value. Allow a numeric override,
     // but keep a textual override as context instead of feeding it to the
