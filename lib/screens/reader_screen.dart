@@ -389,10 +389,6 @@ class ReaderScreenState extends State<ReaderScreen>
     });
     WidgetsBinding.instance.addObserver(this);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    SystemChrome.setPreferredOrientations([
-      DeviceOrientation.portraitUp,
-      DeviceOrientation.portraitDown,
-    ]);
     if (_settings.keepScreenOn) WakelockPlus.enable();
     BrightnessController.instance.apply(_settings.brightness);
     _bookmarkCtrl.loadBookmarks();
@@ -534,7 +530,6 @@ class ReaderScreenState extends State<ReaderScreen>
     WakelockPlus.disable();
     BrightnessController.instance.reset();
     unawaited(applyDefaultSystemUi());
-    SystemChrome.setPreferredOrientations([]);
     super.dispose();
   }
 
@@ -4409,7 +4404,7 @@ class ReaderScreenState extends State<ReaderScreen>
         ),
       ReaderCircleButton(
         icon: const Icon(Icons.settings),
-        label: 'Settings',
+        label: 'Display settings',
         onPressed: _showDisplaySettings,
       ),
       if (_isComic)
@@ -5405,7 +5400,8 @@ String readerErrorDetail(String message) {
 /// or moved file can be fixed by re-linking it to a valid path.
 bool readerErrorCanRelink(String message) {
   final raw = message.toLowerCase();
-  if (raw.contains('no pages found') || raw.contains('password') ||
+  if (raw.contains('no pages found') ||
+      raw.contains('password') ||
       raw.contains('encrypted')) {
     return false;
   }
