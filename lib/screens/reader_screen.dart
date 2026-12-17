@@ -66,6 +66,7 @@ import '../widgets/reader_glass_band.dart';
 import '../widgets/m3_loading_indicator.dart';
 import '../widgets/progressive_blur.dart';
 import '../widgets/scrubber_geometry.dart';
+import '../widgets/selection_toolbar.dart' show SelectionToolbarAnchor;
 import '../widgets/settings_sheet.dart';
 import '../widgets/toc_sheet.dart';
 import '../widgets/toast.dart';
@@ -2084,6 +2085,7 @@ class ReaderScreenState extends State<ReaderScreen>
 
   void _showSelectionToolbar(
     Offset globalPosition, {
+    SelectionToolbarAnchor? anchor,
     required bool singleWord,
     required String word,
     required String text,
@@ -2092,6 +2094,18 @@ class ReaderScreenState extends State<ReaderScreen>
     VoidCallback? onReadFromHere,
     VoidCallback? onReadSelection,
   }) {
+    final existing = _currentSelectionHighlight();
+    final hasExisting = existing != null;
+    final underlineExisting =
+        existing != null && isUnderlineHighlight(existing.color);
+    final currentColor =
+        existing != null &&
+            !underlineExisting &&
+            existing.color >= 0 &&
+            existing.color < kHighlightColorCount
+        ? existing.color
+        : _settings.highlightColorIndex;
+
     _selectionToolbar ??= SelectionToolbarOverlay(
       context: context,
       theme: _settings.colors,
@@ -2103,10 +2117,20 @@ class ReaderScreenState extends State<ReaderScreen>
     );
     _selectionToolbar!.show(
       globalPosition,
+      anchor: anchor,
       singleWord: singleWord,
       word: word,
       text: text,
       onHighlight: onHighlight,
+      onHighlightColor: (index) =>
+          unawaited(_applyHighlightColor(index, existing: existing)),
+      onUnderline: () => unawaited(_applyUnderline(existing: existing)),
+      onRemoveHighlight: existing == null
+          ? null
+          : () => unawaited(_removeSelectionHighlight(existing)),
+      currentHighlightColor: currentColor,
+      hasHighlight: hasExisting,
+      isUnderlineHighlight: underlineExisting,
       onNote: onNote,
       onReadFromHere: onReadFromHere,
       onReadSelection: onReadSelection,
@@ -2114,9 +2138,9 @@ class ReaderScreenState extends State<ReaderScreen>
     setState(() {});
   }
 
-  /// Shows the toolbar for the live selection (if any) at [globalPosition],
-  /// which is where the finger lifted.
-  void _showSelectionToolbarAt(Offset globalPosition) {
+  /// Shows the toolbar for the live selection (if any) anchored around
+  /// [anchor], measured from the rendered selection.
+  void _showSelectionToolbarAt(SelectionToolbarAnchor anchor) {
     final doc = _doc;
     final start = _selection.start;
     final end = _selection.end;
@@ -2138,7 +2162,8 @@ class ReaderScreenState extends State<ReaderScreen>
       charsBefore: _charsBefore,
     );
     _showSelectionToolbar(
-      globalPosition,
+      anchor.anchorPoint,
+      anchor: anchor,
       singleWord: singleWord,
       word: _firstWordOf(text),
       text: text,
@@ -2149,8 +2174,109 @@ class ReaderScreenState extends State<ReaderScreen>
     );
   }
 
-  Future<void> _saveReflowableHighlight({String note = ''}) async {
-    if (_isPdf) return _savePdfHighlight(note: note);
+  /// The existing highlight matching the live selection, when there is one.
+  db.HighlightRow? _currentSelectionHighlight() {
+    if (_isPdf) {
+      final pending = _pendingPdfSelection;
+      if (pending == null) return null;
+      for (final row in _highlightCtrl.highlights) {
+        if (row.page == pending.page && row.segments == pending.segments) {
+          return row;
+        }
+      }
+      return null;
+    }
+    final start = _selection.start;
+    final end = _selection.end;
+    if (start == null || end == null || _doc == null) return null;
+    final locator = reflowableLocatorFromFlat(
+      start: start,
+      end: end,
+      charsBefore: _charsBefore,
+    );
+    final candidates = _highlightCtrl.forChapter(locator.chapter);
+    for (final row in candidates) {
+      if (row.chapter == locator.chapter &&
+          row.startOffset == locator.startOffset &&
+          row.endChapter == locator.endChapter &&
+          row.endOffset == locator.endOffset) {
+        return row;
+      }
+    }
+    for (final row in candidates) {
+      final startChapter = row.chapter;
+      if (startChapter == null ||
+          startChapter < 0 ||
+          startChapter >= _charsBefore.length) {
+        continue;
+      }
+      final endChapter = row.endChapter ?? startChapter;
+      if (endChapter < 0 || endChapter >= _charsBefore.length) continue;
+      final rowStart = _charsBefore[startChapter] + (row.startOffset ?? 0);
+      final rowEnd = _charsBefore[endChapter] + (row.endOffset ?? 0);
+      if (rowStart <= start && end <= rowEnd) return row;
+    }
+    return null;
+  }
+
+  Future<void> _clearSelectionAfterAction() async {
+    if (_isPdf) {
+      _pendingPdfSelection = null;
+      _dismissSelectionToolbar();
+      final selection = _pdfSelection;
+      _pdfSelection = null;
+      if (selection is PdfTextSelectionDelegate) {
+        await selection.clearTextSelection();
+      }
+      return;
+    }
+    _clearSelection();
+  }
+
+  Future<void> _applyHighlightColor(
+    int index, {
+    db.HighlightRow? existing,
+  }) async {
+    final color = index.clamp(0, kHighlightColorCount - 1);
+    if (_settings.highlightColorIndex != color) {
+      _settings.highlightColorIndex = color;
+      unawaited(widget.library.saveSettings());
+    }
+    if (existing != null) {
+      await _highlightCtrl.updateColor(existing.id, color);
+      if (!mounted) return;
+      await _clearSelectionAfterAction();
+      return;
+    }
+    if (_isPdf) {
+      await _savePdfHighlight(color: color);
+    } else {
+      await _saveReflowableHighlight(color: color);
+    }
+  }
+
+  Future<void> _applyUnderline({db.HighlightRow? existing}) async {
+    if (existing != null) {
+      await _highlightCtrl.updateColor(existing.id, kUnderlineHighlightColor);
+      if (!mounted) return;
+      await _clearSelectionAfterAction();
+      return;
+    }
+    if (_isPdf) {
+      await _savePdfHighlight(color: kUnderlineHighlightColor);
+    } else {
+      await _saveReflowableHighlight(color: kUnderlineHighlightColor);
+    }
+  }
+
+  Future<void> _removeSelectionHighlight(db.HighlightRow row) async {
+    await _clearSelectionAfterAction();
+    if (!mounted) return;
+    await _deleteHighlightWithUndo(row);
+  }
+
+  Future<void> _saveReflowableHighlight({String note = '', int? color}) async {
+    if (_isPdf) return _savePdfHighlight(note: note, color: color);
     final doc = _doc;
     final start = _selection.start;
     final end = _selection.end;
@@ -2169,7 +2295,7 @@ class ReaderScreenState extends State<ReaderScreen>
       start: start,
       end: end,
       charsBefore: _charsBefore,
-      color: _settings.highlightColorIndex,
+      color: color ?? _settings.highlightColorIndex,
       note: note,
     );
     if (!mounted) return;
@@ -2177,7 +2303,7 @@ class ReaderScreenState extends State<ReaderScreen>
     _showHighlightSaved();
   }
 
-  Future<void> _savePdfHighlight({String note = ''}) async {
+  Future<void> _savePdfHighlight({String note = '', int? color}) async {
     final pending = _pendingPdfSelection;
     if (pending == null) return;
 
@@ -2185,7 +2311,7 @@ class ReaderScreenState extends State<ReaderScreen>
       text: pending.text,
       page: pending.page,
       segments: pending.segments,
-      color: _settings.highlightColorIndex,
+      color: color ?? _settings.highlightColorIndex,
       note: note,
     );
     if (!mounted) return;
@@ -2214,17 +2340,31 @@ class ReaderScreenState extends State<ReaderScreen>
         rect.right,
         rect.bottom,
       ).toRectInDocument(page: page, pageRect: pageRect);
-      canvas.drawRect(
-        target,
-        Paint()..color = highlightBackground(item.color, dark: dark),
-      );
+      if (isUnderlineHighlight(item.color)) {
+        final y = target.bottom - 2;
+        canvas.drawLine(
+          Offset(target.left, y),
+          Offset(target.right, y),
+          Paint()
+            ..color = _settings.colors.accent
+            ..strokeWidth = 2,
+        );
+      } else {
+        canvas.drawRect(
+          target,
+          Paint()..color = highlightBackground(item.color, dark: dark),
+        );
+      }
       if (item.note) {
         // Same note marker as reflowable text: a dashed underline, never a
         // solid one.
         _paintDashedUnderline(
           canvas,
           target,
-          highlightNoteUnderline(item.color, dark: dark),
+          highlightNoteUnderline(
+            isUnderlineHighlight(item.color) ? 0 : item.color,
+            dark: dark,
+          ),
         );
       }
     }
@@ -2511,8 +2651,16 @@ class ReaderScreenState extends State<ReaderScreen>
         ),
       );
     }
+    final scheme = readerColorScheme(theme);
     return Theme(
-      data: Theme.of(context).copyWith(colorScheme: readerColorScheme(theme)),
+      data: Theme.of(context).copyWith(
+        colorScheme: scheme,
+        textSelectionTheme: TextSelectionThemeData(
+          cursorColor: scheme.primary,
+          selectionColor: scheme.primary.withValues(alpha: 0.3),
+          selectionHandleColor: scheme.primary,
+        ),
+      ),
       child: Scaffold(
         backgroundColor: theme.background,
         // The reader runs immersive and draws edge to edge. Page viewers are
@@ -2683,8 +2831,19 @@ class ReaderScreenState extends State<ReaderScreen>
             );
             _pdfSelection = selection;
             final size = MediaQuery.sizeOf(context);
+            final center = Offset(size.width / 2, size.height / 2);
             _showSelectionToolbar(
-              Offset(size.width / 2, size.height / 2),
+              center,
+              anchor: SelectionToolbarAnchor(
+                selectionRect: Rect.fromCenter(
+                  center: center,
+                  width: 1,
+                  height: 1,
+                ),
+                top: center.dy,
+                bottom: center.dy,
+                anchorPoint: center,
+              ),
               singleWord: false,
               word: '',
               text: selectedText,
@@ -2867,10 +3026,7 @@ class ReaderScreenState extends State<ReaderScreen>
               const SizedBox(height: 12),
               Text(
                 'Extracting page ${progress.completed + 1} of ${progress.total}',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: theme.muted,
-                ),
+                style: TextStyle(fontSize: 13, color: theme.muted),
               ),
             ],
           ],
@@ -3384,6 +3540,7 @@ class ReaderScreenState extends State<ReaderScreen>
                     onSelectionDragged: _selection.dragToOffset,
                     onSelectionMissed: _clearSelection,
                     onSelectionSettled: _showSelectionToolbarAt,
+                    onSelectionDragStarted: _dismissSelectionToolbar,
                     onHandleDragged: (isStart, offset) => isStart
                         ? _selection.setStart(offset)
                         : _selection.setEnd(offset),
@@ -4591,6 +4748,7 @@ class _PageContent extends StatefulWidget {
     this.onWordSelected,
     this.onSelectionDragged,
     this.onSelectionMissed,
+    this.onSelectionDragStarted,
     this.onHandleDragged,
     this.onSelectionSettled,
     this.showStartHandle = false,
@@ -4636,8 +4794,12 @@ class _PageContent extends StatefulWidget {
   /// Called when a long press lands on no word (punctuation, whitespace, an
   /// image), so a new press that selects nothing clears the old selection.
   final VoidCallback? onSelectionMissed;
+
+  /// Called when a handle or long-press drag begins, so the toolbar can hide
+  /// until the drag settles.
+  final VoidCallback? onSelectionDragStarted;
   final void Function(bool isStart, int offset)? onHandleDragged;
-  final void Function(Offset globalPos)? onSelectionSettled;
+  final void Function(SelectionToolbarAnchor anchor)? onSelectionSettled;
   final bool showStartHandle;
   final bool showEndHandle;
   final TextAlign textAlign;
@@ -4770,6 +4932,7 @@ class _PageContentState extends State<_PageContent> {
         }
       },
       onLongPressStart: (details) {
+        widget.onSelectionDragStarted?.call();
         final bounds = _wordAt(details.globalPosition);
         if (bounds == null) {
           // A fresh long-press that hits no word starts no selection; clear any
@@ -4785,9 +4948,7 @@ class _PageContentState extends State<_PageContent> {
         widget.onSelectionDragged?.call(offset);
       },
       onLongPressEnd: (details) {
-        widget.onSelectionSettled?.call(
-          _selectionToolbarAnchor(_caretGlobalAt(details.globalPosition)),
-        );
+        _settleSelection(_caretGlobalAt(details.globalPosition));
       },
       // Reading text is independent of the app-wide "Text size" scale: the
       // paginator measures at no scaling, so the page content must render at
@@ -4909,30 +5070,85 @@ class _PageContentState extends State<_PageContent> {
     return paragraph.localToGlobal(caret);
   }
 
-  /// Picks where to anchor the selection toolbar.
-  ///
-  /// A single-line selection keeps the toolbar above the finger's caret. For a
-  /// selection spanning several lines, the toolbar moves above the *first*
-  /// line: anchored above the last line it can cover the handles hanging below
-  /// the earlier lines, making the start handle impossible to grab.
-  Offset _selectionToolbarAnchor(Offset fallback) {
-    final selectionStart = widget.selectionStart;
-    final selectionEnd = widget.selectionEnd;
-    if (selectionStart == null || selectionEnd == null) return fallback;
-    final chapterStart = selectionStart - widget.chapterStartFlat;
-    final chapterEnd = selectionEnd - widget.chapterStartFlat;
-    final startOnPage = chapterStart >= page.start && chapterStart <= page.end;
-    final endOnPage = chapterEnd >= page.start && chapterEnd <= page.end;
-    if (!startOnPage) return fallback;
-    final start = _metricsForOffset(selectionStart);
-    if (start == null) return fallback;
-    final end = endOnPage ? _metricsForOffset(selectionEnd) : null;
-    final spansLines =
-        end == null || (start.caret.dy - end.caret.dy).abs() > 0.5;
-    if (!spansLines) return fallback;
+  /// Schedules the toolbar reveal after the selection rebuild has settled, so
+  /// handle metrics and the selection range both describe the released drag.
+  void _settleSelection(Offset fallback) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (widget.selectionStart == null || widget.selectionEnd == null) return;
+      widget.onSelectionSettled?.call(_selectionToolbarAnchor(fallback));
+    });
+  }
+
+  /// Global rectangle enclosing the selected text on this page, or `null`.
+  Rect? _selectionGlobalRect() {
     final paragraph = _bodyKey.currentContext?.findRenderObject();
-    if (paragraph is! RenderParagraph) return fallback;
-    return paragraph.localToGlobal(start.caret);
+    if (paragraph is! RenderParagraph) return null;
+    final range = _selectedPageRange();
+    if (range == null) return null;
+    final total = page.end - page.start;
+    if (total <= 0) return null;
+    final localStart = (range.start - page.start).clamp(0, total).toInt();
+    final localEnd = (range.end - page.start).clamp(0, total).toInt();
+    if (localEnd <= localStart) return null;
+    final boxes = paragraph.getBoxesForSelection(
+      TextSelection(baseOffset: localStart, extentOffset: localEnd),
+    );
+    if (boxes.isEmpty) return null;
+    Rect? union;
+    for (final box in boxes) {
+      final local = box.toRect();
+      final global = Rect.fromPoints(
+        paragraph.localToGlobal(local.topLeft),
+        paragraph.localToGlobal(local.bottomRight),
+      );
+      union = union == null ? global : union.expandToInclude(global);
+    }
+    return union;
+  }
+
+  /// Global visual teardrop rectangle for a selection boundary, if measurable.
+  Rect? _handleVisualRect(int? selection) {
+    final metrics = _metricsForOffset(selection);
+    if (metrics == null) return null;
+    final paragraph = _bodyKey.currentContext?.findRenderObject();
+    if (paragraph is! RenderParagraph) return null;
+    final top = metrics.caret.dy + metrics.lineHeight + 2;
+    final local = Rect.fromLTWH(metrics.caret.dx - 7, top, 14, 18);
+    return Rect.fromPoints(
+      paragraph.localToGlobal(local.topLeft),
+      paragraph.localToGlobal(local.bottomRight),
+    );
+  }
+
+  /// Builds the global geometry for the selection toolbar, covering both the
+  /// selected text and the visible handles so the toolbar never covers them.
+  SelectionToolbarAnchor _selectionToolbarAnchor(Offset fallback) {
+    final fallbackCaret = _caretGlobalAt(fallback);
+    var selectionRect = _selectionGlobalRect();
+    var top = selectionRect?.top ?? fallbackCaret.dy;
+    var bottom = selectionRect?.bottom ?? (fallbackCaret.dy + 20);
+    final centerX = selectionRect?.center.dx ?? fallbackCaret.dx;
+
+    final startRect = widget.showStartHandle
+        ? _handleVisualRect(widget.selectionStart)
+        : null;
+    final endRect = widget.showEndHandle
+        ? _handleVisualRect(widget.selectionEnd)
+        : null;
+    final handleRects = <Rect>[?startRect, ?endRect];
+    for (final rect in handleRects) {
+      if (rect.top < top) top = rect.top;
+      if (rect.bottom > bottom) bottom = rect.bottom;
+    }
+
+    selectionRect ??= Rect.fromLTRB(centerX, top, centerX + 1, bottom);
+    return SelectionToolbarAnchor(
+      selectionRect: selectionRect,
+      top: top,
+      bottom: bottom,
+      anchorPoint: Offset(centerX, top),
+    );
   }
 
   /// A draggable selection handle: a small accent teardrop inside a larger
@@ -4991,6 +5207,7 @@ class _PageContentState extends State<_PageContent> {
         // maps the pointer back onto the caret's line instead of selecting the
         // line below it.
         onPanDown: (details) {
+          widget.onSelectionDragStarted?.call();
           _handleDragOffset = Offset(
             caret.dx - left - details.localPosition.dx,
             caret.dy + metrics.lineHeight / 2 - top - details.localPosition.dy,
@@ -4998,10 +5215,8 @@ class _PageContentState extends State<_PageContent> {
         },
         onPanUpdate: (details) =>
             _dragHandle(isStart, details.globalPosition + _handleDragOffset),
-        onPanEnd: (details) => widget.onSelectionSettled?.call(
-          _selectionToolbarAnchor(
-            _caretGlobalAt(details.globalPosition + _handleDragOffset),
-          ),
+        onPanEnd: (details) => _settleSelection(
+          _caretGlobalAt(details.globalPosition + _handleDragOffset),
         ),
         child: Center(
           child: Transform.translate(
