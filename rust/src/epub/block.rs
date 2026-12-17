@@ -192,7 +192,7 @@ fn kind_of(name: &str) -> BlockKind {
         "li" => BlockKind::ListItem,
         "blockquote" => BlockKind::Blockquote,
         "pre" => BlockKind::Pre,
-        "img" => BlockKind::Image,
+        "img" | "image" => BlockKind::Image,
         _ => BlockKind::Inline,
     }
 }
@@ -280,6 +280,9 @@ fn attrs_of(tag: &str, node: &Handle) -> Attrs {
             "hidden" => hidden = true,
             _ => {}
         }
+    }
+    if tag == "image" && attrs.src.is_none() {
+        attrs.src = attrs.href.clone();
     }
     if hidden {
         let style = attrs.style.take().unwrap_or_default();

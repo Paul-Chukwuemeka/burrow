@@ -614,9 +614,10 @@ where
             )
         };
 
-        // An `<img>` is emitted in place and has no children (and no closing
-        // newline): it never joins the open stack.
-        if tag == "img" {
+        // An `<img>` (or an SVG `<image>`, the standard EPUB cover wrapper) is
+        // emitted in place and has no children (and no closing newline): it
+        // never joins the open stack.
+        if tag == "img" || tag == "image" {
             self.emit_image(index);
             return;
         }
