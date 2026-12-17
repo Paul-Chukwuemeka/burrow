@@ -8,6 +8,7 @@ import '../models/reader_settings.dart';
 import '../services/brightness_controller.dart';
 import '../theme/touch_target.dart';
 import '../theme/motion.dart';
+import '../utils/scrubber_haptics.dart';
 
 /// Bottom sheet for reading preferences. Mutates the passed [settings] object
 /// and calls [onChanged] when a tweak is *settled* so the reader can
@@ -69,6 +70,9 @@ class _ThemedSheet extends StatefulWidget {
 
 class _ThemedSheetState extends State<_ThemedSheet> {
   Timer? _debounce;
+
+  /// Ticks while the brightness slider crosses a division.
+  final ScrubberHaptics _brightnessHaptics = ScrubberHaptics();
 
   /// Current system brightness, used only to show a truthful slider position
   /// while the setting is on Auto. It is never written back to the setting.
@@ -185,10 +189,14 @@ class _ThemedSheetState extends State<_ThemedSheet> {
             semanticFormatterCallback: (v) =>
                 'Brightness ${(v * 100).round()} percent',
             onChanged: (v) {
+              _brightnessHaptics.tick();
               _preview(() => settings.brightness = v);
               unawaited(BrightnessController.instance.apply(v));
             },
-            onChangeEnd: (_) => _commit(),
+            onChangeEnd: (_) {
+              _brightnessHaptics.reset();
+              _commit();
+            },
           ),
         ),
       ],

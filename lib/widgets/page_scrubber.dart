@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:burrow/models/reader_settings.dart';
+import 'package:burrow/utils/scrubber_haptics.dart';
 import 'package:burrow/widgets/scrubber_geometry.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 /// A purpose-built page scrubber: a thick rounded book-progress track with a
 /// vertical pill handle, a current-chapter band and sparse chapter stops.
@@ -60,10 +60,10 @@ class PageScrubber extends StatefulWidget {
 
 class _PageScrubberState extends State<PageScrubber> {
   final GlobalKey _key = GlobalKey();
+  final ScrubberHaptics _haptics = ScrubberHaptics();
   int? _previewValue;
   int? _lastCommitted;
   int? _lastChapter;
-  DateTime? _lastHaptic;
   OverlayEntry? _labelEntry;
   String? _labelTitle;
   int? _labelPage;
@@ -235,13 +235,9 @@ class _PageScrubberState extends State<PageScrubber> {
   void _maybeHaptic(int value) {
     final chapter = _chapterFor(value);
     if (_lastChapter != null && chapter != _lastChapter) {
-      final now = DateTime.now();
-      final last = _lastHaptic;
-      if (last == null ||
-          now.difference(last) >= const Duration(milliseconds: 90)) {
-        HapticFeedback.selectionClick();
-        _lastHaptic = now;
-      }
+      _haptics.boundary();
+    } else {
+      _haptics.tick();
     }
     _lastChapter = chapter;
   }
@@ -277,6 +273,7 @@ class _PageScrubberState extends State<PageScrubber> {
           onTapUp: (details) => _commitAt(details.globalPosition),
           onHorizontalDragStart: (details) {
             _lastChapter = null;
+            _haptics.reset();
             final next = _valueFromGlobal(details.globalPosition);
             if (next != null) {
               setState(() => _previewValue = next);
@@ -288,12 +285,14 @@ class _PageScrubberState extends State<PageScrubber> {
           onHorizontalDragEnd: (_) {
             final preview = _previewValue;
             _lastChapter = null;
+            _haptics.reset();
             _hideLabel();
             if (mounted) setState(() => _previewValue = null);
             if (preview != null) _commit(preview);
           },
           onHorizontalDragCancel: () {
             _lastChapter = null;
+            _haptics.reset();
             _hideLabel();
             if (mounted) setState(() => _previewValue = null);
           },
