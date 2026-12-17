@@ -26,6 +26,10 @@ enum ComicReadingMode { paginated, vertical }
 /// Scroll direction for paginated comics (CBR/CBZ).
 enum ComicReadingDirection { ltr, rtl }
 
+/// Reader-scoped orientation mode. System follows Android's rotation setting;
+/// portrait and landscape lock the reader until it closes.
+enum ReaderOrientationMode { system, portrait, landscape }
+
 /// Text alignment for reflowable documents.
 enum TextJustification { left, justify }
 

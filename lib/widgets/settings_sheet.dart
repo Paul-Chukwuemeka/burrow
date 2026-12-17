@@ -33,6 +33,8 @@ abstract final class SettingsSheet {
     BookFormat format = BookFormat.epub,
     VoidCallback? onPdfFitWidth,
     VoidCallback? onPdfFitPage,
+    ReaderOrientationMode orientation = ReaderOrientationMode.system,
+    ValueChanged<ReaderOrientationMode>? onOrientationChanged,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -45,6 +47,8 @@ abstract final class SettingsSheet {
         format: format,
         onPdfFitWidth: onPdfFitWidth,
         onPdfFitPage: onPdfFitPage,
+        orientation: orientation,
+        onOrientationChanged: onOrientationChanged,
       ),
     );
   }
@@ -57,12 +61,16 @@ class _ThemedSheet extends StatefulWidget {
     this.format = BookFormat.epub,
     this.onPdfFitWidth,
     this.onPdfFitPage,
+    this.orientation = ReaderOrientationMode.system,
+    this.onOrientationChanged,
   });
   final ReaderSettings settings;
   final VoidCallback onChanged;
   final BookFormat format;
   final VoidCallback? onPdfFitWidth;
   final VoidCallback? onPdfFitPage;
+  final ReaderOrientationMode orientation;
+  final ValueChanged<ReaderOrientationMode>? onOrientationChanged;
 
   @override
   State<_ThemedSheet> createState() => _ThemedSheetState();
@@ -78,11 +86,14 @@ class _ThemedSheetState extends State<_ThemedSheet> {
   /// while the setting is on Auto. It is never written back to the setting.
   double? _systemLevel;
 
+  late ReaderOrientationMode _orientation;
+
   ReaderSettings get settings => widget.settings;
 
   @override
   void initState() {
     super.initState();
+    _orientation = widget.orientation;
     if (settings.brightness == null) {
       unawaited(_refreshSystemLevel());
     }
@@ -249,6 +260,41 @@ class _ThemedSheetState extends State<_ThemedSheet> {
           ],
         ),
       ],
+    );
+  }
+
+  Widget _buildOrientationRow(ReaderTheme theme) {
+    return _SettingRow(
+      theme: theme,
+      stack: true,
+      icon: Icons.screen_rotation,
+      label: 'Rotation',
+      trailing: SegmentedButton<ReaderOrientationMode>(
+        segments: [
+          ButtonSegment(
+            value: ReaderOrientationMode.system,
+            label: Text('Auto', style: TextStyle(color: theme.text)),
+          ),
+          ButtonSegment(
+            value: ReaderOrientationMode.portrait,
+            label: Text('Portrait', style: TextStyle(color: theme.text)),
+          ),
+          ButtonSegment(
+            value: ReaderOrientationMode.landscape,
+            label: Text('Landscape', style: TextStyle(color: theme.text)),
+          ),
+        ],
+        selected: {_orientation},
+        showSelectedIcon: false,
+        style: const ButtonStyle(
+          minimumSize: WidgetStatePropertyAll(Size(0, kMinTouchTarget)),
+        ),
+        onSelectionChanged: (selection) {
+          final mode = selection.first;
+          setState(() => _orientation = mode);
+          widget.onOrientationChanged?.call(mode);
+        },
+      ),
     );
   }
 
@@ -524,6 +570,7 @@ class _ThemedSheetState extends State<_ThemedSheet> {
         children: [
           _buildBrightness(theme, scheme),
           _buildThemeSwatches(theme),
+          if (widget.onOrientationChanged != null) _buildOrientationRow(theme),
           _buildFontRow(theme, scheme),
         ],
       ),
@@ -537,7 +584,11 @@ class _ThemedSheetState extends State<_ThemedSheet> {
       _SectionGroup(
         label: 'Appearance',
         scheme: scheme,
-        children: [_buildBrightness(theme, scheme), _buildThemeSwatches(theme)],
+        children: [
+          _buildBrightness(theme, scheme),
+          _buildThemeSwatches(theme),
+          if (widget.onOrientationChanged != null) _buildOrientationRow(theme),
+        ],
       ),
       _SectionGroup(
         label: 'Reading',
@@ -621,7 +672,11 @@ class _ThemedSheetState extends State<_ThemedSheet> {
       _SectionGroup(
         label: 'Appearance',
         scheme: scheme,
-        children: [_buildBrightness(theme, scheme), _buildThemeSwatches(theme)],
+        children: [
+          _buildBrightness(theme, scheme),
+          _buildThemeSwatches(theme),
+          if (widget.onOrientationChanged != null) _buildOrientationRow(theme),
+        ],
       ),
       _SectionGroup(
         label: 'Reading',

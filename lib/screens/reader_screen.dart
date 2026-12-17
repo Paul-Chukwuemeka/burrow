@@ -389,6 +389,7 @@ class ReaderScreenState extends State<ReaderScreen>
     });
     WidgetsBinding.instance.addObserver(this);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    _applyOrientation();
     if (_settings.keepScreenOn) WakelockPlus.enable();
     BrightnessController.instance.apply(_settings.brightness);
     _bookmarkCtrl.loadBookmarks();
@@ -529,6 +530,7 @@ class ReaderScreenState extends State<ReaderScreen>
     _doc = null;
     WakelockPlus.disable();
     BrightnessController.instance.reset();
+    unawaited(SystemChrome.setPreferredOrientations(const []));
     unawaited(applyDefaultSystemUi());
     super.dispose();
   }
@@ -1594,6 +1596,26 @@ class ReaderScreenState extends State<ReaderScreen>
   /// debounce net or a quick run of discrete tweaks shouldn't hit disk each
   /// time.
   Timer? _settingsSaveDebounce;
+
+  ReaderOrientationMode _orientationMode = ReaderOrientationMode.system;
+
+  void _applyOrientation() {
+    final orientations = switch (_orientationMode) {
+      ReaderOrientationMode.system => const <DeviceOrientation>[],
+      ReaderOrientationMode.portrait => const [DeviceOrientation.portraitUp],
+      ReaderOrientationMode.landscape => const [
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ],
+    };
+    unawaited(SystemChrome.setPreferredOrientations(orientations));
+  }
+
+  void _setOrientation(ReaderOrientationMode mode) {
+    if (_orientationMode == mode) return;
+    setState(() => _orientationMode = mode);
+    _applyOrientation();
+  }
 
   void _onSettingsChanged() {
     _settingsSaveDebounce?.cancel();
@@ -4323,6 +4345,8 @@ class ReaderScreenState extends State<ReaderScreen>
       settings: _settings,
       onChanged: _onSettingsChanged,
       format: _book.format,
+      orientation: _orientationMode,
+      onOrientationChanged: _setOrientation,
       onPdfFitWidth: _isPdf
           ? () => _pdfCtrl.pdfController.goToPage(
               pageNumber: _pdfCtrl.pdfPage,
