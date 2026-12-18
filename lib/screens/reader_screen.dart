@@ -64,7 +64,6 @@ import '../widgets/read_aloud_card.dart';
 import '../widgets/reader_chapter_progress.dart';
 import '../widgets/reader_circle_button.dart';
 import '../widgets/reader_glass_band.dart';
-import '../widgets/reader_menu_button.dart';
 import '../widgets/m3_loading_indicator.dart';
 import '../widgets/progressive_blur.dart';
 import '../widgets/scrubber_geometry.dart';
@@ -1658,6 +1657,12 @@ class ReaderScreenState extends State<ReaderScreen>
     if (_orientationMode == mode) return;
     setState(() => _orientationMode = mode);
     _applyOrientation();
+  }
+
+  void _cycleOrientation() {
+    const values = ReaderOrientationMode.values;
+    final next = values[(values.indexOf(_orientationMode) + 1) % values.length];
+    _setOrientation(next);
   }
 
   void _updateReaderSetting(void Function() mutate) {
@@ -4564,28 +4569,10 @@ class ReaderScreenState extends State<ReaderScreen>
   List<Widget> _buildReaderLayoutActions() {
     final paginated = _settings.comicReadingMode == ComicReadingMode.paginated;
     return [
-      ReaderMenuButton<ReaderOrientationMode>(
-        icon: _orientationIcon,
+      ReaderCircleButton(
+        icon: Icon(_orientationIcon),
         label: 'Rotation: $_orientationLabel',
-        selectedValue: _orientationMode,
-        options: const [
-          ReaderMenuOption(
-            value: ReaderOrientationMode.system,
-            label: 'Auto',
-            icon: Icons.screen_rotation,
-          ),
-          ReaderMenuOption(
-            value: ReaderOrientationMode.portrait,
-            label: 'Portrait',
-            icon: Icons.stay_current_portrait,
-          ),
-          ReaderMenuOption(
-            value: ReaderOrientationMode.landscape,
-            label: 'Landscape',
-            icon: Icons.stay_current_landscape,
-          ),
-        ],
-        onSelected: _setOrientation,
+        onPressed: _cycleOrientation,
       ),
       if (_isComic)
         ReaderCircleButton(
