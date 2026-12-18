@@ -1680,32 +1680,6 @@ class ReaderScreenState extends State<ReaderScreen>
     );
   }
 
-  void _setPdfLayoutDirection(PdfLayoutDirection direction) {
-    if (_settings.pdfLayoutDirection == direction) return;
-    _updateReaderSetting(() => _settings.pdfLayoutDirection = direction);
-  }
-
-  void _cyclePdfLayoutDirection() {
-    const values = PdfLayoutDirection.values;
-    final next =
-        values[(values.indexOf(_settings.pdfLayoutDirection) + 1) %
-            values.length];
-    _setPdfLayoutDirection(next);
-  }
-
-  void _setComicReadingDirection(ComicReadingDirection direction) {
-    if (_settings.comicReadingDirection == direction) return;
-    _updateReaderSetting(() => _settings.comicReadingDirection = direction);
-  }
-
-  void _cycleComicReadingDirection() {
-    const values = ComicReadingDirection.values;
-    final next =
-        values[(values.indexOf(_settings.comicReadingDirection) + 1) %
-            values.length];
-    _setComicReadingDirection(next);
-  }
-
   void _setComicFitMode(ComicFitMode mode) {
     if (_settings.comicFitMode == mode) return;
     _updateReaderSetting(() => _settings.comicFitMode = mode);
@@ -1757,28 +1731,6 @@ class ReaderScreenState extends State<ReaderScreen>
     ReaderOrientationMode.portrait => 'Portrait',
     ReaderOrientationMode.landscape => 'Landscape',
   };
-
-  IconData get _pdfDirectionIcon => switch (_settings.pdfLayoutDirection) {
-    PdfLayoutDirection.vertical => Icons.swap_vert,
-    PdfLayoutDirection.horizontalLtr => Icons.arrow_back,
-    PdfLayoutDirection.horizontalRtl => Icons.arrow_forward,
-  };
-
-  String get _pdfDirectionLabel => switch (_settings.pdfLayoutDirection) {
-    PdfLayoutDirection.vertical => 'Vertical',
-    PdfLayoutDirection.horizontalLtr => 'Left to right',
-    PdfLayoutDirection.horizontalRtl => 'Right to left',
-  };
-
-  IconData get _comicDirectionIcon =>
-      _settings.comicReadingDirection == ComicReadingDirection.ltr
-      ? Icons.arrow_back
-      : Icons.arrow_forward;
-
-  String get _comicDirectionLabel =>
-      _settings.comicReadingDirection == ComicReadingDirection.ltr
-      ? 'Left to right'
-      : 'Right to left';
 
   String get _comicFitLabel => switch (_settings.comicFitMode) {
     ComicFitMode.contain => 'Fit',
@@ -4648,18 +4600,6 @@ class ReaderScreenState extends State<ReaderScreen>
           label: 'Landscape spreads',
           selected: _settings.landscapeSpreads,
           onPressed: _toggleLandscapeSpreads,
-        ),
-      if (_isPdf)
-        ReaderCircleButton(
-          icon: Icon(_pdfDirectionIcon),
-          label: 'Reading direction: $_pdfDirectionLabel',
-          onPressed: _cyclePdfLayoutDirection,
-        )
-      else if (_isComic && paginated)
-        ReaderCircleButton(
-          icon: Icon(_comicDirectionIcon),
-          label: 'Reading direction: $_comicDirectionLabel',
-          onPressed: _cycleComicReadingDirection,
         ),
       if (_isPdf)
         ReaderCircleButton(
