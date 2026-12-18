@@ -7,13 +7,13 @@ const double kMinTouchTarget = 48;
 
 /// Visual diameter of a circular selection action on [sizeClass].
 ///
-/// Compact windows use the M3 small icon button (40dp) while the theme's
-/// padded tap target keeps a 48dp touch area. Larger windows grow the button
+/// Compact windows use a 50dp icon button while the theme's padded tap
+/// target keeps at least a 48dp touch area. Larger windows grow the button
 /// so it does not look lost above the content.
 double selectionActionSize(WindowSizeClass sizeClass) => switch (sizeClass) {
-  WindowSizeClass.compact => 40,
-  WindowSizeClass.medium => kMinTouchTarget,
-  WindowSizeClass.expanded => 56,
+  WindowSizeClass.compact => 50,
+  WindowSizeClass.medium => 60,
+  WindowSizeClass.expanded => 70,
 };
 
 /// Glyph size that scales with [selectionActionSize].
