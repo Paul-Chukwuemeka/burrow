@@ -4315,12 +4315,6 @@ class ReaderScreenState extends State<ReaderScreen>
       issuePosition = issues.indexWhere((b) => b.id == _book.id);
     }
     final inSeries = issuePosition >= 0;
-    final prevIssue = inSeries && issuePosition > 0
-        ? issues[issuePosition - 1]
-        : null;
-    final nextIssue = inSeries && issuePosition + 1 < issues.length
-        ? issues[issuePosition + 1]
-        : null;
     final issuesLabel = inSeries
         ? 'Issue ${issuePosition + 1} of ${issues.length}'
         : '';
@@ -4435,9 +4429,6 @@ class ReaderScreenState extends State<ReaderScreen>
                   theme: theme,
                   scheme: scheme,
                   marked: _bookmarkCtrl.isCurrentPageBookmarked,
-                  inSeries: inSeries,
-                  prevIssue: prevIssue,
-                  nextIssue: nextIssue,
                 ),
               ],
             ),
@@ -4689,9 +4680,6 @@ class ReaderScreenState extends State<ReaderScreen>
     required ReaderTheme theme,
     required ColorScheme scheme,
     required bool marked,
-    required bool inSeries,
-    required Book? prevIssue,
-    required Book? nextIssue,
   }) {
     final actions = <Widget>[
       if (_showReadAloud && !_showReadAloudCard)
@@ -4719,18 +4707,6 @@ class ReaderScreenState extends State<ReaderScreen>
           selected: _comicCtrl.comicPreviewVisible,
           onPressed: _toggleComicPreview,
         ),
-      if (inSeries) ...[
-        ReaderCircleButton(
-          icon: const Icon(Icons.skip_previous_rounded),
-          label: 'Previous issue',
-          onPressed: prevIssue == null ? null : () => _goToIssue(prevIssue),
-        ),
-        ReaderCircleButton(
-          icon: const Icon(Icons.skip_next_rounded),
-          label: 'Next issue',
-          onPressed: nextIssue == null ? null : () => _goToIssue(nextIssue),
-        ),
-      ],
     ];
     return Center(
       child: Material(
