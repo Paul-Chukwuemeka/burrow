@@ -1281,8 +1281,10 @@ class _LibraryScreenState extends State<LibraryScreen>
   }
 
   /// Floating action button group shown while books are selected. Slides up
-  /// from the bottom on enter and slides back down on exit.
-  Widget _selectionToolbar() {
+  /// from the bottom on enter and slides back down on exit. When the status
+  /// banner is docked below it, the banner already covers the bottom safe
+  /// area, so the toolbar drops its own bottom inset.
+  Widget _selectionToolbar({bool aboveStatusBanner = false}) {
     final scheme = Theme.of(context).colorScheme;
     const actionConstraints = BoxConstraints(
       minWidth: kMinTouchTarget,
@@ -1292,6 +1294,7 @@ class _LibraryScreenState extends State<LibraryScreen>
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: SafeArea(
         top: false,
+        bottom: !aboveStatusBanner,
         child: Center(
           heightFactor: 1,
           child: FittedBox(
@@ -2043,54 +2046,61 @@ class _LibraryScreenState extends State<LibraryScreen>
                     left: 0,
                     right: 0,
                     bottom: 0,
-                    child: AnimatedSwitcher(
-                      duration: motionDuration(
-                        context,
-                        MotionTokens.emphasized,
-                      ),
-                      switchInCurve: MotionTokens.spatialCurve,
-                      switchOutCurve: MotionTokens.spatialCurve,
-                      transitionBuilder: (child, animation) => SlideTransition(
-                        position: Tween<Offset>(
-                          begin: const Offset(0, 1),
-                          end: Offset.zero,
-                        ).animate(animation),
-                        child: FadeTransition(opacity: animation, child: child),
-                      ),
-                      child: _selection.isSelecting
-                          ? KeyedSubtree(
-                              key: const ValueKey('selection-toolbar'),
-                              child: _selectionToolbar(),
-                            )
-                          : const SizedBox.shrink(
-                              key: ValueKey('selection-toolbar-hidden'),
-                            ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AnimatedSwitcher(
+                          duration: motionDuration(
+                            context,
+                            MotionTokens.emphasized,
+                          ),
+                          switchInCurve: MotionTokens.spatialCurve,
+                          switchOutCurve: MotionTokens.spatialCurve,
+                          transitionBuilder: (child, animation) =>
+                              SlideTransition(
+                                position: Tween<Offset>(
+                                  begin: const Offset(0, 1),
+                                  end: Offset.zero,
+                                ).animate(animation),
+                                child: FadeTransition(
+                                  opacity: animation,
+                                  child: child,
+                                ),
+                              ),
+                          child: _selection.isSelecting
+                              ? KeyedSubtree(
+                                  key: const ValueKey('selection-toolbar'),
+                                  child: _selectionToolbar(
+                                    aboveStatusBanner: _activeStatus != null,
+                                  ),
+                                )
+                              : const SizedBox.shrink(
+                                  key: ValueKey('selection-toolbar-hidden'),
+                                ),
+                        ),
+                        if (_activeStatus != null)
+                          StatusBanner(
+                            status: _activeStatus!,
+                            completed: _statusCompleted,
+                            total: _statusTotal,
+                            bookTitle: _statusBookTitle,
+                            result: _statusResult,
+                            onRetry: () {
+                              setState(() {
+                                _activeStatus = null;
+                                _statusResult = null;
+                              });
+                              unawaited(_scanPreferred());
+                            },
+                            onDismiss: () => setState(() {
+                              _activeStatus = null;
+                              _statusResult = null;
+                            }),
+                          ),
+                      ],
                     ),
                   ),
-                  if (_activeStatus != null)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: StatusBanner(
-                        status: _activeStatus!,
-                        completed: _statusCompleted,
-                        total: _statusTotal,
-                        bookTitle: _statusBookTitle,
-                        result: _statusResult,
-                        onRetry: () {
-                          setState(() {
-                            _activeStatus = null;
-                            _statusResult = null;
-                          });
-                          unawaited(_scanPreferred());
-                        },
-                        onDismiss: () => setState(() {
-                          _activeStatus = null;
-                          _statusResult = null;
-                        }),
-                      ),
-                    ),
                   if (_searchOpen) _buildSearchOverlay(context),
                 ],
               ),
