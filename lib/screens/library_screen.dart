@@ -1286,9 +1286,13 @@ class _LibraryScreenState extends State<LibraryScreen>
   /// area, so the toolbar drops its own bottom inset.
   Widget _selectionToolbar({bool aboveStatusBanner = false}) {
     final scheme = Theme.of(context).colorScheme;
-    const actionConstraints = BoxConstraints(
-      minWidth: kMinTouchTarget,
-      minHeight: kMinTouchTarget,
+    final sizeClass = windowSizeClass(context);
+    final actionSize = selectionActionSize(sizeClass);
+    final actionIconSize = selectionActionIconSize(sizeClass);
+    final actionGap = selectionActionGap(sizeClass);
+    final actionConstraints = BoxConstraints(
+      minWidth: actionSize,
+      minHeight: actionSize,
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -1307,36 +1311,41 @@ class _LibraryScreenState extends State<LibraryScreen>
                 children: [
                   IconButton.filledTonal(
                     icon: const Icon(Icons.close_rounded),
+                    iconSize: actionIconSize,
                     tooltip: 'Cancel selection',
                     onPressed: _selection.clear,
                     constraints: actionConstraints,
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: actionGap),
                   IconButton.filledTonal(
                     icon: const Icon(Icons.collections_bookmark_outlined),
+                    iconSize: actionIconSize,
                     tooltip: 'Collect',
                     onPressed: () =>
                         _showAddBooksToCollectionSheet(_selectedBooks),
                     constraints: actionConstraints,
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: actionGap),
                   IconButton.filledTonal(
                     icon: const Icon(Icons.done_all_rounded),
+                    iconSize: actionIconSize,
                     tooltip: 'Mark as read',
                     onPressed: _markSelectedRead,
                     constraints: actionConstraints,
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: actionGap),
                   IconButton.filledTonal(
                     icon: const Icon(Icons.archive_outlined),
+                    iconSize: actionIconSize,
                     tooltip: 'Archive',
                     onPressed: () =>
                         _archiveBooks(_selectedBooks.map((b) => b.id)),
                     constraints: actionConstraints,
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: actionGap),
                   IconButton.filledTonal(
                     icon: const Icon(Icons.delete_outline_rounded),
+                    iconSize: actionIconSize,
                     tooltip: 'Delete',
                     style: IconButton.styleFrom(
                       backgroundColor: scheme.errorContainer,

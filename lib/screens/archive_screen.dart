@@ -6,6 +6,7 @@ import '../controllers/book_selection.dart';
 import '../models/book.dart';
 import '../models/library_enums.dart';
 import '../services/library_service.dart';
+import '../theme/breakpoints.dart';
 import '../theme/burrow_tokens.dart';
 import '../theme/motion.dart';
 import '../theme/touch_target.dart';
@@ -366,9 +367,13 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
   /// the main library's selection toolbar.
   Widget _selectionToolbar() {
     final scheme = Theme.of(context).colorScheme;
-    const actionConstraints = BoxConstraints(
-      minWidth: kMinTouchTarget,
-      minHeight: kMinTouchTarget,
+    final sizeClass = windowSizeClass(context);
+    final actionSize = selectionActionSize(sizeClass);
+    final actionIconSize = selectionActionIconSize(sizeClass);
+    final actionGap = selectionActionGap(sizeClass);
+    final actionConstraints = BoxConstraints(
+      minWidth: actionSize,
+      minHeight: actionSize,
     );
     final visible = _visibleBooks;
     return Padding(
@@ -387,28 +392,32 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                 children: [
                   IconButton.filledTonal(
                     icon: const Icon(Icons.close_rounded),
+                    iconSize: actionIconSize,
                     tooltip: 'Cancel selection',
                     onPressed: _selection.clear,
                     constraints: actionConstraints,
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: actionGap),
                   IconButton(
                     icon: const Icon(Icons.select_all_rounded),
+                    iconSize: actionIconSize,
                     tooltip: 'Select all',
                     onPressed: () =>
                         _selection.selectAll(visible.map((b) => b.id)),
                     constraints: actionConstraints,
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: actionGap),
                   IconButton(
                     icon: const Icon(Icons.restore_rounded),
+                    iconSize: actionIconSize,
                     tooltip: 'Restore',
                     onPressed: () => _restore(_selection.selectedIds),
                     constraints: actionConstraints,
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: actionGap),
                   IconButton(
                     icon: const Icon(Icons.delete_outline_rounded),
+                    iconSize: actionIconSize,
                     tooltip: 'Delete permanently',
                     style: IconButton.styleFrom(
                       backgroundColor: scheme.errorContainer,
