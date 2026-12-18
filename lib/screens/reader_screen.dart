@@ -4731,11 +4731,6 @@ class ReaderScreenState extends State<ReaderScreen>
           onPressed: nextIssue == null ? null : () => _goToIssue(nextIssue),
         ),
       ],
-      ReaderCircleButton(
-        icon: const Icon(Icons.settings),
-        label: 'Display settings',
-        onPressed: _showDisplaySettings,
-      ),
     ];
     return Center(
       child: Material(
@@ -4748,11 +4743,31 @@ class ReaderScreenState extends State<ReaderScreen>
         clipBehavior: Clip.antiAlias,
         child: Padding(
           padding: const EdgeInsets.all(8),
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 4,
-            runSpacing: 4,
-            children: actions,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const ClampingScrollPhysics(),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < actions.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 4),
+                        actions[i],
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              ReaderCircleButton(
+                icon: const Icon(Icons.settings),
+                label: 'Display settings',
+                onPressed: _showDisplaySettings,
+              ),
+            ],
           ),
         ),
       ),
