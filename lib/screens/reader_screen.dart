@@ -300,8 +300,6 @@ class ReaderScreenState extends State<ReaderScreen>
   // Zoom state (PDF + comic).
   bool _zoomMode = false;
   double _zoomLevel = 1.0;
-  static const double _zoomStep = 0.15;
-  static const double _zoomMin = 0.5;
   static const double _zoomMax = 4.0;
   TransformationController? _comicTransformationController;
 
@@ -870,24 +868,6 @@ class ReaderScreenState extends State<ReaderScreen>
     _applyZoom();
   }
 
-  void _zoomIn() {
-    if (!_supportsZoom || !_zoomMode) return;
-    setState(() {
-      _zoomLevel = (_zoomLevel + _zoomStep).clamp(_zoomMin, _zoomMax);
-      _settings.lastZoomLevel = _zoomLevel;
-    });
-    _applyZoom();
-  }
-
-  void _zoomOut() {
-    if (!_supportsZoom || !_zoomMode) return;
-    setState(() {
-      _zoomLevel = (_zoomLevel - _zoomStep).clamp(_zoomMin, _zoomMax);
-      _settings.lastZoomLevel = _zoomLevel;
-    });
-    _applyZoom();
-  }
-
   void _applyZoom() {
     if (_isPdf) {
       _applyPdfZoom();
@@ -975,11 +955,8 @@ class ReaderScreenState extends State<ReaderScreen>
     }
   }
 
-  /// Resets every comic transform to fit scale — used when leaving zoom
-  /// mode. Per-page vertical transformers must all be reset because their
-  /// InteractiveViewers become uncontrolled ([_zoomMode == false], null
-  /// controller) and would otherwise stay stuck zoomed with no gesture to
-  /// undo it.
+  /// Resets every comic transform to fit scale, including off-screen pages
+  /// whose transforms are still retained.
   void _resetComicTransforms() {
     _comicTransformationController?.value = Matrix4.identity();
     for (final tc in _comicCtrl.verticalTransformers.toList()) {
@@ -3328,7 +3305,7 @@ class ReaderScreenState extends State<ReaderScreen>
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapUp: (details) {
-              if (_zoomMode) return; // let InteractiveViewer handle taps
+              if (zoomed) return; // let the zoomed page keep its gestures
               final w =
                   (context.size?.width ?? MediaQuery.sizeOf(context).width) -
                   cutout.horizontal;
@@ -3421,15 +3398,13 @@ class ReaderScreenState extends State<ReaderScreen>
                 } else {
                   content = Center(child: buildPage(pages[0]));
                 }
-                if (_zoomMode) {
-                  return InteractiveViewer(
-                    transformationController: _comicTransformationController,
-                    minScale: 1.0,
-                    maxScale: _zoomMax,
-                    child: content,
-                  );
-                }
-                return content;
+                return InteractiveViewer(
+                  transformationController: _comicTransformationController,
+                  minScale: 1.0,
+                  maxScale: _zoomMax,
+                  panEnabled: zoomed,
+                  child: content,
+                );
               },
             ),
           ),
@@ -3509,10 +3484,10 @@ class ReaderScreenState extends State<ReaderScreen>
                 _listenComicTransform(transform);
                 return InteractiveViewer(
                   key: _comicCtrl.verticalPageKey(i),
-                  transformationController: _zoomMode ? transform : null,
+                  transformationController: transform,
                   minScale: 1.0,
-                  maxScale: _zoomMode ? _zoomMax : 1.0,
-                  scaleEnabled: _zoomMode,
+                  maxScale: _zoomMax,
+                  panEnabled: _comicTransformZoomed(transform),
                   child: Center(
                     child: _comicCtrl.isLazy
                         ? _LazyComicPageWidget(
@@ -4581,35 +4556,6 @@ class ReaderScreenState extends State<ReaderScreen>
     );
   }
 
-  List<Widget> _zoomActions(ReaderTheme theme) {
-    if (!_zoomMode) {
-      return [
-        ReaderCircleButton(
-          icon: const Icon(Icons.zoom_in),
-          label: 'Enter zoom',
-          onPressed: _toggleZoomMode,
-        ),
-      ];
-    }
-    return [
-      ReaderCircleButton(
-        icon: const Icon(Icons.zoom_out),
-        label: 'Zoom out',
-        onPressed: _zoomOut,
-      ),
-      ReaderCircleButton(
-        icon: const Icon(Icons.zoom_in),
-        label: 'Zoom in',
-        onPressed: _zoomIn,
-      ),
-      ReaderCircleButton(
-        icon: const Icon(Icons.zoom_out_map),
-        label: 'Exit zoom',
-        onPressed: _toggleZoomMode,
-      ),
-    ];
-  }
-
   void _toggleComicPreview() {
     setState(
       () => _comicCtrl.comicPreviewVisible = !_comicCtrl.comicPreviewVisible,
@@ -4773,7 +4719,6 @@ class ReaderScreenState extends State<ReaderScreen>
           selected: _comicCtrl.comicPreviewVisible,
           onPressed: _toggleComicPreview,
         ),
-      ..._supportsZoom ? _zoomActions(theme) : const <Widget>[],
       if (inSeries) ...[
         ReaderCircleButton(
           icon: const Icon(Icons.skip_previous_rounded),
