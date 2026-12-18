@@ -1663,7 +1663,7 @@ class ReaderScreenState extends State<ReaderScreen>
   Timer? _settingsSaveDebounce;
 
   ReaderOrientationMode _orientationMode = ReaderOrientationMode.system;
-  _PdfFitAction _pdfFitAction = _PdfFitAction.page;
+  _PdfFitAction _pdfFitAction = _PdfFitAction.width;
 
   void _applyOrientation() {
     final orientations = switch (_orientationMode) {
@@ -1810,14 +1810,14 @@ class ReaderScreenState extends State<ReaderScreen>
   };
 
   IconData get _comicFitIcon => switch (_settings.comicFitMode) {
-    ComicFitMode.contain => Icons.fit_screen,
-    ComicFitMode.fitWidth => Icons.swap_horiz,
+    ComicFitMode.contain => Icons.aspect_ratio,
+    ComicFitMode.fitWidth => Icons.width_full,
     ComicFitMode.fitHeight => Icons.height,
   };
 
   IconData get _pdfFitIcon => switch (_pdfFitAction) {
-    _PdfFitAction.width => Icons.swap_horiz,
-    _PdfFitAction.page => Icons.fit_screen,
+    _PdfFitAction.width => Icons.width_full,
+    _PdfFitAction.page => Icons.aspect_ratio,
   };
 
   String get _pdfFitLabel => switch (_pdfFitAction) {

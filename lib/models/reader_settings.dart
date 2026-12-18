@@ -261,7 +261,7 @@ class ReaderSettings {
     this.comicReadingDirection = ComicReadingDirection.ltr,
     this.textJustification = TextJustification.justify,
     this.horizontalMargin = 20,
-    this.comicFitMode = ComicFitMode.contain,
+    this.comicFitMode = ComicFitMode.fitWidth,
     this.lastZoomLevel = 1.0,
     this.uiFontFamily,
     this.uiTextScale = 1.0,
@@ -460,7 +460,7 @@ class ReaderSettings {
     ),
     comicFitMode: ComicFitMode.values.firstWhere(
       (m) => m.name == json['comicFitMode'],
-      orElse: () => ComicFitMode.contain,
+      orElse: () => ComicFitMode.fitWidth,
     ),
     lastZoomLevel: _clampTo(
       const (0.5, 5.0),
