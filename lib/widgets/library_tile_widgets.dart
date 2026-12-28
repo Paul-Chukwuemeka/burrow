@@ -47,6 +47,7 @@ class AuthorTile extends StatelessWidget {
     final avatar = _avatarColors(scheme);
     return PressableScale(
       child: ListTile(
+        minTileHeight: 56,
         contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
         leading: Container(
           width: 48,
