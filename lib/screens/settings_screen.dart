@@ -455,6 +455,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  /// Width of the UI font dropdown for [label], capped so a long font name
+  /// cannot crowd the rest of the settings row.
+  double _fontDropdownWidth(BuildContext context, String label) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: Theme.of(context).textTheme.bodyLarge,
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width + 72;
+    painter.dispose();
+    return width.clamp(96.0, 240.0);
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -510,20 +527,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
               color: scheme.onSurfaceVariant,
             ),
             title: const Text('Font', softWrap: false),
-            trailing: DropdownMenu<String>(
-              initialSelection: _s.uiFontFamily ?? _defaultUiFontOption,
-              width: 150,
-              dropdownMenuEntries: [
-                for (final f in kUiFonts)
-                  DropdownMenuEntry(
-                    value: f.family ?? _defaultUiFontOption,
-                    label: f.label,
-                  ),
-              ],
-              onSelected: (v) {
-                if (v == null) return;
-                _update(
-                  () => _s.uiFontFamily = v == _defaultUiFontOption ? null : v,
+            trailing: Builder(
+              builder: (context) {
+                final selectedFamily =
+                    _s.uiFontFamily ?? _defaultUiFontOption;
+                final selectedLabel = kUiFonts
+                    .firstWhere(
+                      (f) =>
+                          (f.family ?? _defaultUiFontOption) == selectedFamily,
+                      orElse: () => kUiFonts.first,
+                    )
+                    .label;
+                return DropdownMenu<String>(
+                  initialSelection: selectedFamily,
+                  width: _fontDropdownWidth(context, selectedLabel),
+                  dropdownMenuEntries: [
+                    for (final f in kUiFonts)
+                      DropdownMenuEntry(
+                        value: f.family ?? _defaultUiFontOption,
+                        label: f.label,
+                      ),
+                  ],
+                  onSelected: (v) {
+                    if (v == null) return;
+                    _update(
+                      () => _s.uiFontFamily = v == _defaultUiFontOption
+                          ? null
+                          : v,
+                    );
+                  },
                 );
               },
             ),
