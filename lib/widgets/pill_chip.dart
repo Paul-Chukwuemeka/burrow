@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/component_tokens.dart';
 import '../theme/motion.dart';
+import 'press_morph.dart';
 
 /// A compact filter chip built as an M3-style custom surface.
 ///
@@ -49,44 +50,40 @@ class PillChip extends StatelessWidget {
       selected: selected,
       label: label,
       excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        shape: BurrowComponents.chipShape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: motionDuration(context, MotionTokens.effectsFast),
-            curve: MotionTokens.effectsCurve,
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: background,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            // This explicit measurement locks the selected and unselected
-            // faces to the same width without adding a second label widget to
-            // the tree just to establish intrinsic size.
-            child: SizedBox(
-              width: _slot + _gap + _labelWidth(context),
-              child: selected
-                  ? Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        Icon(Icons.check, size: 14, color: foreground),
-                        _label(foreground),
-                      ],
-                    )
-                  : icon != null
-                  ? Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        Icon(icon, size: 16, color: foreground),
-                        _label(foreground),
-                      ],
-                    )
-                  : Center(child: _label(foreground)),
-            ),
+      child: PressMorphSurface(
+        onTap: onTap,
+        restShape: BurrowComponents.chipShape,
+        builder: (context, shape, pressed) => AnimatedContainer(
+          duration: motionDuration(context, MotionTokens.effectsFast),
+          curve: MotionTokens.effectsCurve,
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          // This explicit measurement locks the selected and unselected
+          // faces to the same width without adding a second label widget to
+          // the tree just to establish intrinsic size.
+          child: SizedBox(
+            width: _slot + _gap + _labelWidth(context),
+            child: selected
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      Icon(Icons.check, size: 14, color: foreground),
+                      _label(foreground),
+                    ],
+                  )
+                : icon != null
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      Icon(icon, size: 16, color: foreground),
+                      _label(foreground),
+                    ],
+                  )
+                : Center(child: _label(foreground)),
           ),
         ),
       ),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/component_tokens.dart';
 import '../theme/motion.dart';
+import 'press_morph.dart';
 
 /// One segment of the library toolbar's connected control group.
 ///
@@ -24,7 +25,7 @@ class LibraryControlButton extends StatelessWidget {
 
   final IconData icon;
   final VoidCallback onTap;
-  final BorderRadius corners;
+  final BorderRadiusGeometry corners;
   final String? label;
   final bool active;
   final String? semanticsLabel;
@@ -55,53 +56,48 @@ class LibraryControlButton extends StatelessWidget {
       selected: active,
       label: semantics,
       excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: corners,
-          child: AnimatedContainer(
-            duration: motionDuration(context, MotionTokens.effectsFast),
-            curve: MotionTokens.effectsCurve,
-            constraints: const BoxConstraints(
-              minHeight: BurrowComponents.libraryControlHeight,
-              minWidth: BurrowComponents.libraryControlIconOnlyWidth,
-            ),
-            padding: const EdgeInsets.symmetric(
-              horizontal: BurrowComponents.libraryControlPadding,
-            ),
-            decoration: BoxDecoration(color: background, borderRadius: corners),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: text == null
-                  ? MainAxisAlignment.center
-                  : MainAxisAlignment.start,
-              children: [
-                Icon(
-                  icon,
-                  size: BurrowComponents.libraryControlIconSize,
-                  color: foreground,
-                ),
-                if (text != null) ...[
-                  const SizedBox(
-                    width: BurrowComponents.libraryControlLabelGap,
-                  ),
-                  Flexible(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: LibraryControlGroup.maxLabelWidth,
-                      ),
-                      child: Text(
-                        text,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: labelStyle.copyWith(color: foreground),
-                      ),
+      child: PressMorphSurface(
+        onTap: onTap,
+        restShape: RoundedRectangleBorder(borderRadius: corners),
+        builder: (context, shape, pressed) => AnimatedContainer(
+          duration: motionDuration(context, MotionTokens.effectsFast),
+          curve: MotionTokens.effectsCurve,
+          constraints: const BoxConstraints(
+            minHeight: BurrowComponents.libraryControlHeight,
+            minWidth: BurrowComponents.libraryControlIconOnlyWidth,
+          ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: BurrowComponents.libraryControlPadding,
+          ),
+          decoration: BoxDecoration(color: background, borderRadius: corners),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: text == null
+                ? MainAxisAlignment.center
+                : MainAxisAlignment.start,
+            children: [
+              Icon(
+                icon,
+                size: BurrowComponents.libraryControlIconSize,
+                color: foreground,
+              ),
+              if (text != null) ...[
+                const SizedBox(width: BurrowComponents.libraryControlLabelGap),
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: LibraryControlGroup.maxLabelWidth,
+                    ),
+                    child: Text(
+                      text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: labelStyle.copyWith(color: foreground),
                     ),
                   ),
-                ],
+                ),
               ],
-            ),
+            ],
           ),
         ),
       ),
@@ -156,13 +152,13 @@ class LibraryControlGroup extends StatelessWidget {
 
         final leading = wrapped
             ? _all(BurrowComponents.libraryControlWrapped)
-            : const BorderRadius.only(
-                topLeft: Radius.circular(BurrowComponents.libraryControlPill),
-                bottomLeft: Radius.circular(
+            : const BorderRadiusDirectional.only(
+                topStart: Radius.circular(BurrowComponents.libraryControlPill),
+                bottomStart: Radius.circular(
                   BurrowComponents.libraryControlPill,
                 ),
-                topRight: Radius.circular(BurrowComponents.libraryControlTight),
-                bottomRight: Radius.circular(
+                topEnd: Radius.circular(BurrowComponents.libraryControlTight),
+                bottomEnd: Radius.circular(
                   BurrowComponents.libraryControlTight,
                 ),
               );
@@ -173,21 +169,21 @@ class LibraryControlGroup extends StatelessWidget {
         );
         final trailing = wrapped
             ? _all(BurrowComponents.libraryControlWrapped)
-            : BorderRadius.only(
-                topLeft: Radius.circular(
+            : BorderRadiusDirectional.only(
+                topStart: Radius.circular(
                   filterActive
                       ? BurrowComponents.libraryControlActive
                       : BurrowComponents.libraryControlTight,
                 ),
-                bottomLeft: Radius.circular(
+                bottomStart: Radius.circular(
                   filterActive
                       ? BurrowComponents.libraryControlActive
                       : BurrowComponents.libraryControlTight,
                 ),
-                topRight: const Radius.circular(
+                topEnd: const Radius.circular(
                   BurrowComponents.libraryControlPill,
                 ),
-                bottomRight: const Radius.circular(
+                bottomEnd: const Radius.circular(
                   BurrowComponents.libraryControlPill,
                 ),
               );
@@ -228,7 +224,8 @@ class LibraryControlGroup extends StatelessWidget {
     );
   }
 
-  static BorderRadius _all(double radius) => BorderRadius.circular(radius);
+  static BorderRadiusGeometry _all(double radius) =>
+      BorderRadius.circular(radius);
 
   /// True when the three segments plus their two gaps fit in [maxWidth].
   bool _fitsOnOneLine(BuildContext context, double maxWidth) {

@@ -18,6 +18,7 @@ import '../widgets/dispose_on_unmount.dart';
 import '../widgets/library_control_button.dart';
 import '../widgets/library_sheet_widgets.dart';
 import '../widgets/linear_progress_indicator.dart';
+import '../widgets/press_morph.dart';
 import '../widgets/progressive_blur.dart';
 import 'author_screen.dart';
 import 'collection_screen.dart';
@@ -256,10 +257,7 @@ class _BookInfoScreenState extends State<BookInfoScreen>
                 child: Text(
                   'Add to collection',
                   textAlign: TextAlign.start,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                 ),
               ),
               if (collections.isEmpty)
@@ -1195,47 +1193,65 @@ class _CollectionsSection extends StatelessWidget {
               for (final collection in collections)
                 SizedBox(
                   height: 40,
-                  child: FilterChip(
+                  child: Semantics(
+                    button: true,
                     selected: true,
-                    onSelected: (_) => onOpenCollection(collection),
-                    showCheckmark: true,
-                    checkmarkColor: scheme.onPrimaryContainer,
-                    selectedColor: scheme.primaryContainer,
-                    backgroundColor: scheme.primaryContainer,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
+                    label: collection.name,
+                    excludeSemantics: true,
+                    child: PressMorphSurface(
+                      onTap: () => onOpenCollection(collection),
+                      color: scheme.primaryContainer,
+                      restShape: const StadiumBorder(),
+                      builder: (context, shape, pressed) => Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.check,
+                              size: 18,
+                              color: scheme.onPrimaryContainer,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              collection.name,
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: scheme.onPrimaryContainer,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    label: Text(collection.name),
-                    labelStyle: theme.textTheme.labelLarge?.copyWith(
-                      color: scheme.onPrimaryContainer,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.standard,
                   ),
                 ),
               SizedBox(
                 height: 40,
-                child: ActionChip(
-                  onPressed: onAdd,
-                  label: const Text('+ Add'),
-                  labelStyle: theme.textTheme.labelLarge?.copyWith(
-                    color: scheme.primary,
+                child: Semantics(
+                  button: true,
+                  label: '+ Add',
+                  excludeSemantics: true,
+                  child: PressMorphSurface(
+                    onTap: onAdd,
+                    color: scheme.surface,
+                    restShape: StadiumBorder(
+                      side: BorderSide(color: scheme.outlineVariant),
+                    ),
+                    builder: (context, shape, pressed) => Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '+ Add',
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: scheme.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  backgroundColor: scheme.surface,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(color: scheme.outlineVariant),
-                  ),
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.standard,
                 ),
               ),
             ],
