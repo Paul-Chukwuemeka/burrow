@@ -309,6 +309,7 @@ class _SmartGroupScreenState extends State<SmartGroupScreen> {
               padding: EdgeInsets.fromLTRB(24, 20, 24, 8),
               child: Text(
                 'Add to collection',
+                textAlign: TextAlign.start,
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,

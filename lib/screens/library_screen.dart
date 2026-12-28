@@ -1528,6 +1528,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               padding: EdgeInsets.fromLTRB(24, 20, 24, 8),
               child: Text(
                 'Add to collection',
+                textAlign: TextAlign.start,
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,

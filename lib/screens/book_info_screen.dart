@@ -251,6 +251,7 @@ class _BookInfoScreenState extends State<BookInfoScreen>
                 padding: EdgeInsets.fromLTRB(24, 20, 24, 8),
                 child: Text(
                   'Add to collection',
+                  textAlign: TextAlign.start,
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
