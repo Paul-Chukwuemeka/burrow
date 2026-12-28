@@ -935,7 +935,7 @@ class _FormatProgressSection extends StatelessWidget {
             value: book.progress.clamp(0.0, 1.0),
             height: 34,
             strokeWidth: 7.8,
-            waveAmplitude: 12.75,
+            waveAmplitude: 8.5,
             ensureMinWave: true,
             gap: 4,
             stopSize: 0,
