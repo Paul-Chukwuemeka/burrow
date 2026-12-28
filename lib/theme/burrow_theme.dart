@@ -25,9 +25,7 @@ ThemeData burrowTheme(
       scrolledUnderElevation: 0,
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      shape: RoundedRectangleBorder(
-        borderRadius: Burrow.r(BurrowComponents.fab),
-      ),
+      shape: ExpressiveButtons.restShape,
     ),
     filledButtonTheme: ExpressiveButtons.filled(reduceMotion: reduceMotion),
     outlinedButtonTheme: ExpressiveButtons.outlined(reduceMotion: reduceMotion),
