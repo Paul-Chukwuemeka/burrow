@@ -404,6 +404,7 @@ class ReaderSettings {
   static const fontSizeRange = (13.0, 30.0);
   static const lineHeightRange = (1.2, 2.2);
   static const uiTextScaleRange = (0.8, 1.2);
+  static const uiTextScaleStep = 0.05;
 
   static double _clampTo((double, double) range, double v, double fallback) {
     if (v.isNaN || v.isInfinite) return fallback;

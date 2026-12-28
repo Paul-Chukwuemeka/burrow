@@ -458,6 +458,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final scaleMin = ReaderSettings.uiTextScaleRange.$1;
+    final scaleMax = ReaderSettings.uiTextScaleRange.$2;
+    const scaleStep = ReaderSettings.uiTextScaleStep;
+    final maxStep = ((scaleMax - scaleMin) / scaleStep).round();
+    final currentStep = (((_s.uiTextScale - scaleMin) / scaleStep).round())
+        .clamp(0, maxStep);
+    double scaleAt(int step) => double.parse(
+      (scaleMin + step * scaleStep).toStringAsFixed(2),
+    );
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
@@ -533,16 +542,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   minWidth: kMinTouchTarget,
                   minHeight: kMinTouchTarget,
                 ),
-                onPressed: _s.uiTextScale > ReaderSettings.uiTextScaleRange.$1
+                onPressed: currentStep > 0
                     ? () => _update(() {
-                        final step =
-                            (ReaderSettings.uiTextScaleRange.$2 -
-                                ReaderSettings.uiTextScaleRange.$1) /
-                            7;
-                        _s.uiTextScale = (_s.uiTextScale - step).clamp(
-                          ReaderSettings.uiTextScaleRange.$1,
-                          ReaderSettings.uiTextScaleRange.$2,
-                        );
+                        _s.uiTextScale = scaleAt(currentStep - 1);
                       })
                     : null,
               ),
@@ -572,16 +574,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   minWidth: kMinTouchTarget,
                   minHeight: kMinTouchTarget,
                 ),
-                onPressed: _s.uiTextScale < ReaderSettings.uiTextScaleRange.$2
+                onPressed: currentStep < maxStep
                     ? () => _update(() {
-                        final step =
-                            (ReaderSettings.uiTextScaleRange.$2 -
-                                ReaderSettings.uiTextScaleRange.$1) /
-                            7;
-                        _s.uiTextScale = (_s.uiTextScale + step).clamp(
-                          ReaderSettings.uiTextScaleRange.$1,
-                          ReaderSettings.uiTextScaleRange.$2,
-                        );
+                        _s.uiTextScale = scaleAt(currentStep + 1);
                       })
                     : null,
               ),
