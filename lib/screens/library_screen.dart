@@ -144,6 +144,12 @@ class _LibraryScreenState extends State<LibraryScreen>
   bool _fabOpen = false;
   bool _searchOpen = false;
 
+  /// True while the selection toolbar finishes its exit transition, so the
+  /// floating action button waits until the button group is fully gone.
+  bool _selectionExiting = false;
+  bool _selectionWasSelecting = false;
+  Timer? _selectionExitTimer;
+
   /// Set once [openOnLaunch] has been consumed, so a widget rebuild can't
   /// reopen the resume book on top of itself.
   bool _launchHandled = false;
@@ -201,7 +207,25 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   void _onSelectionChanged() {
     if (!mounted) return;
-    if (_fabOpen && _selection.isSelecting) _fabOpen = false;
+    final selecting = _selection.isSelecting;
+    if (selecting) {
+      _selectionExitTimer?.cancel();
+      _selectionExiting = false;
+      if (_fabOpen) _fabOpen = false;
+    } else if (_selectionWasSelecting) {
+      _selectionExitTimer?.cancel();
+      final delay = motionDuration(context, MotionTokens.emphasized);
+      if (delay == Duration.zero) {
+        _selectionExiting = false;
+      } else {
+        _selectionExiting = true;
+        _selectionExitTimer = Timer(delay, () {
+          if (!mounted) return;
+          setState(() => _selectionExiting = false);
+        });
+      }
+    }
+    _selectionWasSelecting = selecting;
     setState(() {});
   }
 
@@ -255,6 +279,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     widget.tabController?.removeListener(_onExternalTab);
     widget.library.removeListener(_onLibraryChanged);
     _selection.removeListener(_onSelectionChanged);
+    _selectionExitTimer?.cancel();
     _selection.dispose();
     _metadataSubscription?.cancel();
     _searchController.dispose();
@@ -2113,7 +2138,10 @@ class _LibraryScreenState extends State<LibraryScreen>
                   if (_searchOpen) _buildSearchOverlay(context),
                 ],
               ),
-              floatingActionButton: !_selection.isSelecting && !_searchOpen
+              floatingActionButton:
+                  !_selection.isSelecting &&
+                  !_selectionExiting &&
+                  !_searchOpen
                   ? switch (_tab) {
                       LibraryTab.books => _buildFab(context),
                       LibraryTab.collections => _buildCollectionsFab(context),
