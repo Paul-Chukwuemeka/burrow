@@ -11,8 +11,10 @@ import '../services/library_service.dart';
 import '../services/metadata_api_service.dart';
 import '../utils/book_title.dart';
 import '../utils/date_format.dart';
+import '../theme/component_tokens.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/dispose_on_unmount.dart';
+import '../widgets/library_control_button.dart';
 import '../widgets/library_sheet_widgets.dart';
 import '../widgets/linear_progress_indicator.dart';
 import '../widgets/progressive_blur.dart';
@@ -551,16 +553,40 @@ class _TopBar extends StatelessWidget {
           onTap: onBack,
         ),
         const Spacer(),
-        _GlassIconButton(
-          icon: Icons.cloud_download_outlined,
-          tooltip: 'Fetch metadata online',
-          onTap: onDownload,
-        ),
-        const SizedBox(width: 8),
-        _GlassIconButton(
-          icon: Icons.edit_outlined,
-          tooltip: 'Edit metadata',
-          onTap: onEdit,
+        Wrap(
+          spacing: BurrowComponents.libraryControlGap,
+          children: [
+            LibraryControlButton(
+              icon: Icons.cloud_download_outlined,
+              corners: const BorderRadius.only(
+                topLeft: Radius.circular(BurrowComponents.libraryControlPill),
+                bottomLeft: Radius.circular(
+                  BurrowComponents.libraryControlPill,
+                ),
+                topRight: Radius.circular(BurrowComponents.libraryControlTight),
+                bottomRight: Radius.circular(
+                  BurrowComponents.libraryControlTight,
+                ),
+              ),
+              onTap: onDownload,
+              semanticsLabel: 'Fetch metadata online',
+            ),
+            LibraryControlButton(
+              icon: Icons.edit_outlined,
+              corners: const BorderRadius.only(
+                topLeft: Radius.circular(BurrowComponents.libraryControlTight),
+                bottomLeft: Radius.circular(
+                  BurrowComponents.libraryControlTight,
+                ),
+                topRight: Radius.circular(BurrowComponents.libraryControlPill),
+                bottomRight: Radius.circular(
+                  BurrowComponents.libraryControlPill,
+                ),
+              ),
+              onTap: onEdit,
+              semanticsLabel: 'Edit metadata',
+            ),
+          ],
         ),
       ],
     );
