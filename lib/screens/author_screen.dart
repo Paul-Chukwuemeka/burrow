@@ -499,50 +499,62 @@ class _AuthorScreenState extends State<AuthorScreen> {
         if (!didPop && _selection.isSelecting) _selection.clear();
       },
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(widget.author),
-          actions: [
-            PillChip(
-              key: _sortChipKey,
-              label: _sortLabel(_sort),
-              icon: _descending
-                  ? Icons.arrow_downward_rounded
-                  : Icons.arrow_upward_rounded,
-              onTap: _showSortMenu,
-            ),
-            const SizedBox(width: 8),
-            PillChip(
-              label: _layout == _LayoutMode.grid ? 'Grid' : 'List',
-              icon: _layout == _LayoutMode.grid
-                  ? Icons.grid_view_rounded
-                  : Icons.view_list_rounded,
-              onTap: () {
-                final next = _LayoutMode
-                    .values[(_layout.index + 1) % _LayoutMode.values.length];
-                setState(() => _layout = next);
-                widget.library.saveLibraryLayout(next.name);
-              },
-            ),
-            const SizedBox(width: 8),
-          ],
-        ),
-        body: books.isEmpty
-            ? Center(
-                child: Text(
-                  'No books by ${widget.author}',
-                  style: TextStyle(color: scheme.onSurfaceVariant),
-                ),
-              )
-            : Column(
+        appBar: AppBar(title: Text(widget.author)),
+        body: Column(
+          children: [
+            // Chips sit below the title so a long author name gets the full
+            // app bar width instead of being squeezed by the actions.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  if (_selection.isSelecting) _selectionBar(),
-                  Expanded(
-                    child: _layout == _LayoutMode.grid
-                        ? _bookGrid(context, books)
-                        : _bookList(books),
+                  PillChip(
+                    key: _sortChipKey,
+                    label: _sortLabel(_sort),
+                    icon: _descending
+                        ? Icons.arrow_downward_rounded
+                        : Icons.arrow_upward_rounded,
+                    onTap: _showSortMenu,
+                  ),
+                  const SizedBox(width: 8),
+                  PillChip(
+                    label: _layout == _LayoutMode.grid ? 'Grid' : 'List',
+                    icon: _layout == _LayoutMode.grid
+                        ? Icons.grid_view_rounded
+                        : Icons.view_list_rounded,
+                    onTap: () {
+                      final next = _LayoutMode
+                          .values[(_layout.index + 1) %
+                              _LayoutMode.values.length];
+                      setState(() => _layout = next);
+                      widget.library.saveLibraryLayout(next.name);
+                    },
                   ),
                 ],
               ),
+            ),
+            Expanded(
+              child: books.isEmpty
+                  ? Center(
+                      child: Text(
+                        'No books by ${widget.author}',
+                        style: TextStyle(color: scheme.onSurfaceVariant),
+                      ),
+                    )
+                  : Column(
+                      children: [
+                        if (_selection.isSelecting) _selectionBar(),
+                        Expanded(
+                          child: _layout == _LayoutMode.grid
+                              ? _bookGrid(context, books)
+                              : _bookList(books),
+                        ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
