@@ -19,12 +19,17 @@ class PillChip extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.selected = false,
+    this.active = false,
     this.icon,
   });
 
   final String label;
   final VoidCallback onTap;
   final bool selected;
+
+  /// Whether the chip's popup or sheet is open. Keeps the morph shape while
+  /// the surface it opened stays visible.
+  final bool active;
 
   /// Optional leading glyph shown while unselected, for sort and layout
   /// chips. It is replaced by the check when selected.
@@ -52,7 +57,7 @@ class PillChip extends StatelessWidget {
       excludeSemantics: true,
       child: PressMorphSurface(
         onTap: onTap,
-        active: selected,
+        active: selected || active,
         restShape: BurrowComponents.chipShape,
         builder: (context, shape, pressed) => AnimatedContainer(
           duration: motionDuration(context, MotionTokens.effectsFast),

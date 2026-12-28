@@ -515,6 +515,7 @@ class _ActionButton extends StatelessWidget {
     this.semanticsLabel,
     this.width = 64,
     this.height = 56,
+    this.active = false,
   });
 
   final IconData icon;
@@ -523,6 +524,9 @@ class _ActionButton extends StatelessWidget {
   final VoidCallback? onTap;
   final double width;
   final double height;
+
+  /// Whether the menu opened by this action is visible.
+  final bool active;
 
   @override
   Widget build(BuildContext context) {
@@ -538,6 +542,7 @@ class _ActionButton extends StatelessWidget {
         height: height,
         child: PressMorphSurface(
           onTap: onTap,
+          active: active,
           restShape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
@@ -573,7 +578,7 @@ class _ActionButton extends StatelessWidget {
   }
 }
 
-class _MoreMenu extends StatelessWidget {
+class _MoreMenu extends StatefulWidget {
   const _MoreMenu({
     required this.width,
     this.height = 56,
@@ -587,6 +592,13 @@ class _MoreMenu extends StatelessWidget {
   final VoidCallback? Function(SelectionAction action) handlerFor;
 
   @override
+  State<_MoreMenu> createState() => _MoreMenuState();
+}
+
+class _MoreMenuState extends State<_MoreMenu> {
+  bool _open = false;
+
+  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return MenuAnchor(
@@ -595,13 +607,16 @@ class _MoreMenu extends StatelessWidget {
         elevation: const WidgetStatePropertyAll(3),
       ),
       alignmentOffset: const Offset(0, 4),
+      onOpen: () => setState(() => _open = true),
+      onClose: () => setState(() => _open = false),
       builder: (context, controller, child) => _ActionButton(
         key: const ValueKey('selection-action-more'),
         icon: Icons.more_horiz_rounded,
         label: 'More',
         semanticsLabel: 'More actions',
-        width: width,
-        height: height,
+        width: widget.width,
+        height: widget.height,
+        active: _open,
         onTap: () {
           if (controller.isOpen) {
             controller.close();
@@ -611,10 +626,10 @@ class _MoreMenu extends StatelessWidget {
         },
       ),
       menuChildren: [
-        for (final action in overflow)
+        for (final action in widget.overflow)
           MenuItemButton(
             leadingIcon: Icon(action.icon, size: 20),
-            onPressed: handlerFor(action),
+            onPressed: widget.handlerFor(action),
             child: Text(
               action.label,
               style: TextStyle(color: scheme.onSurface),

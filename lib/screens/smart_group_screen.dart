@@ -38,6 +38,7 @@ class _SmartGroupScreenState extends State<SmartGroupScreen> {
   _SortMode _sort = _SortMode.title;
   bool _descending = false;
   final GlobalKey _sortChipKey = GlobalKey();
+  bool _sortMenuOpen = false;
   late _LayoutMode _layout;
 
   late final _selection = BookSelection();
@@ -99,28 +100,34 @@ class _SmartGroupScreenState extends State<SmartGroupScreen> {
   };
 
   Future<void> _showSortMenu() async {
-    await showSortPopup<_SortMode>(
-      context: context,
-      anchorKey: _sortChipKey,
-      selected: _sort,
-      descending: _descending,
-      options: [
-        for (final mode in _SortMode.values)
-          SortOption(
-            value: mode,
-            label: _sortLabel(mode),
-            icon: _sortIcon(mode),
-          ),
-      ],
-      onSelected: (mode) {
-        setState(() => _sort = mode);
-        _saveSort();
-      },
-      onDescendingChanged: (descending) {
-        setState(() => _descending = descending);
-        _saveSort();
-      },
-    );
+    if (_sortMenuOpen) return;
+    setState(() => _sortMenuOpen = true);
+    try {
+      await showSortPopup<_SortMode>(
+        context: context,
+        anchorKey: _sortChipKey,
+        selected: _sort,
+        descending: _descending,
+        options: [
+          for (final mode in _SortMode.values)
+            SortOption(
+              value: mode,
+              label: _sortLabel(mode),
+              icon: _sortIcon(mode),
+            ),
+        ],
+        onSelected: (mode) {
+          setState(() => _sort = mode);
+          _saveSort();
+        },
+        onDescendingChanged: (descending) {
+          setState(() => _descending = descending);
+          _saveSort();
+        },
+      );
+    } finally {
+      if (mounted) setState(() => _sortMenuOpen = false);
+    }
   }
 
   List<Book> get _sortedBooks {
@@ -311,10 +318,7 @@ class _SmartGroupScreenState extends State<SmartGroupScreen> {
               child: Text(
                 'Add to collection',
                 textAlign: TextAlign.start,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
             ),
             if (collections.isEmpty)
@@ -504,6 +508,7 @@ class _SmartGroupScreenState extends State<SmartGroupScreen> {
                     children: [
                       PillChip(
                         key: _sortChipKey,
+                        active: _sortMenuOpen,
                         label: _sortLabel(_sort),
                         icon: _descending
                             ? Icons.arrow_downward_rounded

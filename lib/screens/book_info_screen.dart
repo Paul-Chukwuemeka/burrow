@@ -58,6 +58,8 @@ class _BookInfoScreenState extends State<BookInfoScreen>
   bool _revealStarted = false;
 
   List<db.Collection> _collections = [];
+  bool _addCollectionSheetOpen = false;
+  bool _bookMenuOpen = false;
 
   Book get _book => widget.library.bookById(widget.book.id) ?? widget.book;
 
@@ -197,35 +199,41 @@ class _BookInfoScreenState extends State<BookInfoScreen>
     final box = anchorContext.findRenderObject() as RenderBox?;
     if (overlay == null || box == null) return;
     final offset = box.localToGlobal(Offset.zero, ancestor: overlay);
-    final action = await showMenu<_BookMenuAction>(
-      context: context,
-      position: RelativeRect.fromRect(
-        Rect.fromLTWH(offset.dx, offset.dy, box.size.width, box.size.height),
-        Offset.zero & overlay.size,
-      ),
-      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      items: const [
-        PopupMenuItem(
-          value: _BookMenuAction.finished,
-          child: _MenuItem(
-            icon: Icons.done_all_rounded,
-            label: 'Mark as finished',
+    setState(() => _bookMenuOpen = true);
+    final _BookMenuAction? action;
+    try {
+      action = await showMenu<_BookMenuAction>(
+        context: context,
+        position: RelativeRect.fromRect(
+          Rect.fromLTWH(offset.dx, offset.dy, box.size.width, box.size.height),
+          Offset.zero & overlay.size,
+        ),
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        items: const [
+          PopupMenuItem(
+            value: _BookMenuAction.finished,
+            child: _MenuItem(
+              icon: Icons.done_all_rounded,
+              label: 'Mark as finished',
+            ),
           ),
-        ),
-        PopupMenuItem(
-          value: _BookMenuAction.reset,
-          child: _MenuItem(
-            icon: Icons.restart_alt_rounded,
-            label: 'Reset progress',
+          PopupMenuItem(
+            value: _BookMenuAction.reset,
+            child: _MenuItem(
+              icon: Icons.restart_alt_rounded,
+              label: 'Reset progress',
+            ),
           ),
-        ),
-        PopupMenuItem(
-          value: _BookMenuAction.share,
-          child: _MenuItem(icon: Icons.share_outlined, label: 'Share'),
-        ),
-      ],
-    );
+          PopupMenuItem(
+            value: _BookMenuAction.share,
+            child: _MenuItem(icon: Icons.share_outlined, label: 'Share'),
+          ),
+        ],
+      );
+    } finally {
+      if (mounted) setState(() => _bookMenuOpen = false);
+    }
     if (!mounted) return;
     switch (action) {
       case _BookMenuAction.finished:
@@ -240,83 +248,89 @@ class _BookInfoScreenState extends State<BookInfoScreen>
   }
 
   Future<void> _showAddToCollectionSheet() async {
+    if (_addCollectionSheetOpen) return;
     final book = _book;
     final collections = widget.library.collections;
     final scheme = Theme.of(context).colorScheme;
-    await showModalBottomSheet<void>(
-      context: context,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) => SafeArea(
-          minimum: const EdgeInsets.only(bottom: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(24, 20, 24, 8),
-                child: Text(
-                  'Add to collection',
-                  textAlign: TextAlign.start,
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                ),
-              ),
-              if (collections.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+    setState(() => _addCollectionSheetOpen = true);
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        builder: (sheetContext) => StatefulBuilder(
+          builder: (context, setSheetState) => SafeArea(
+            minimum: const EdgeInsets.only(bottom: 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(24, 20, 24, 8),
                   child: Text(
-                    'No collections yet',
-                    style: TextStyle(color: scheme.onSurfaceVariant),
+                    'Add to collection',
+                    textAlign: TextAlign.start,
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                   ),
-                )
-              else
-                ...collections.map(
-                  (collection) => CollectionPickerTile(
-                    collection: collection,
-                    isInCollection: widget.library.isBookInCollection(
-                      collection.id,
-                      book.id,
+                ),
+                if (collections.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Text(
+                      'No collections yet',
+                      style: TextStyle(color: scheme.onSurfaceVariant),
                     ),
-                    onToggle: () async {
-                      final isIn = await widget.library.isBookInCollection(
+                  )
+                else
+                  ...collections.map(
+                    (collection) => CollectionPickerTile(
+                      collection: collection,
+                      isInCollection: widget.library.isBookInCollection(
                         collection.id,
                         book.id,
-                      );
-                      if (isIn) {
-                        await widget.library.removeBookFromCollection(
+                      ),
+                      onToggle: () async {
+                        final isIn = await widget.library.isBookInCollection(
                           collection.id,
                           book.id,
                         );
-                      } else {
-                        await widget.library.addBookToCollection(
-                          collection.id,
-                          book.id,
-                        );
-                      }
-                      if (sheetContext.mounted) setSheetState(() {});
-                    },
+                        if (isIn) {
+                          await widget.library.removeBookFromCollection(
+                            collection.id,
+                            book.id,
+                          );
+                        } else {
+                          await widget.library.addBookToCollection(
+                            collection.id,
+                            book.id,
+                          );
+                        }
+                        if (sheetContext.mounted) setSheetState(() {});
+                      },
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(sheetContext);
+                        _createCollectionAndAdd();
+                      },
+                      icon: const Icon(Icons.add_rounded, size: 20),
+                      label: const Text('Create new collection'),
+                    ),
                   ),
                 ),
-              const SizedBox(height: 8),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(sheetContext);
-                      _createCollectionAndAdd();
-                    },
-                    icon: const Icon(Icons.add_rounded, size: 20),
-                    label: const Text('Create new collection'),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-            ],
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
         ),
-      ),
-    );
+      );
+    } finally {
+      if (mounted) setState(() => _addCollectionSheetOpen = false);
+    }
     if (!mounted) return;
     await _loadCollections();
   }
@@ -471,6 +485,7 @@ class _BookInfoScreenState extends State<BookInfoScreen>
                   index: 5,
                   child: _CollectionsSection(
                     collections: _collections,
+                    addActive: _addCollectionSheetOpen,
                     onOpenCollection: (collection) =>
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
@@ -497,6 +512,7 @@ class _BookInfoScreenState extends State<BookInfoScreen>
               book: book,
               onRead: _openReader,
               onMenu: _showBookMenu,
+              menuActive: _bookMenuOpen,
             ),
           ),
           Positioned(
@@ -1161,11 +1177,13 @@ class _CollectionsSection extends StatelessWidget {
     required this.collections,
     required this.onOpenCollection,
     required this.onAdd,
+    this.addActive = false,
   });
 
   final List<db.Collection> collections;
   final ValueChanged<db.Collection> onOpenCollection;
   final VoidCallback onAdd;
+  final bool addActive;
 
   @override
   Widget build(BuildContext context) {
@@ -1231,6 +1249,7 @@ class _CollectionsSection extends StatelessWidget {
                   excludeSemantics: true,
                   child: PressMorphSurface(
                     onTap: onAdd,
+                    active: addActive,
                     color: scheme.surface,
                     restShape: StadiumBorder(
                       side: BorderSide(color: scheme.outlineVariant),
@@ -1265,11 +1284,13 @@ class _BottomBar extends StatelessWidget {
     required this.book,
     required this.onRead,
     required this.onMenu,
+    this.menuActive = false,
   });
 
   final Book book;
   final VoidCallback onRead;
   final ValueChanged<BuildContext> onMenu;
+  final bool menuActive;
 
   @override
   Widget build(BuildContext context) {
@@ -1329,6 +1350,7 @@ class _BottomBar extends StatelessWidget {
                       icon: const Icon(Icons.more_vert_rounded),
                       style: ExpressiveButtons.withPressMorph(
                         context,
+                        active: menuActive,
                         IconButton.styleFrom(
                           minimumSize: const Size(56, 56),
                           maximumSize: const Size(56, 56),

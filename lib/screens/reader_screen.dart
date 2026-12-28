@@ -353,6 +353,9 @@ class ReaderScreenState extends State<ReaderScreen>
   // Comic state.
   late final ComicReaderController _comicCtrl;
 
+  bool _tocSheetOpen = false;
+  bool _settingsSheetOpen = false;
+
   // Selection toolbar state.
   SelectionToolbarOverlay? _selectionToolbar;
   final ReaderSelection _selection = ReaderSelection();
@@ -3964,14 +3967,36 @@ class ReaderScreenState extends State<ReaderScreen>
     setState(() => _flatPage = flat);
   }
 
-  void _showTocSheet() {
-    if (_isPdf) {
-      TocSheet.showPdf(
+  Future<void> _showTocSheet() async {
+    if (_tocSheetOpen) return;
+    if (!_isPdf && _doc == null) return;
+    setState(() => _tocSheetOpen = true);
+    try {
+      if (_isPdf) {
+        await TocSheet.showPdf(
+          context,
+          settings: _settings,
+          outline: _pdfCtrl.pdfOutline,
+          currentPage: _pdfCtrl.pdfPage,
+          onJump: _jumpToPdfPage,
+          bookmarks: _bookmarkCtrl.bookmarks,
+          onDeleteBookmark: (bm) async {
+            await widget.library.deleteBookmark(bm.id);
+            await _bookmarkCtrl.loadBookmarks();
+          },
+          highlightTab: _buildHighlightTab(),
+        );
+        return;
+      }
+      final currentChapter = _refAt(_flatPage)?.$1 ?? 0;
+      await TocSheet.show(
         context,
         settings: _settings,
-        outline: _pdfCtrl.pdfOutline,
-        currentPage: _pdfCtrl.pdfPage,
-        onJump: _jumpToPdfPage,
+        chapters: _doc!.chapters,
+        paginators: _paginators,
+        readiness: _paginationReady,
+        currentIndex: currentChapter,
+        onJump: _jumpToChapter,
         bookmarks: _bookmarkCtrl.bookmarks,
         onDeleteBookmark: (bm) async {
           await widget.library.deleteBookmark(bm.id);
@@ -3979,25 +4004,9 @@ class ReaderScreenState extends State<ReaderScreen>
         },
         highlightTab: _buildHighlightTab(),
       );
-      return;
+    } finally {
+      if (mounted) setState(() => _tocSheetOpen = false);
     }
-    if (_doc == null) return;
-    final currentChapter = _refAt(_flatPage)?.$1 ?? 0;
-    TocSheet.show(
-      context,
-      settings: _settings,
-      chapters: _doc!.chapters,
-      paginators: _paginators,
-      readiness: _paginationReady,
-      currentIndex: currentChapter,
-      onJump: _jumpToChapter,
-      bookmarks: _bookmarkCtrl.bookmarks,
-      onDeleteBookmark: (bm) async {
-        await widget.library.deleteBookmark(bm.id);
-        await _bookmarkCtrl.loadBookmarks();
-      },
-      highlightTab: _buildHighlightTab(),
-    );
   }
 
   HighlightTab _buildHighlightTab() {
@@ -4320,6 +4329,7 @@ class ReaderScreenState extends State<ReaderScreen>
                 ),
                 child: ReaderChapterProgress(
                   scheme: scheme,
+                  active: _tocSheetOpen,
                   label: chapterLabel,
                   page: progressPage,
                   total: progressTotal,
@@ -4503,13 +4513,19 @@ class ReaderScreenState extends State<ReaderScreen>
     }
   }
 
-  void _showDisplaySettings() {
-    SettingsSheet.show(
-      context,
-      settings: _settings,
-      onChanged: _onSettingsChanged,
-      format: _book.format,
-    );
+  Future<void> _showDisplaySettings() async {
+    if (_settingsSheetOpen) return;
+    setState(() => _settingsSheetOpen = true);
+    try {
+      await SettingsSheet.show(
+        context,
+        settings: _settings,
+        onChanged: _onSettingsChanged,
+        format: _book.format,
+      );
+    } finally {
+      if (mounted) setState(() => _settingsSheetOpen = false);
+    }
   }
 
   Widget _buildReaderProgressCapsule({
@@ -4656,6 +4672,7 @@ class ReaderScreenState extends State<ReaderScreen>
               ReaderCircleButton(
                 icon: const Icon(Icons.settings),
                 label: 'Display settings',
+                active: _settingsSheetOpen,
                 onPressed: _showDisplaySettings,
               ),
             ],

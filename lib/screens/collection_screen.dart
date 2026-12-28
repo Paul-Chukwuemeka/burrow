@@ -44,6 +44,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
   late _SortMode _sort;
   bool _descending = false;
   final GlobalKey _sortChipKey = GlobalKey();
+  bool _sortMenuOpen = false;
   late _LayoutMode _layout;
   List<Book> _books = [];
 
@@ -103,34 +104,40 @@ class _CollectionScreenState extends State<CollectionScreen> {
   };
 
   Future<void> _showSortMenu() async {
-    await showSortPopup<_SortMode>(
-      context: context,
-      anchorKey: _sortChipKey,
-      selected: _sort,
-      descending: _descending,
-      options: [
-        for (final mode in _SortMode.values)
-          SortOption(
-            value: mode,
-            label: _sortLabel(mode),
-            icon: _sortIcon(mode),
-          ),
-      ],
-      onSelected: (mode) {
-        setState(() => _sort = mode);
-        // Keep the stored values compatible with existing collections:
-        // 1 = A–Z, 2 = Recent. Legacy 0 (manual) now reads as A–Z.
-        widget.library.setCollectionSortType(
-          widget.collection.id,
-          mode.index + 1,
-        );
-        _saveSortDirection();
-      },
-      onDescendingChanged: (descending) {
-        setState(() => _descending = descending);
-        _saveSortDirection();
-      },
-    );
+    if (_sortMenuOpen) return;
+    setState(() => _sortMenuOpen = true);
+    try {
+      await showSortPopup<_SortMode>(
+        context: context,
+        anchorKey: _sortChipKey,
+        selected: _sort,
+        descending: _descending,
+        options: [
+          for (final mode in _SortMode.values)
+            SortOption(
+              value: mode,
+              label: _sortLabel(mode),
+              icon: _sortIcon(mode),
+            ),
+        ],
+        onSelected: (mode) {
+          setState(() => _sort = mode);
+          // Keep the stored values compatible with existing collections:
+          // 1 = A–Z, 2 = Recent. Legacy 0 (manual) now reads as A–Z.
+          widget.library.setCollectionSortType(
+            widget.collection.id,
+            mode.index + 1,
+          );
+          _saveSortDirection();
+        },
+        onDescendingChanged: (descending) {
+          setState(() => _descending = descending);
+          _saveSortDirection();
+        },
+      );
+    } finally {
+      if (mounted) setState(() => _sortMenuOpen = false);
+    }
   }
 
   String _sortLabel(_SortMode m) => switch (m) {
@@ -350,6 +357,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
                     children: [
                       PillChip(
                         key: _sortChipKey,
+                        active: _sortMenuOpen,
                         label: _sortLabel(_sort),
                         icon: _descending
                             ? Icons.arrow_downward_rounded

@@ -20,6 +20,7 @@ class LibraryControlButton extends StatelessWidget {
     required this.corners,
     this.label,
     this.active = false,
+    this.morphActive = false,
     this.semanticsLabel,
   });
 
@@ -28,6 +29,10 @@ class LibraryControlButton extends StatelessWidget {
   final BorderRadiusGeometry corners;
   final String? label;
   final bool active;
+
+  /// Keeps the morph shape while a popup or sheet opened by this segment is
+  /// visible, without changing its selected styling.
+  final bool morphActive;
   final String? semanticsLabel;
 
   /// Label style shared by the rendered text and the group's width
@@ -58,7 +63,7 @@ class LibraryControlButton extends StatelessWidget {
       excludeSemantics: true,
       child: PressMorphSurface(
         onTap: onTap,
-        active: active,
+        active: active || morphActive,
         restShape: RoundedRectangleBorder(borderRadius: corners),
         builder: (context, shape, pressed) => AnimatedContainer(
           duration: motionDuration(context, MotionTokens.effectsFast),
@@ -128,6 +133,8 @@ class LibraryControlGroup extends StatelessWidget {
     required this.filterActiveCount,
     required this.onFilter,
     this.sortKey,
+    this.sortOpen = false,
+    this.filterOpen = false,
   });
 
   final String sortLabel;
@@ -139,6 +146,8 @@ class LibraryControlGroup extends StatelessWidget {
   final int filterActiveCount;
   final VoidCallback onFilter;
   final Key? sortKey;
+  final bool sortOpen;
+  final bool filterOpen;
 
   /// Cap on a single label's measured and rendered width.
   static const double maxLabelWidth = 200;
@@ -201,6 +210,7 @@ class LibraryControlGroup extends StatelessWidget {
               label: sortLabel,
               corners: leading,
               onTap: onSort,
+              morphActive: sortOpen,
               semanticsLabel: 'Sort by $sortLabel',
             ),
             if (showLayout)
@@ -215,6 +225,7 @@ class LibraryControlGroup extends StatelessWidget {
               icon: Icons.filter_list,
               corners: trailing,
               active: filterActive,
+              morphActive: filterOpen,
               onTap: onFilter,
               semanticsLabel:
                   'Filters${filterActive ? ' ($filterActiveCount active)' : ''}',

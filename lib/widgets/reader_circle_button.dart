@@ -17,6 +17,7 @@ class ReaderCircleButton extends StatefulWidget {
     this.onPressed,
     this.filled = false,
     this.selected = false,
+    this.active = false,
     this.flat = false,
   });
 
@@ -35,6 +36,9 @@ class ReaderCircleButton extends StatefulWidget {
   /// Use the selected container treatment for toggle actions such as the
   /// bookmark.
   final bool selected;
+
+  /// Whether the popup or sheet opened by this button is still visible.
+  final bool active;
 
   /// Draw no tonal container or outline, only the icon and its state layer.
   /// Used for icon buttons that sit inside another pill, where a nested
@@ -93,7 +97,7 @@ class _ReaderCircleButtonState extends State<ReaderCircleButton> {
           height: kMinTouchTarget,
           child: PressMorphSurface(
             onTap: widget.onPressed,
-            active: widget.selected,
+            active: widget.selected || widget.active,
             color: _background(scheme),
             restShape: CircleBorder(side: side),
             builder: (context, shape, pressed) => Center(

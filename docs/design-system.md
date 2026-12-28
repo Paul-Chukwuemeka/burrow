@@ -108,8 +108,9 @@ movement.
 
 Button-family surfaces are fully rounded at rest and tighten to a
 `RoundedRectangleBorder` with radius 8 while pressed or active. Active means
-selected, toggled on, or the current option in a group, so sort and option rows
-keep the morph shape while selected, not only under the finger. Native buttons
+selected, toggled on, the current option in a group, or a trigger whose popup,
+menu, sheet, or dialog is still open. A popup trigger therefore keeps the morph
+shape until its surface closes, not only under the finger. Native buttons
 resolve this through `ExpressiveButtons.shape` and `WidgetState.pressed` or
 `WidgetState.selected`; local `ButtonStyle` overrides call
 `ExpressiveButtons.withPressMorph`, which also accepts an `active` flag.

@@ -16,6 +16,7 @@ class ReaderChapterProgress extends StatelessWidget {
     required this.total,
     required this.onTap,
     required this.semanticLabel,
+    this.active = false,
   });
 
   final String label;
@@ -28,6 +29,9 @@ class ReaderChapterProgress extends StatelessWidget {
 
   /// Action announced for the chip, matching what a tap actually opens.
   final String semanticLabel;
+
+  /// Whether the sheet opened by this chip is still visible.
+  final bool active;
 
   static const TextStyle _chipStyle = TextStyle(
     fontSize: 13,
@@ -63,6 +67,7 @@ class ReaderChapterProgress extends StatelessWidget {
             excludeSemantics: true,
             child: PressMorphSurface(
               onTap: onTap,
+              active: active,
               color: scheme.secondaryContainer.withValues(alpha: 0.85),
               restShape: StadiumBorder(
                 side: BorderSide(

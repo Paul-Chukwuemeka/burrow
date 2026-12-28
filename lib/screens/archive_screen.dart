@@ -42,6 +42,8 @@ class ArchiveScreen extends StatefulWidget {
 class _ArchiveScreenState extends State<ArchiveScreen> {
   final _selection = BookSelection();
   final GlobalKey _sortChipKey = GlobalKey();
+  bool _sortMenuOpen = false;
+  bool _filterSheetOpen = false;
 
   SortMode _sort = SortMode.recent;
   bool _descending = true;
@@ -128,28 +130,34 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
   };
 
   Future<void> _showSortMenu() async {
-    await showSortPopup<SortMode>(
-      context: context,
-      anchorKey: _sortChipKey,
-      selected: _sort,
-      descending: _descending,
-      options: [
-        for (final mode in SortMode.values)
-          SortOption(
-            value: mode,
-            label: _sortLabelFor(mode),
-            icon: _sortIconFor(mode),
-          ),
-      ],
-      onSelected: (mode) {
-        setState(() => _sort = mode);
-        _saveFilters();
-      },
-      onDescendingChanged: (descending) {
-        setState(() => _descending = descending);
-        _saveFilters();
-      },
-    );
+    if (_sortMenuOpen) return;
+    setState(() => _sortMenuOpen = true);
+    try {
+      await showSortPopup<SortMode>(
+        context: context,
+        anchorKey: _sortChipKey,
+        selected: _sort,
+        descending: _descending,
+        options: [
+          for (final mode in SortMode.values)
+            SortOption(
+              value: mode,
+              label: _sortLabelFor(mode),
+              icon: _sortIconFor(mode),
+            ),
+        ],
+        onSelected: (mode) {
+          setState(() => _sort = mode);
+          _saveFilters();
+        },
+        onDescendingChanged: (descending) {
+          setState(() => _descending = descending);
+          _saveFilters();
+        },
+      );
+    } finally {
+      if (mounted) setState(() => _sortMenuOpen = false);
+    }
   }
 
   int get _activeFilterCount {
@@ -161,31 +169,37 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
   }
 
   Future<void> _showFilterSheet() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: false,
-      builder: (context) => FilterSheet(
-        statusFilter: _statusFilter,
-        genreFilter: _genreFilter,
-        seriesFilter: _seriesFilter,
-        formatFilters: _formatFilters,
-        books: _books,
-        onStatusChanged: (s) {
-          _onFilterChanged(() => _statusFilter = s);
-        },
-        onGenreChanged: (g) => _onFilterChanged(() => _genreFilter = g),
-        onSeriesChanged: (s) => _onFilterChanged(() => _seriesFilter = s),
-        onFormatsChanged: (f) =>
-            _onFilterChanged(() => _formatFilters = Set.of(f)),
-        onClearAll: () => _onFilterChanged(() {
-          _statusFilter = ReadingStatus.all;
-          _genreFilter = null;
-          _seriesFilter = null;
-          _formatFilters = {};
-        }),
-      ),
-    );
+    if (_filterSheetOpen) return;
+    setState(() => _filterSheetOpen = true);
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: false,
+        builder: (context) => FilterSheet(
+          statusFilter: _statusFilter,
+          genreFilter: _genreFilter,
+          seriesFilter: _seriesFilter,
+          formatFilters: _formatFilters,
+          books: _books,
+          onStatusChanged: (s) {
+            _onFilterChanged(() => _statusFilter = s);
+          },
+          onGenreChanged: (g) => _onFilterChanged(() => _genreFilter = g),
+          onSeriesChanged: (s) => _onFilterChanged(() => _seriesFilter = s),
+          onFormatsChanged: (f) =>
+              _onFilterChanged(() => _formatFilters = Set.of(f)),
+          onClearAll: () => _onFilterChanged(() {
+            _statusFilter = ReadingStatus.all;
+            _genreFilter = null;
+            _seriesFilter = null;
+            _formatFilters = {};
+          }),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _filterSheetOpen = false);
+    }
   }
 
   void _onFilterChanged(VoidCallback change) {
@@ -416,6 +430,8 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                     alignment: Alignment.centerRight,
                     child: LibraryControlGroup(
                       sortKey: _sortChipKey,
+                      sortOpen: _sortMenuOpen,
+                      filterOpen: _filterSheetOpen,
                       sortLabel: _sortLabelFor(_sort),
                       sortIcon: _descending
                           ? Icons.arrow_downward_rounded

@@ -166,6 +166,8 @@ class _LibraryScreenState extends State<LibraryScreen>
   /// Anchor for the sort popup. The chip owns the key so the popup can line up
   /// with its top-right corner.
   final GlobalKey _sortChipKey = GlobalKey();
+  bool _sortMenuOpen = false;
+  bool _filterSheetOpen = false;
   late LayoutMode _layout;
   LibraryTab _tab = LibraryTab.books;
 
@@ -422,28 +424,34 @@ class _LibraryScreenState extends State<LibraryScreen>
   /// Picking a field closes the popup. Toggling the order applies at once and
   /// keeps the popup open, so the user can try both directions.
   Future<void> _showSortMenu() async {
-    await showSortPopup<SortMode>(
-      context: context,
-      anchorKey: _sortChipKey,
-      selected: _sort,
-      descending: _descending,
-      options: [
-        for (final mode in SortMode.values)
-          SortOption(
-            value: mode,
-            label: _sortLabelFor(mode),
-            icon: _sortIconFor(mode),
-          ),
-      ],
-      onSelected: (mode) {
-        setState(() => _sort = mode);
-        _saveFilters();
-      },
-      onDescendingChanged: (descending) {
-        setState(() => _descending = descending);
-        _saveFilters();
-      },
-    );
+    if (_sortMenuOpen) return;
+    setState(() => _sortMenuOpen = true);
+    try {
+      await showSortPopup<SortMode>(
+        context: context,
+        anchorKey: _sortChipKey,
+        selected: _sort,
+        descending: _descending,
+        options: [
+          for (final mode in SortMode.values)
+            SortOption(
+              value: mode,
+              label: _sortLabelFor(mode),
+              icon: _sortIconFor(mode),
+            ),
+        ],
+        onSelected: (mode) {
+          setState(() => _sort = mode);
+          _saveFilters();
+        },
+        onDescendingChanged: (descending) {
+          setState(() => _descending = descending);
+          _saveFilters();
+        },
+      );
+    } finally {
+      if (mounted) setState(() => _sortMenuOpen = false);
+    }
   }
 
   int get _activeFilterCount {
@@ -455,61 +463,67 @@ class _LibraryScreenState extends State<LibraryScreen>
   }
 
   Future<void> _showFilterSheet(BuildContext context) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: false,
-      builder: (context) => FilterSheet(
-        statusFilter: _statusFilter == _ReadingStatus.all
-            ? ReadingStatus.all
-            : _statusFilter == _ReadingStatus.reading
-            ? ReadingStatus.reading
-            : _statusFilter == _ReadingStatus.finished
-            ? ReadingStatus.finished
-            : ReadingStatus.new_,
-        genreFilter: _genreFilter,
-        seriesFilter: _seriesFilter,
-        formatFilters: _formatFilters,
-        books: widget.library.activeBooks,
-        onStatusChanged: (s) {
-          if (_selection.isSelecting) _selection.clear();
-          setState(() {
-            _statusFilter = switch (s) {
-              ReadingStatus.all => _ReadingStatus.all,
-              ReadingStatus.reading => _ReadingStatus.reading,
-              ReadingStatus.finished => _ReadingStatus.finished,
-              ReadingStatus.new_ => _ReadingStatus.new_,
-            };
-          });
-          _saveFilters();
-        },
-        onGenreChanged: (g) {
-          if (_selection.isSelecting) _selection.clear();
-          setState(() => _genreFilter = g);
-          _saveFilters();
-        },
-        onSeriesChanged: (s) {
-          if (_selection.isSelecting) _selection.clear();
-          setState(() => _seriesFilter = s);
-          _saveFilters();
-        },
-        onFormatsChanged: (f) {
-          if (_selection.isSelecting) _selection.clear();
-          setState(() => _formatFilters = Set.of(f));
-          _saveFilters();
-        },
-        onClearAll: () {
-          if (_selection.isSelecting) _selection.clear();
-          setState(() {
-            _statusFilter = _ReadingStatus.all;
-            _genreFilter = null;
-            _seriesFilter = null;
-            _formatFilters = {};
-          });
-          _saveFilters();
-        },
-      ),
-    );
+    if (_filterSheetOpen) return;
+    setState(() => _filterSheetOpen = true);
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: false,
+        builder: (context) => FilterSheet(
+          statusFilter: _statusFilter == _ReadingStatus.all
+              ? ReadingStatus.all
+              : _statusFilter == _ReadingStatus.reading
+              ? ReadingStatus.reading
+              : _statusFilter == _ReadingStatus.finished
+              ? ReadingStatus.finished
+              : ReadingStatus.new_,
+          genreFilter: _genreFilter,
+          seriesFilter: _seriesFilter,
+          formatFilters: _formatFilters,
+          books: widget.library.activeBooks,
+          onStatusChanged: (s) {
+            if (_selection.isSelecting) _selection.clear();
+            setState(() {
+              _statusFilter = switch (s) {
+                ReadingStatus.all => _ReadingStatus.all,
+                ReadingStatus.reading => _ReadingStatus.reading,
+                ReadingStatus.finished => _ReadingStatus.finished,
+                ReadingStatus.new_ => _ReadingStatus.new_,
+              };
+            });
+            _saveFilters();
+          },
+          onGenreChanged: (g) {
+            if (_selection.isSelecting) _selection.clear();
+            setState(() => _genreFilter = g);
+            _saveFilters();
+          },
+          onSeriesChanged: (s) {
+            if (_selection.isSelecting) _selection.clear();
+            setState(() => _seriesFilter = s);
+            _saveFilters();
+          },
+          onFormatsChanged: (f) {
+            if (_selection.isSelecting) _selection.clear();
+            setState(() => _formatFilters = Set.of(f));
+            _saveFilters();
+          },
+          onClearAll: () {
+            if (_selection.isSelecting) _selection.clear();
+            setState(() {
+              _statusFilter = _ReadingStatus.all;
+              _genreFilter = null;
+              _seriesFilter = null;
+              _formatFilters = {};
+            });
+            _saveFilters();
+          },
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _filterSheetOpen = false);
+    }
   }
 
   List<Book> get _visibleBooks {
@@ -2258,6 +2272,8 @@ class _LibraryScreenState extends State<LibraryScreen>
         sliver: SliverToBoxAdapter(
           child: LibraryControlGroup(
             sortKey: _sortChipKey,
+            sortOpen: _sortMenuOpen,
+            filterOpen: _filterSheetOpen,
             sortLabel: _sortLabel,
             sortIcon: _descending
                 ? Icons.arrow_downward_rounded
