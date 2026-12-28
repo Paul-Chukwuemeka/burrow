@@ -23,6 +23,7 @@ import '../theme/motion.dart';
 import '../utils/book_title.dart';
 import '../utils/date_format.dart';
 import '../utils/file_size.dart';
+import '../widgets/expressive_fab.dart';
 import '../widgets/book_card.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/book_grid.dart';
@@ -1530,10 +1531,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               child: Text(
                 'Add to collection',
                 textAlign: TextAlign.start,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
             ),
             if (collections.isEmpty)
@@ -1734,10 +1732,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                 child: Text(
                   'Add to collection',
                   textAlign: TextAlign.start,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                 ),
               ),
               if (collections.isEmpty)
@@ -2135,9 +2130,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                 ],
               ),
               floatingActionButton:
-                  !_selection.isSelecting &&
-                  !_selectionExiting &&
-                  !_searchOpen
+                  !_selection.isSelecting && !_selectionExiting && !_searchOpen
                   ? switch (_tab) {
                       LibraryTab.books => _buildFab(context),
                       LibraryTab.collections => _buildCollectionsFab(context),
@@ -3070,12 +3063,11 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   Widget _buildCollectionsFab(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return FloatingActionButton(
+    return ExpressiveFab(
       onPressed: _showCreateCollectionSheet,
       tooltip: 'Create collection',
       backgroundColor: scheme.primaryContainer,
       foregroundColor: scheme.onPrimaryContainer,
-      shape: RoundedRectangleBorder(borderRadius: Burrow.r(Burrow.shapeLg)),
       child: const Icon(Icons.add_rounded, size: 28),
     );
   }
@@ -3125,7 +3117,7 @@ class _LibraryScreenState extends State<LibraryScreen>
           tween: Tween<double>(begin: 0, end: _fabOpen ? 1 : 0),
           duration: motionDuration(context, const Duration(milliseconds: 300)),
           curve: Easing.emphasizedDecelerate,
-          builder: (context, t, _) => FloatingActionButton(
+          builder: (context, t, _) => ExpressiveFab(
             onPressed: _busy
                 ? null
                 : () => setState(() => _fabOpen = !_fabOpen),
@@ -3139,9 +3131,6 @@ class _LibraryScreenState extends State<LibraryScreen>
               scheme.onPrimaryContainer,
               scheme.onPrimary,
               t,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: Burrow.r(Burrow.shapeLg),
             ),
             child: AnimatedRotation(
               turns: _fabOpen ? 0.125 : 0,

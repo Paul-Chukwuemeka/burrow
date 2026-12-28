@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/library_enums.dart';
 import '../theme/motion.dart';
+import 'expressive_fab.dart';
 
 class BurrowHeader extends StatelessWidget {
   const BurrowHeader({
@@ -167,15 +168,13 @@ class FabMenuItem extends StatelessWidget {
       ),
       // An extended FAB keeps the icon and label in one obvious, accessible
       // action instead of pairing a detached label with a second icon button.
-      child: FloatingActionButton.extended(
+      child: ExpressiveFab.extended(
         heroTag: null,
         onPressed: onTap,
         icon: Icon(icon, size: 20),
         label: Text(label),
         backgroundColor: scheme.primaryContainer,
         foregroundColor: scheme.onPrimaryContainer,
-        extendedPadding: const EdgeInsetsDirectional.only(start: 18, end: 20),
-        shape: const StadiumBorder(),
       ),
     );
   }
