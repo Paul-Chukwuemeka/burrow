@@ -196,7 +196,6 @@ class _CollectionScreenState extends State<CollectionScreen> {
         SelectionAction(
           icon: Icons.close_rounded,
           tooltip: 'Cancel selection',
-          filled: true,
           onPressed: _selection.clear,
         ),
         SelectionAction(
@@ -207,7 +206,6 @@ class _CollectionScreenState extends State<CollectionScreen> {
         SelectionAction(
           icon: Icons.delete_outline_rounded,
           tooltip: 'Remove from collection',
-          filled: true,
           destructive: true,
           onPressed: () => _showRemoveSelectedSheet(_selectedBooks),
         ),

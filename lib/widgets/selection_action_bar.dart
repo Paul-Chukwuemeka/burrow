@@ -10,16 +10,12 @@ class SelectionAction {
     required this.icon,
     required this.tooltip,
     required this.onPressed,
-    this.filled = false,
     this.destructive = false,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback onPressed;
-
-  /// Draws a tonal filled circle behind the icon instead of a bare glyph.
-  final bool filled;
 
   /// Uses the error container colors for a destructive action.
   final bool destructive;
@@ -116,20 +112,11 @@ class SelectionActionBar extends StatelessWidget {
             foregroundColor: scheme.onErrorContainer,
           )
         : null;
-    if (action.filled || action.destructive) {
-      return IconButton.filledTonal(
-        icon: Icon(action.icon),
-        iconSize: iconSize,
-        tooltip: action.tooltip,
-        style: style,
-        onPressed: action.onPressed,
-        constraints: constraints,
-      );
-    }
-    return IconButton(
+    return IconButton.filledTonal(
       icon: Icon(action.icon),
       iconSize: iconSize,
       tooltip: action.tooltip,
+      style: style,
       onPressed: action.onPressed,
       constraints: constraints,
     );

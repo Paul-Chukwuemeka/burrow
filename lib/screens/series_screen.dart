@@ -187,7 +187,6 @@ class _SeriesScreenState extends State<SeriesScreen> {
         SelectionAction(
           icon: Icons.close_rounded,
           tooltip: 'Cancel selection',
-          filled: true,
           onPressed: _selection.clear,
         ),
         SelectionAction(
@@ -203,7 +202,6 @@ class _SeriesScreenState extends State<SeriesScreen> {
         SelectionAction(
           icon: Icons.delete_outline_rounded,
           tooltip: 'Delete',
-          filled: true,
           destructive: true,
           onPressed: () => _showRemoveBooksSheet(_selectedBooks),
         ),
