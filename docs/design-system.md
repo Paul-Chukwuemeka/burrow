@@ -116,7 +116,9 @@ resolve this through `ExpressiveButtons.shape` and `WidgetState.pressed` or
 `ExpressiveButtons.withPressMorph`, which also accepts an `active` flag.
 Custom surfaces use `PressMorphSurface` with its `active` flag, which animates
 shape with `ShapeBorder.lerp` over `MotionTokens.spatialFast` and keeps the
-full rectangular hit target even when the resting shape is a circle. `ExpressiveFab` wraps `RawMaterialButton` for regular and extended
+full rectangular hit target even when the resting shape is a circle. The press
+morph follows the pointer down until pointer up or cancel, so a tooltip or
+gesture takeover cannot drop it while the finger is still held down. `ExpressiveFab` wraps `RawMaterialButton` for regular and extended
 FABs and preserves the 56dp target, tooltip, Hero, and disabled semantics.
 Rest radii stay as documented above; connected segments and compound pills
 keep their group container and tighten only the pressed segment's clipped

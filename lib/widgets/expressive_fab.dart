@@ -58,11 +58,24 @@ class ExpressiveFab extends StatefulWidget {
 
 class _ExpressiveFabState extends State<ExpressiveFab> {
   bool _pressed = false;
+  final Set<int> _pointersDown = {};
 
   void _handleHighlight(bool value) {
     if (mounted && value != _pressed) {
       setState(() => _pressed = value);
     }
+  }
+
+  void _handlePointerDown(PointerDownEvent event) {
+    if (widget.onPressed == null || !mounted) return;
+    if (_pointersDown.add(event.pointer)) {
+      setState(() {});
+    }
+  }
+
+  void _handlePointerEnd(PointerEvent event) {
+    if (!_pointersDown.remove(event.pointer)) return;
+    if (mounted) setState(() {});
   }
 
   @override
@@ -71,10 +84,15 @@ class _ExpressiveFabState extends State<ExpressiveFab> {
     final scheme = theme.colorScheme;
     final fabTheme = theme.floatingActionButtonTheme;
     final background =
-        widget.backgroundColor ?? fabTheme.backgroundColor ?? scheme.primaryContainer;
+        widget.backgroundColor ??
+        fabTheme.backgroundColor ??
+        scheme.primaryContainer;
     final foreground =
-        widget.foregroundColor ?? fabTheme.foregroundColor ?? scheme.onPrimaryContainer;
-    final shape = _pressed
+        widget.foregroundColor ??
+        fabTheme.foregroundColor ??
+        scheme.onPrimaryContainer;
+    final held = _pressed || _pointersDown.isNotEmpty;
+    final shape = held
         ? ExpressiveButtons.pressedShapeFor(ExpressiveButtons.restShape)
         : ExpressiveButtons.restShape;
     final labelStyle = (theme.textTheme.labelLarge ?? const TextStyle())
@@ -91,26 +109,32 @@ class _ExpressiveFabState extends State<ExpressiveFab> {
           )
         : widget.child;
 
-    Widget result = RawMaterialButton(
-      onPressed: widget.onPressed,
-      onHighlightChanged: _handleHighlight,
-      elevation: widget.elevation,
-      focusElevation: widget.elevation,
-      hoverElevation: widget.elevation + 2,
-      highlightElevation: widget.elevation,
-      disabledElevation: widget.elevation,
-      constraints: widget.isExtended
-          ? const BoxConstraints.tightFor(height: 56)
-          : const BoxConstraints.tightFor(width: 56, height: 56),
-      padding: widget.isExtended
-          ? const EdgeInsetsDirectional.only(start: 18, end: 20)
-          : EdgeInsets.zero,
-      fillColor: background,
-      textStyle: labelStyle,
-      shape: shape,
-      animationDuration: motionDuration(context, MotionTokens.spatialFast),
-      clipBehavior: Clip.antiAlias,
-      child: child,
+    Widget result = Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: _handlePointerDown,
+      onPointerUp: _handlePointerEnd,
+      onPointerCancel: _handlePointerEnd,
+      child: RawMaterialButton(
+        onPressed: widget.onPressed,
+        onHighlightChanged: _handleHighlight,
+        elevation: widget.elevation,
+        focusElevation: widget.elevation,
+        hoverElevation: widget.elevation + 2,
+        highlightElevation: widget.elevation,
+        disabledElevation: widget.elevation,
+        constraints: widget.isExtended
+            ? const BoxConstraints.tightFor(height: 56)
+            : const BoxConstraints.tightFor(width: 56, height: 56),
+        padding: widget.isExtended
+            ? const EdgeInsetsDirectional.only(start: 18, end: 20)
+            : EdgeInsets.zero,
+        fillColor: background,
+        textStyle: labelStyle,
+        shape: shape,
+        animationDuration: motionDuration(context, MotionTokens.spatialFast),
+        clipBehavior: Clip.antiAlias,
+        child: child,
+      ),
     );
 
     if (widget.tooltip != null) {
