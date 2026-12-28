@@ -65,6 +65,7 @@ import '../widgets/reader_chapter_progress.dart';
 import '../widgets/reader_circle_button.dart';
 import '../widgets/reader_glass_band.dart';
 import '../widgets/m3_loading_indicator.dart';
+import '../widgets/press_morph.dart';
 import '../widgets/progressive_blur.dart';
 import '../widgets/scrubber_geometry.dart';
 import '../widgets/selection_toolbar.dart' show SelectionToolbarAnchor;
@@ -2140,54 +2141,49 @@ class ReaderScreenState extends State<ReaderScreen>
         ? 'Page ${result.chapter}: $snippet'
         : 'Chapter ${result.chapter + 1}'
               '${page == null ? '' : ', page $page'}: $snippet';
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(20),
-    );
     return Semantics(
       button: true,
       label: semanticsLabel,
       excludeSemantics: true,
-      child: Material(
+      child: PressMorphSurface(
+        onTap: () {
+          _jumpToResult(index);
+          // Keep the matches so the page can highlight them after the
+          // overlay closes.
+          _searchCtrl.dismissSearch();
+        },
         color: isCurrent
             ? scheme.secondaryContainer
             : scheme.surfaceContainerLow,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          customBorder: shape,
-          onTap: () {
-            _jumpToResult(index);
-            // Keep the matches so the page can highlight them after the
-            // overlay closes.
-            _searchCtrl.dismissSearch();
-          },
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    location,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: theme.muted,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
+        restShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        builder: (context, shape, pressed) => ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  location,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: theme.muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                   ),
-                  const SizedBox(height: 4),
-                  Text.rich(
-                    TextSpan(
-                      children: _snippetSpans(snippet, query, base, match),
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                Text.rich(
+                  TextSpan(
+                    children: _snippetSpans(snippet, query, base, match),
                   ),
-                ],
-              ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
             ),
           ),
         ),

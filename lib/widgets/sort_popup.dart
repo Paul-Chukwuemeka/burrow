@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/motion.dart';
+import 'press_morph.dart';
 import 'scallop_badge.dart';
 
 /// One row in the sort popup.
@@ -224,66 +225,55 @@ class _OrderCard extends StatelessWidget {
       toggled: descending,
       label: 'Order, $label',
       excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
+      child: PressMorphSurface(
+        onTap: onTap,
+        color: scheme.secondaryContainer,
+        restShape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(22),
-          child: Ink(
-            decoration: BoxDecoration(
-              color: scheme.secondaryContainer,
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: SizedBox(
-              height: 64,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  children: [
-                    ScallopBadge(
-                      color: scheme.secondary.withValues(alpha: 0.30),
-                      child: AnimatedRotation(
-                        turns: descending ? 0 : 0.5,
-                        duration: motionDuration(
-                          context,
-                          MotionTokens.standard,
-                        ),
-                        curve: MotionTokens.effectsCurve,
-                        child: Icon(
-                          Icons.arrow_downward_rounded,
-                          size: 20,
-                          color: foreground,
-                        ),
-                      ),
+        ),
+        builder: (context, shape, pressed) => SizedBox(
+          height: 64,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                ScallopBadge(
+                  color: scheme.secondary.withValues(alpha: 0.30),
+                  child: AnimatedRotation(
+                    turns: descending ? 0 : 0.5,
+                    duration: motionDuration(context, MotionTokens.standard),
+                    curve: MotionTokens.effectsCurve,
+                    child: Icon(
+                      Icons.arrow_downward_rounded,
+                      size: 20,
+                      color: foreground,
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Order',
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(
-                                  color: foreground.withValues(alpha: 0.70),
-                                  fontWeight: FontWeight.w400,
-                                ),
-                          ),
-                          Text(
-                            label,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(
-                                  color: foreground,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Order',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: foreground.withValues(alpha: 0.70),
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                      Text(
+                        label,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: foreground,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -316,73 +306,68 @@ class _SortOptionCard<T> extends StatelessWidget {
       selected: selected,
       label: option.label,
       excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
+      child: PressMorphSurface(
+        onTap: onTap,
+        restShape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          child: AnimatedContainer(
-            duration: motionDuration(
-              context,
-              const Duration(milliseconds: 150),
-            ),
-            curve: MotionTokens.effectsCurve,
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              color: selected
-                  ? scheme.secondaryContainer
-                  : scheme.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  option.icon,
-                  size: 18,
-                  color: selected
-                      ? scheme.onSecondaryContainer
-                      : scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    option.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: foreground,
-                      fontWeight: FontWeight.w500,
-                    ),
+        ),
+        builder: (context, shape, pressed) => AnimatedContainer(
+          duration: motionDuration(context, const Duration(milliseconds: 150)),
+          curve: MotionTokens.effectsCurve,
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: selected
+                ? scheme.secondaryContainer
+                : scheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                option.icon,
+                size: 18,
+                color: selected
+                    ? scheme.onSecondaryContainer
+                    : scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  option.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: foreground,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-                IgnorePointer(
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: FittedBox(
-                      fit: BoxFit.contain,
-                      child: RadioTheme(
-                        data: RadioThemeData(
-                          fillColor: WidgetStateProperty.resolveWith((states) {
-                            if (states.contains(WidgetState.selected)) {
-                              return scheme.onSecondaryContainer;
-                            }
-                            return scheme.onSurfaceVariant;
-                          }),
-                        ),
-                        child: Radio<T>(
-                          value: option.value,
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                          visualDensity: VisualDensity.compact,
-                        ),
+              ),
+              IgnorePointer(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: FittedBox(
+                    fit: BoxFit.contain,
+                    child: RadioTheme(
+                      data: RadioThemeData(
+                        fillColor: WidgetStateProperty.resolveWith((states) {
+                          if (states.contains(WidgetState.selected)) {
+                            return scheme.onSecondaryContainer;
+                          }
+                          return scheme.onSurfaceVariant;
+                        }),
+                      ),
+                      child: Radio<T>(
+                        value: option.value,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
                       ),
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

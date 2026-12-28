@@ -8,6 +8,7 @@ import '../services/read_aloud_platform.dart';
 import '../theme/burrow_tokens.dart';
 import '../theme/motion.dart';
 import '../utils/read_aloud_voices.dart';
+import 'press_morph.dart';
 import 'scallop_badge.dart';
 
 /// Opens a centred sort-style popup.
@@ -316,62 +317,54 @@ class _EngineCard extends StatelessWidget {
       toggled: engine == ReadAloudEngineKind.neural,
       label: 'Engine, $label',
       excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
+      child: PressMorphSurface(
+        onTap: onTap,
+        color: scheme.secondaryContainer,
+        restShape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(22),
-          child: Ink(
-            decoration: BoxDecoration(
-              color: scheme.secondaryContainer,
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: SizedBox(
-              height: 64,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  children: [
-                    AnimatedScallopBadge(
-                      key: const Key('read-aloud-badge'),
-                      color: scheme.secondary.withValues(alpha: 0.30),
-                      active: engine == ReadAloudEngineKind.neural,
-                      child: Icon(
-                        engine == ReadAloudEngineKind.system
-                            ? Icons.equalizer_rounded
-                            : Icons.graphic_eq_rounded,
-                        size: 20,
-                        color: foreground,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Engine',
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(
-                                  color: foreground.withValues(alpha: 0.70),
-                                  fontWeight: FontWeight.w400,
-                                ),
-                          ),
-                          Text(
-                            label,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(
-                                  color: foreground,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+        ),
+        builder: (context, shape, pressed) => SizedBox(
+          height: 64,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                AnimatedScallopBadge(
+                  key: const Key('read-aloud-badge'),
+                  color: scheme.secondary.withValues(alpha: 0.30),
+                  active: engine == ReadAloudEngineKind.neural,
+                  child: Icon(
+                    engine == ReadAloudEngineKind.system
+                        ? Icons.equalizer_rounded
+                        : Icons.graphic_eq_rounded,
+                    size: 20,
+                    color: foreground,
+                  ),
                 ),
-              ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Engine',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: foreground.withValues(alpha: 0.70),
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                      Text(
+                        label,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: foreground,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -412,77 +405,73 @@ class _OptionCard<T> extends StatelessWidget {
       selected: selected,
       label: label,
       excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
+      child: PressMorphSurface(
+        onTap: onTap,
+        restShape: RoundedRectangleBorder(
           borderRadius: Burrow.r(Burrow.shapeSm),
-          child: AnimatedContainer(
-            duration: motionDuration(
-              context,
-              const Duration(milliseconds: 150),
-            ),
-            curve: MotionTokens.effectsCurve,
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: selected
-                  ? scheme.secondaryContainer
-                  : scheme.surfaceContainerLowest,
-              borderRadius: Burrow.r(Burrow.shapeSm),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  icon,
-                  size: 18,
-                  color: selected
-                      ? scheme.onSecondaryContainer
-                      : scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: foreground,
-                      fontWeight: FontWeight.w500,
-                    ),
+        ),
+        builder: (context, shape, pressed) => AnimatedContainer(
+          duration: motionDuration(context, const Duration(milliseconds: 150)),
+          curve: MotionTokens.effectsCurve,
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: selected
+                ? scheme.secondaryContainer
+                : scheme.surfaceContainerLowest,
+            borderRadius: Burrow.r(Burrow.shapeSm),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                icon,
+                size: 18,
+                color: selected
+                    ? scheme.onSecondaryContainer
+                    : scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: foreground,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-                IgnorePointer(
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: showSelection
-                        ? FittedBox(
-                            fit: BoxFit.contain,
-                            child: RadioTheme(
-                              data: RadioThemeData(
-                                fillColor: WidgetStateProperty.resolveWith((
-                                  states,
-                                ) {
-                                  if (states.contains(WidgetState.selected)) {
-                                    return scheme.onSecondaryContainer;
-                                  }
-                                  return scheme.onSurfaceVariant;
-                                }),
-                              ),
-                              child: Radio<T>(
-                                value: value,
-                                materialTapTargetSize:
-                                    MaterialTapTargetSize.shrinkWrap,
-                                visualDensity: VisualDensity.compact,
-                              ),
+              ),
+              IgnorePointer(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: showSelection
+                      ? FittedBox(
+                          fit: BoxFit.contain,
+                          child: RadioTheme(
+                            data: RadioThemeData(
+                              fillColor: WidgetStateProperty.resolveWith((
+                                states,
+                              ) {
+                                if (states.contains(WidgetState.selected)) {
+                                  return scheme.onSecondaryContainer;
+                                }
+                                return scheme.onSurfaceVariant;
+                              }),
                             ),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
+                            child: Radio<T>(
+                              value: value,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
