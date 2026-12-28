@@ -342,6 +342,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
+          titleSpacing: 0,
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

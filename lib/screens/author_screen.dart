@@ -499,7 +499,7 @@ class _AuthorScreenState extends State<AuthorScreen> {
         if (!didPop && _selection.isSelecting) _selection.clear();
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(widget.author)),
+        appBar: AppBar(titleSpacing: 0, title: Text(widget.author)),
         body: Column(
           children: [
             // Chips sit below the title so a long author name gets the full

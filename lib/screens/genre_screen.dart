@@ -499,7 +499,7 @@ class _GenreScreenState extends State<GenreScreen> {
         if (!didPop && _selection.isSelecting) _selection.clear();
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(widget.genre)),
+        appBar: AppBar(titleSpacing: 0, title: Text(widget.genre)),
         body: Column(
           children: [
             // Chips sit below the title so a long genre name gets the full

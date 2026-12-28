@@ -509,7 +509,7 @@ class _SmartGroupScreenState extends State<SmartGroupScreen> {
         if (!didPop && _selection.isSelecting) _selection.clear();
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(widget.title)),
+        appBar: AppBar(titleSpacing: 0, title: Text(widget.title)),
         body: Column(
           children: [
             // Chips sit below the title so a long group name gets the full
