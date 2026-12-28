@@ -6,15 +6,13 @@ import '../controllers/book_selection.dart';
 import '../models/book.dart';
 import '../models/library_enums.dart';
 import '../services/library_service.dart';
-import '../theme/breakpoints.dart';
 import '../theme/burrow_tokens.dart';
-import '../theme/motion.dart';
-import '../theme/touch_target.dart';
 import '../utils/book_title.dart';
 import '../widgets/book_card.dart';
 import '../widgets/library_control_button.dart';
 import '../widgets/library_filter_widgets.dart';
 import '../widgets/library_state_widgets.dart';
+import '../widgets/selection_action_bar.dart';
 import '../widgets/sort_popup.dart';
 import '../widgets/toast.dart';
 import 'reader_screen.dart';
@@ -365,73 +363,33 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
 
   /// Floating action button group shown while books are selected, matching
   /// the main library's selection toolbar.
-  Widget _selectionToolbar() {
-    final scheme = Theme.of(context).colorScheme;
-    final sizeClass = windowSizeClass(context);
-    final actionSize = selectionActionSize(sizeClass);
-    final actionIconSize = selectionActionIconSize(sizeClass);
-    final actionGap = selectionActionGap(sizeClass);
-    final actionConstraints = BoxConstraints(
-      minWidth: actionSize,
-      minHeight: actionSize,
-    );
+  Widget _selectionBar() {
     final visible = _visibleBooks;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      child: SafeArea(
-        top: false,
-        child: Center(
-          heightFactor: 1,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Semantics(
-              container: true,
-              label: 'Selection actions',
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton.filledTonal(
-                    icon: const Icon(Icons.close_rounded),
-                    iconSize: actionIconSize,
-                    tooltip: 'Cancel selection',
-                    onPressed: _selection.clear,
-                    constraints: actionConstraints,
-                  ),
-                  SizedBox(width: actionGap),
-                  IconButton(
-                    icon: const Icon(Icons.select_all_rounded),
-                    iconSize: actionIconSize,
-                    tooltip: 'Select all',
-                    onPressed: () =>
-                        _selection.selectAll(visible.map((b) => b.id)),
-                    constraints: actionConstraints,
-                  ),
-                  SizedBox(width: actionGap),
-                  IconButton(
-                    icon: const Icon(Icons.restore_rounded),
-                    iconSize: actionIconSize,
-                    tooltip: 'Restore',
-                    onPressed: () => _restore(_selection.selectedIds),
-                    constraints: actionConstraints,
-                  ),
-                  SizedBox(width: actionGap),
-                  IconButton(
-                    icon: const Icon(Icons.delete_outline_rounded),
-                    iconSize: actionIconSize,
-                    tooltip: 'Delete permanently',
-                    style: IconButton.styleFrom(
-                      backgroundColor: scheme.errorContainer,
-                      foregroundColor: scheme.onErrorContainer,
-                    ),
-                    onPressed: () => _delete(_selection.selectedIds),
-                    constraints: actionConstraints,
-                  ),
-                ],
-              ),
-            ),
-          ),
+    return SelectionActionBar(
+      visible: _selection.isSelecting,
+      actions: [
+        SelectionAction(
+          icon: Icons.close_rounded,
+          tooltip: 'Cancel selection',
+          onPressed: _selection.clear,
         ),
-      ),
+        SelectionAction(
+          icon: Icons.select_all_rounded,
+          tooltip: 'Select all',
+          onPressed: () => _selection.selectAll(visible.map((b) => b.id)),
+        ),
+        SelectionAction(
+          icon: Icons.restore_rounded,
+          tooltip: 'Restore',
+          onPressed: () => _restore(_selection.selectedIds),
+        ),
+        SelectionAction(
+          icon: Icons.delete_outline_rounded,
+          tooltip: 'Delete permanently',
+          destructive: true,
+          onPressed: () => _delete(_selection.selectedIds),
+        ),
+      ],
     );
   }
 
@@ -507,31 +465,7 @@ class _ArchiveScreenState extends State<ArchiveScreen> {
                 ),
               ],
             ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: AnimatedSwitcher(
-              duration: motionDuration(context, MotionTokens.emphasized),
-              switchInCurve: MotionTokens.spatialCurve,
-              switchOutCurve: MotionTokens.spatialCurve,
-              transitionBuilder: (child, animation) => SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0, 1),
-                  end: Offset.zero,
-                ).animate(animation),
-                child: FadeTransition(opacity: animation, child: child),
-              ),
-              child: _selection.isSelecting
-                  ? KeyedSubtree(
-                      key: const ValueKey('selection-toolbar'),
-                      child: _selectionToolbar(),
-                    )
-                  : const SizedBox.shrink(
-                      key: ValueKey('selection-toolbar-hidden'),
-                    ),
-            ),
-          ),
+          _selectionBar(),
         ],
       ),
     );
