@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 
 import '../models/highlight_palette.dart';
 import '../models/reader_settings.dart';
+import '../theme/expressive_buttons.dart';
+import '../theme/motion.dart';
+import 'press_morph.dart';
 
 /// One action in the selection toolbar's labelled action row or overflow menu.
 ///
@@ -391,16 +394,21 @@ class _SwatchButton extends StatelessWidget {
       child: SizedBox(
         width: 48,
         height: 48,
-        child: InkResponse(
+        child: PressMorphSurface(
           onTap: onTap,
-          radius: 24,
-          child: Center(
-            child: Container(
+          color: Colors.transparent,
+          restShape: const CircleBorder(),
+          builder: (context, shape, pressed) => Center(
+            child: AnimatedContainer(
+              duration: motionDuration(context, MotionTokens.spatialFast),
+              curve: Curves.fastOutSlowIn,
               width: 32,
               height: 32,
               decoration: BoxDecoration(
                 color: fill,
-                shape: BoxShape.circle,
+                borderRadius: BorderRadius.circular(
+                  pressed ? ExpressiveButtons.pressedRadius : 16,
+                ),
                 border: Border.all(
                   color: selected ? scheme.onSurface : scheme.outlineVariant,
                   width: selected ? 2 : 1,
@@ -433,16 +441,21 @@ class _UnderlineButton extends StatelessWidget {
       child: SizedBox(
         width: 48,
         height: 48,
-        child: InkResponse(
+        child: PressMorphSurface(
           onTap: onTap,
-          radius: 24,
-          child: Center(
-            child: Container(
+          color: Colors.transparent,
+          restShape: const CircleBorder(),
+          builder: (context, shape, pressed) => Center(
+            child: AnimatedContainer(
+              duration: motionDuration(context, MotionTokens.spatialFast),
+              curve: Curves.fastOutSlowIn,
               width: 32,
               height: 32,
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerHighest,
-                shape: BoxShape.circle,
+                borderRadius: BorderRadius.circular(
+                  pressed ? ExpressiveButtons.pressedRadius : 16,
+                ),
                 border: Border.all(
                   color: selected ? scheme.onSurface : scheme.outlineVariant,
                   width: selected ? 2 : 1,
@@ -475,10 +488,10 @@ class _RemoveHighlightButton extends StatelessWidget {
       child: SizedBox(
         width: 48,
         height: 48,
-        child: InkResponse(
+        child: PressMorphSurface(
           onTap: onTap,
-          radius: 24,
-          child: Center(
+          restShape: const CircleBorder(),
+          builder: (context, shape, pressed) => Center(
             child: Icon(
               Icons.highlight_off_rounded,
               size: 22,
@@ -521,10 +534,12 @@ class _ActionButton extends StatelessWidget {
       child: SizedBox(
         width: width,
         height: height,
-        child: InkWell(
+        child: PressMorphSurface(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Column(
+          restShape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          builder: (context, shape, pressed) => Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(

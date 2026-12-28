@@ -611,15 +611,12 @@ class _GlassIconButton extends StatelessWidget {
       child: SizedBox(
         width: 44,
         height: 44,
-        child: Material(
+        child: PressMorphSurface(
+          onTap: onTap,
           color: scheme.surfaceContainerHighest.withValues(alpha: 0.75),
-          shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            customBorder: const CircleBorder(),
-            child: Icon(icon, size: 20, color: scheme.onSurface),
-          ),
+          restShape: const CircleBorder(),
+          builder: (context, shape, pressed) =>
+              Icon(icon, size: 20, color: scheme.onSurface),
         ),
       ),
     );

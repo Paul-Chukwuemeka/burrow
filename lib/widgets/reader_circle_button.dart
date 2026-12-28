@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../theme/motion.dart';
 import '../theme/touch_target.dart';
+import 'press_morph.dart';
 
 /// A 48x48 icon button whose shape morphs from a circle to a squircle while
 /// pressed.
@@ -46,12 +46,6 @@ class ReaderCircleButton extends StatefulWidget {
 }
 
 class _ReaderCircleButtonState extends State<ReaderCircleButton> {
-  static const Duration _pressDuration = Duration(milliseconds: 150);
-  static const double _restRadius = 24;
-  static const double _pressedRadius = 16;
-
-  bool _pressed = false;
-
   Color _background(ColorScheme scheme) {
     if (widget.flat) return Colors.transparent;
     if (widget.onPressed == null) {
@@ -83,7 +77,9 @@ class _ReaderCircleButtonState extends State<ReaderCircleButton> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final duration = motionDuration(context, _pressDuration);
+    final side = widget.flat
+        ? BorderSide.none
+        : BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5));
     return Semantics(
       button: true,
       enabled: widget.onPressed != null,
@@ -95,42 +91,16 @@ class _ReaderCircleButtonState extends State<ReaderCircleButton> {
         child: SizedBox(
           width: kMinTouchTarget,
           height: kMinTouchTarget,
-          child: TweenAnimationBuilder<double>(
-            tween: Tween<double>(end: _pressed ? _pressedRadius : _restRadius),
-            duration: duration,
-            curve: Curves.easeOut,
-            builder: (context, radius, child) {
-              final side = widget.flat
-                  ? BorderSide.none
-                  : BorderSide(
-                      color: scheme.outlineVariant.withValues(alpha: 0.5),
-                    );
-              final shape = radius >= _restRadius - 0.1
-                  ? CircleBorder(side: side)
-                  : RoundedSuperellipseBorder(
-                      borderRadius: BorderRadius.circular(radius),
-                      side: side,
-                    );
-              return Material(
-                color: _background(scheme),
-                shape: shape,
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  customBorder: shape,
-                  onTap: widget.onPressed,
-                  onHighlightChanged: (value) {
-                    if (_pressed == value) return;
-                    setState(() => _pressed = value);
-                  },
-                  child: Center(
-                    child: IconTheme.merge(
-                      data: IconThemeData(color: _foreground(scheme)),
-                      child: widget.icon,
-                    ),
-                  ),
-                ),
-              );
-            },
+          child: PressMorphSurface(
+            onTap: widget.onPressed,
+            color: _background(scheme),
+            restShape: CircleBorder(side: side),
+            builder: (context, shape, pressed) => Center(
+              child: IconTheme.merge(
+                data: IconThemeData(color: _foreground(scheme)),
+                child: widget.icon,
+              ),
+            ),
           ),
         ),
       ),

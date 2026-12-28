@@ -7,7 +7,7 @@ import '../models/book.dart';
 import '../models/reader_settings.dart';
 import '../services/brightness_controller.dart';
 import '../theme/touch_target.dart';
-import '../theme/motion.dart';
+import 'press_morph.dart';
 import '../utils/scrubber_haptics.dart';
 
 /// Bottom sheet for reading preferences. Mutates the passed [settings] object
@@ -821,7 +821,7 @@ class _AutoChip extends StatelessWidget {
   }
 }
 
-class _ThemeSwatch extends StatefulWidget {
+class _ThemeSwatch extends StatelessWidget {
   const _ThemeSwatch({
     required this.mode,
     required this.selected,
@@ -833,22 +833,18 @@ class _ThemeSwatch extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<_ThemeSwatch> createState() => _ThemeSwatchState();
-}
-
-class _ThemeSwatchState extends State<_ThemeSwatch> {
-  bool _pressed = false;
-
-  @override
   Widget build(BuildContext context) {
-    final colors = ReaderTheme.byMode(widget.mode);
-    final label = _themeLabel(widget.mode);
-    final duration = motionDuration(context, const Duration(milliseconds: 150));
+    final colors = ReaderTheme.byMode(mode);
+    final label = _themeLabel(mode);
+    final side = BorderSide(
+      color: selected ? colors.accent : colors.muted,
+      width: selected ? 3 : 1.5,
+    );
     return Semantics(
       button: true,
-      selected: widget.selected,
+      selected: selected,
       label: '$label theme',
-      onTap: widget.onTap,
+      onTap: onTap,
       excludeSemantics: true,
       child: Tooltip(
         message: label,
@@ -856,45 +852,14 @@ class _ThemeSwatchState extends State<_ThemeSwatch> {
         child: SizedBox(
           width: kMinTouchTarget,
           height: kMinTouchTarget,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: widget.onTap,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(
-                end: widget.selected || _pressed ? 16 : kMinTouchTarget / 2,
-              ),
-              duration: duration,
-              curve: Curves.easeOut,
-              builder: (context, radius, _) {
-                final side = BorderSide(
-                  color: widget.selected ? colors.accent : colors.muted,
-                  width: widget.selected ? 3 : 1.5,
-                );
-                final shape = radius >= kMinTouchTarget / 2 - 0.1
-                    ? CircleBorder(side: side)
-                    : RoundedSuperellipseBorder(
-                        borderRadius: BorderRadius.circular(radius),
-                        side: side,
-                      );
-                return Material(
-                  color: colors.background,
-                  shape: shape,
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    customBorder: shape,
-                    onTap: widget.onTap,
-                    onHighlightChanged: (value) {
-                      if (_pressed == value) return;
-                      setState(() => _pressed = value);
-                    },
-                    child: Center(
-                      child: widget.selected
-                          ? Icon(Icons.check, size: 20, color: colors.accent)
-                          : _themeIcon(widget.mode, colors),
-                    ),
-                  ),
-                );
-              },
+          child: PressMorphSurface(
+            onTap: onTap,
+            color: colors.background,
+            restShape: CircleBorder(side: side),
+            builder: (context, shape, pressed) => Center(
+              child: selected
+                  ? Icon(Icons.check, size: 20, color: colors.accent)
+                  : _themeIcon(mode, colors),
             ),
           ),
         ),
