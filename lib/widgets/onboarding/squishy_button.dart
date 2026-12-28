@@ -69,34 +69,34 @@ Widget buildCta(
   const minSize = Size.fromHeight(ExpressiveButtons.mediumHeight);
   final palette = OnboardingPalette.of(context);
 
-  final style = switch (variant) {
-    CtaVariant.filled => FilledButton.styleFrom(
-      minimumSize: minSize,
-      backgroundColor: palette.filledCta,
-      foregroundColor: palette.filledCtaInk,
-      shape: const StadiumBorder(),
-      textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-    ),
-    CtaVariant.outlined => OutlinedButton.styleFrom(
-      minimumSize: minSize,
-      foregroundColor: palette.panelInk,
-      side: BorderSide(color: palette.panelInk.withValues(alpha: 0.5)),
-      shape: const StadiumBorder(),
-      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-    ),
-    CtaVariant.text => TextButton.styleFrom(
-      minimumSize: const Size.fromHeight(ExpressiveButtons.smallHeight),
-      foregroundColor: palette.textCta,
-      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-    ),
-    CtaVariant.disabled => FilledButton.styleFrom(
-      minimumSize: minSize,
-      shape: const StadiumBorder(),
-      disabledBackgroundColor: palette.disabledCta,
-      disabledForegroundColor: palette.disabledCtaInk,
-      textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-    ),
-  };
+  final style = ExpressiveButtons.withPressMorph(
+    context,
+    switch (variant) {
+      CtaVariant.filled => FilledButton.styleFrom(
+        minimumSize: minSize,
+        backgroundColor: palette.filledCta,
+        foregroundColor: palette.filledCtaInk,
+        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      ),
+      CtaVariant.outlined => OutlinedButton.styleFrom(
+        minimumSize: minSize,
+        foregroundColor: palette.panelInk,
+        side: BorderSide(color: palette.panelInk.withValues(alpha: 0.5)),
+        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      ),
+      CtaVariant.text => TextButton.styleFrom(
+        minimumSize: const Size.fromHeight(ExpressiveButtons.smallHeight),
+        foregroundColor: palette.textCta,
+        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      ),
+      CtaVariant.disabled => FilledButton.styleFrom(
+        minimumSize: minSize,
+        disabledBackgroundColor: palette.disabledCta,
+        disabledForegroundColor: palette.disabledCtaInk,
+        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      ),
+    },
+  );
 
   // One line keeps a grouped pair the same height. The ellipsis is a safety
   // net for very narrow screens, not the normal rendering.

@@ -12,6 +12,7 @@ import '../services/metadata_api_service.dart';
 import '../utils/book_title.dart';
 import '../utils/date_format.dart';
 import '../theme/component_tokens.dart';
+import '../theme/expressive_buttons.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/dispose_on_unmount.dart';
 import '../widgets/library_control_button.dart';
@@ -1312,13 +1313,15 @@ class _BottomBar extends StatelessWidget {
                       onPressed: () => onMenu(anchorContext),
                       tooltip: 'More actions',
                       icon: const Icon(Icons.more_vert_rounded),
-                      style: IconButton.styleFrom(
-                        minimumSize: const Size(56, 56),
-                        maximumSize: const Size(56, 56),
-                        padding: EdgeInsets.zero,
-                        backgroundColor: scheme.secondaryContainer,
-                        foregroundColor: scheme.onSecondaryContainer,
-                        shape: const CircleBorder(),
+                      style: ExpressiveButtons.withPressMorph(
+                        context,
+                        IconButton.styleFrom(
+                          minimumSize: const Size(56, 56),
+                          maximumSize: const Size(56, 56),
+                          padding: EdgeInsets.zero,
+                          backgroundColor: scheme.secondaryContainer,
+                          foregroundColor: scheme.onSecondaryContainer,
+                        ),
                       ),
                     ),
                   ),
@@ -1331,15 +1334,15 @@ class _BottomBar extends StatelessWidget {
                       onPressed: onRead,
                       icon: const Icon(Icons.menu_book_rounded, size: 20),
                       label: Text(label),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(56),
-                        backgroundColor: scheme.primary,
-                        foregroundColor: scheme.onPrimary,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(28),
-                        ),
-                        textStyle: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
+                      style: ExpressiveButtons.withPressMorph(
+                        context,
+                        FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(56),
+                          backgroundColor: scheme.primary,
+                          foregroundColor: scheme.onPrimary,
+                          textStyle: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
