@@ -13,6 +13,7 @@ flutter test test/widget_test.dart
 
 ```bash
 flutter test test/reduced_motion_test.dart test/expressive_buttons_test.dart
+flutter test test/press_morph_test.dart test/expressive_fab_test.dart
 flutter test test/onboarding_test.dart test/onboarding_welcome_test.dart
 flutter test test/widget_test.dart --plain-name 'filter chips meet the 48dp minimum target'
 flutter test test/chip_style_test.dart test/theme_tokens_contrast_test.dart
