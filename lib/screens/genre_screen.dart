@@ -294,6 +294,7 @@ class _GenreScreenState extends State<GenreScreen> {
         minimum: const EdgeInsets.only(bottom: 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Padding(
               padding: EdgeInsets.fromLTRB(24, 20, 24, 8),

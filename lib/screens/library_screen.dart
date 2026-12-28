@@ -1523,6 +1523,7 @@ class _LibraryScreenState extends State<LibraryScreen>
         minimum: const EdgeInsets.only(bottom: 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Padding(
               padding: EdgeInsets.fromLTRB(24, 20, 24, 8),
@@ -1726,11 +1727,13 @@ class _LibraryScreenState extends State<LibraryScreen>
           minimum: const EdgeInsets.only(bottom: 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Padding(
                 padding: EdgeInsets.fromLTRB(24, 20, 24, 8),
                 child: Text(
                   'Add to collection',
+                  textAlign: TextAlign.start,
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
