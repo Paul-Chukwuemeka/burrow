@@ -107,12 +107,15 @@ movement.
 ### Button press morph
 
 Button-family surfaces are fully rounded at rest and tighten to a
-`RoundedRectangleBorder` with radius 8 while pressed. Native buttons resolve
-this through `ExpressiveButtons.shape`; local `ButtonStyle` overrides call
-`ExpressiveButtons.withPressMorph`. Custom surfaces use `PressMorphSurface`,
-which animates shape with `ShapeBorder.lerp` over `MotionTokens.spatialFast`
-and keeps the full rectangular hit target even when the resting shape is a
-circle. `ExpressiveFab` wraps `RawMaterialButton` for regular and extended
+`RoundedRectangleBorder` with radius 8 while pressed or active. Active means
+selected, toggled on, or the current option in a group, so sort and option rows
+keep the morph shape while selected, not only under the finger. Native buttons
+resolve this through `ExpressiveButtons.shape` and `WidgetState.pressed` or
+`WidgetState.selected`; local `ButtonStyle` overrides call
+`ExpressiveButtons.withPressMorph`, which also accepts an `active` flag.
+Custom surfaces use `PressMorphSurface` with its `active` flag, which animates
+shape with `ShapeBorder.lerp` over `MotionTokens.spatialFast` and keeps the
+full rectangular hit target even when the resting shape is a circle. `ExpressiveFab` wraps `RawMaterialButton` for regular and extended
 FABs and preserves the 56dp target, tooltip, Hero, and disabled semantics.
 Rest radii stay as documented above; connected segments and compound pills
 keep their group container and tighten only the pressed segment's clipped

@@ -31,7 +31,10 @@ abstract final class ExpressiveButtons {
   static final WidgetStateProperty<OutlinedBorder> shape =
       WidgetStateProperty.resolveWith<OutlinedBorder>(
         (states) =>
-            states.contains(WidgetState.pressed) ? pressedShape : restShape,
+            states.contains(WidgetState.pressed) ||
+                states.contains(WidgetState.selected)
+            ? pressedShape
+            : restShape,
       );
 
   /// The pressed shape for a custom rest shape, keeping any border side.
@@ -50,12 +53,17 @@ abstract final class ExpressiveButtons {
     ButtonStyle style, {
     OutlinedBorder rest = restShape,
     OutlinedBorder? pressed,
+    bool active = false,
   }) {
     final pressedShape = pressed ?? pressedShapeFor(rest);
     return style.copyWith(
       shape: WidgetStateProperty.resolveWith<OutlinedBorder>(
         (states) =>
-            states.contains(WidgetState.pressed) ? pressedShape : rest,
+            active ||
+                states.contains(WidgetState.pressed) ||
+                states.contains(WidgetState.selected)
+            ? pressedShape
+            : rest,
       ),
       animationDuration: motionDuration(context, morphDuration),
     );

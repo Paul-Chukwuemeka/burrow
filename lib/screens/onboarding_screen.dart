@@ -827,10 +827,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         },
         style: ExpressiveButtons.withPressMorph(
           context,
+          active: selected,
           FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(
-              ExpressiveButtons.mediumHeight,
-            ),
+            minimumSize: const Size.fromHeight(ExpressiveButtons.mediumHeight),
             backgroundColor: selected ? palette.accent : palette.card,
             foregroundColor: selected ? palette.onAccent : palette.ink,
             side: selected

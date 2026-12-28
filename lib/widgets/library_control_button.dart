@@ -58,6 +58,7 @@ class LibraryControlButton extends StatelessWidget {
       excludeSemantics: true,
       child: PressMorphSurface(
         onTap: onTap,
+        active: active,
         restShape: RoundedRectangleBorder(borderRadius: corners),
         builder: (context, shape, pressed) => AnimatedContainer(
           duration: motionDuration(context, MotionTokens.effectsFast),

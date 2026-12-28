@@ -93,6 +93,7 @@ class _ReaderCircleButtonState extends State<ReaderCircleButton> {
           height: kMinTouchTarget,
           child: PressMorphSurface(
             onTap: widget.onPressed,
+            active: widget.selected,
             color: _background(scheme),
             restShape: CircleBorder(side: side),
             builder: (context, shape, pressed) => Center(

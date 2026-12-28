@@ -1197,6 +1197,7 @@ class _CollectionsSection extends StatelessWidget {
                     excludeSemantics: true,
                     child: PressMorphSurface(
                       onTap: () => onOpenCollection(collection),
+                      active: true,
                       color: scheme.primaryContainer,
                       restShape: const StadiumBorder(),
                       builder: (context, shape, pressed) => Padding(

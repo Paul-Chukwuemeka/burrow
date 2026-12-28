@@ -2152,6 +2152,7 @@ class ReaderScreenState extends State<ReaderScreen>
           // overlay closes.
           _searchCtrl.dismissSearch();
         },
+        active: isCurrent,
         color: isCurrent
             ? scheme.secondaryContainer
             : scheme.surfaceContainerLow,

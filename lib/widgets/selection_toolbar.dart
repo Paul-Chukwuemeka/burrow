@@ -396,6 +396,7 @@ class _SwatchButton extends StatelessWidget {
         height: 48,
         child: PressMorphSurface(
           onTap: onTap,
+          active: selected,
           color: Colors.transparent,
           restShape: const CircleBorder(),
           builder: (context, shape, pressed) => Center(
@@ -443,6 +444,7 @@ class _UnderlineButton extends StatelessWidget {
         height: 48,
         child: PressMorphSurface(
           onTap: onTap,
+          active: selected,
           color: Colors.transparent,
           restShape: const CircleBorder(),
           builder: (context, shape, pressed) => Center(

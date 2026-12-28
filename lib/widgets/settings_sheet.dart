@@ -771,6 +771,7 @@ class _AutoChip extends StatelessWidget {
         child: withMinTouchTarget(
           PressMorphSurface(
             onTap: onTap,
+            active: selected,
             color: Colors.transparent,
             clipBehavior: Clip.none,
             restShape: const StadiumBorder(),
@@ -856,6 +857,7 @@ class _ThemeSwatch extends StatelessWidget {
           height: kMinTouchTarget,
           child: PressMorphSurface(
             onTap: onTap,
+            active: selected,
             color: colors.background,
             restShape: CircleBorder(side: side),
             builder: (context, shape, pressed) => Center(
@@ -1152,6 +1154,7 @@ class _SegmentedPill<T> extends StatelessWidget {
                   excludeSemantics: true,
                   child: PressMorphSurface(
                     onTap: () => onChanged(segments[i].value),
+                    active: selected == segments[i].value,
                     color: selected == segments[i].value
                         ? scheme.secondaryContainer
                         : Colors.transparent,
@@ -1357,6 +1360,7 @@ class _FontOption extends StatelessWidget {
       excludeSemantics: true,
       child: PressMorphSurface(
         onTap: onTap,
+        active: selected,
         color: selected ? scheme.secondaryContainer : Colors.transparent,
         restShape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),

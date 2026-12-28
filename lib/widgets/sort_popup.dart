@@ -308,6 +308,7 @@ class _SortOptionCard<T> extends StatelessWidget {
       excludeSemantics: true,
       child: PressMorphSurface(
         onTap: onTap,
+        active: selected,
         restShape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
         ),

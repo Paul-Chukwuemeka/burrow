@@ -407,6 +407,7 @@ class _OptionCard<T> extends StatelessWidget {
       excludeSemantics: true,
       child: PressMorphSurface(
         onTap: onTap,
+        active: selected,
         restShape: RoundedRectangleBorder(
           borderRadius: Burrow.r(Burrow.shapeSm),
         ),

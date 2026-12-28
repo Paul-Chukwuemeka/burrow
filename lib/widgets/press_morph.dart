@@ -19,6 +19,7 @@ class PressMorphSurface extends StatefulWidget {
     required this.builder,
     this.restShape = ExpressiveButtons.restShape,
     this.pressedShape,
+    this.active = false,
     this.color,
     this.elevation = 0,
     this.clipBehavior = Clip.antiAlias,
@@ -31,6 +32,10 @@ class PressMorphSurface extends StatefulWidget {
   final PressMorphBuilder builder;
   final OutlinedBorder restShape;
   final OutlinedBorder? pressedShape;
+
+  /// Whether the control is in an active or selected state. Active controls
+  /// keep the pressed shape until they become inactive.
+  final bool active;
   final Color? color;
   final double elevation;
   final Clip clipBehavior;
@@ -55,6 +60,7 @@ class _PressMorphSurfaceState extends State<PressMorphSurface> {
     final pressedShape =
         widget.pressedShape ??
         ExpressiveButtons.pressedShapeFor(widget.restShape);
+    final morphed = _pressed || widget.active;
     final duration = motionDuration(context, MotionTokens.spatialFast);
     final direction = Directionality.maybeOf(context);
     final color = widget.color ?? Colors.transparent;
@@ -64,7 +70,7 @@ class _PressMorphSurfaceState extends State<PressMorphSurface> {
       clipBehavior: Clip.none,
       animationDuration: duration,
       child: TweenAnimationBuilder<double>(
-        tween: Tween<double>(end: _pressed ? 1 : 0),
+        tween: Tween<double>(end: morphed ? 1 : 0),
         duration: duration,
         curve: Curves.fastOutSlowIn,
         builder: (context, progress, _) {
@@ -91,7 +97,7 @@ class _PressMorphSurfaceState extends State<PressMorphSurface> {
                   textDirection: direction,
                 ),
                 clipBehavior: widget.clipBehavior,
-                child: widget.builder(context, shape, _pressed),
+                child: widget.builder(context, shape, morphed),
               ),
             ),
           );

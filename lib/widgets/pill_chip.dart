@@ -52,6 +52,7 @@ class PillChip extends StatelessWidget {
       excludeSemantics: true,
       child: PressMorphSurface(
         onTap: onTap,
+        active: selected,
         restShape: BurrowComponents.chipShape,
         builder: (context, shape, pressed) => AnimatedContainer(
           duration: motionDuration(context, MotionTokens.effectsFast),
