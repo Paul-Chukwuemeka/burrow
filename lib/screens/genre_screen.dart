@@ -505,7 +505,7 @@ class _GenreScreenState extends State<GenreScreen> {
             // Chips sit below the title so a long genre name gets the full
             // app bar width instead of being squeezed by the actions.
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
