@@ -5028,8 +5028,8 @@ class _PageContentState extends State<_PageContent> {
   ({Offset caret, double lineHeight})? _endHandleMetrics;
 
   /// Pointer-to-caret offset captured when a handle drag starts. The handles
-  /// sit above their line, so a drag has to be mapped back to the caret before
-  /// hit-testing or it would select text on the line above.
+  /// sit below their line, so a drag has to be mapped back to the caret before
+  /// hit-testing or it would select text on the line below.
   Offset _handleDragOffset = Offset.zero;
 
   /// Whether the current long press has started extending the word selection.
@@ -5340,7 +5340,7 @@ class _PageContentState extends State<_PageContent> {
     final paragraph = _bodyKey.currentContext?.findRenderObject();
     if (paragraph is! RenderParagraph) return null;
     const handleHeight = 18.0;
-    final top = metrics.caret.dy - handleHeight - 2;
+    final top = metrics.caret.dy + metrics.lineHeight + 2;
     final local = Rect.fromLTWH(metrics.caret.dx - 7, top, 14, handleHeight);
     return Rect.fromPoints(
       paragraph.localToGlobal(local.topLeft),
@@ -5379,7 +5379,7 @@ class _PageContentState extends State<_PageContent> {
   }
 
   /// A draggable selection handle: a small accent teardrop inside a larger
-  /// transparent hit area. Both handles sit above their line and point
+  /// transparent hit area. Both handles hang below their line and point
   /// upward.
   ///
   /// The 44px hit box is clamped fully inside [stackSize] so it is always
@@ -5397,9 +5397,10 @@ class _PageContentState extends State<_PageContent> {
     const double hit = 44;
     const double handleWidth = 14;
     const double handleHeight = 18;
-    // The teardrop's bottom sits 2px above the caret, with its tip pointing up.
-    // Centre the hit box on the glyph so the 44px target wraps it evenly.
-    final desiredHandleCenterY = caret.dy - handleHeight / 2 - 2;
+    // The teardrop hangs 2px below the line with its tip pointing up toward
+    // the caret. Centre the hit box on the glyph so the 44px target wraps it.
+    final desiredHandleCenterY =
+        caret.dy + metrics.lineHeight + handleHeight / 2 + 2;
     final desiredLeft = caret.dx - hit / 2;
     final desiredTop = desiredHandleCenterY - hit / 2;
     final maxLeft = math.max(0.0, stackSize.width - hit);
@@ -5407,7 +5408,7 @@ class _PageContentState extends State<_PageContent> {
     final left = desiredLeft.clamp(0.0, maxLeft);
     final top = desiredTop.clamp(0.0, maxTop);
     // Clamp both axes so the painted shape stays inside its hit box: a
-    // first-line handle's box clamps to the top of the Stack, and an
+    // last-line handle's box clamps to the bottom of the Stack, and an
     // unclamped shape would hang outside the box where hit-testing cannot
     // reach it.
     final handleCenterX = caret.dx.clamp(
@@ -5428,10 +5429,10 @@ class _PageContentState extends State<_PageContent> {
         behavior: HitTestBehavior.opaque,
         // Swallow the tap so it never reaches the page triage below.
         onTap: () {},
-        // The handle sits above its line, so remember where the finger landed
+        // The handle sits below its line, so remember where the finger landed
         // relative to the caret and keep that offset for the whole drag. This
         // maps the pointer back onto the caret's line instead of selecting the
-        // line above it.
+        // line below it.
         onPanDown: (details) {
           widget.onSelectionDragStarted?.call();
           _handleDragOffset = Offset(
