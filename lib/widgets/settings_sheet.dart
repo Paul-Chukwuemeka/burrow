@@ -6,6 +6,8 @@ import '../theme/burrow_tokens.dart';
 import '../models/book.dart';
 import '../models/reader_settings.dart';
 import '../services/brightness_controller.dart';
+import '../theme/expressive_buttons.dart';
+import '../theme/motion.dart';
 import '../theme/touch_target.dart';
 import 'press_morph.dart';
 import '../utils/scrubber_haptics.dart';
@@ -767,49 +769,48 @@ class _AutoChip extends StatelessWidget {
         message: selected ? 'Auto brightness on' : 'Auto brightness off',
         excludeFromSemantics: true,
         child: withMinTouchTarget(
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          PressMorphSurface(
             onTap: onTap,
-            child: Center(
+            color: Colors.transparent,
+            restShape: const StadiumBorder(),
+            builder: (context, shape, pressed) => Center(
               widthFactor: 1,
               heightFactor: 1,
-              child: Material(
-                color: selected
-                    ? theme.accent.withValues(alpha: 0.16)
-                    : Colors.transparent,
-                shape: StadiumBorder(
-                  side: BorderSide(
+              child: AnimatedContainer(
+                duration: motionDuration(context, MotionTokens.spatialFast),
+                curve: Curves.fastOutSlowIn,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? theme.accent.withValues(alpha: 0.16)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(
+                    pressed ? ExpressiveButtons.pressedRadius : 999,
+                  ),
+                  border: Border.all(
                     color: selected
                         ? theme.accent.withValues(alpha: 0.5)
                         : theme.muted.withValues(alpha: 0.35),
                   ),
                 ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: onTap,
-                  customBorder: const StadiumBorder(),
-                  child: SizedBox(
-                    height: 36,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (selected) ...[
-                            Icon(Icons.check, size: 16, color: theme.accent),
-                            const SizedBox(width: 4),
-                          ],
-                          Text(
-                            'Auto',
-                            style: TextStyle(
-                              color: selected ? theme.accent : theme.muted,
-                              fontSize: BurrowType.labelLarge,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (selected) ...[
+                        Icon(Icons.check, size: 16, color: theme.accent),
+                        const SizedBox(width: 4),
+                      ],
+                      Text(
+                        'Auto',
+                        style: TextStyle(
+                          color: selected ? theme.accent : theme.muted,
+                          fontSize: BurrowType.labelLarge,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ),
@@ -1075,26 +1076,26 @@ class _StepperButtonState extends State<_StepperButton> {
             onPointerDown: _pointerDown,
             onPointerUp: _pointerUp,
             onPointerCancel: _pointerCancel,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: enabled
-                    ? () {
-                        if (_suppressTap) {
-                          _suppressTap = false;
-                          return;
-                        }
-                        widget.onStep!();
-                        widget.onStepEnd();
+            child: PressMorphSurface(
+              onTap: enabled
+                  ? () {
+                      if (_suppressTap) {
+                        _suppressTap = false;
+                        return;
                       }
-                    : null,
-                child: Icon(
-                  widget.icon,
-                  size: 20,
-                  color: enabled
-                      ? widget.color
-                      : widget.color.withValues(alpha: 0.38),
-                ),
+                      widget.onStep!();
+                      widget.onStepEnd();
+                    }
+                  : null,
+              restShape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.zero,
+              ),
+              builder: (context, shape, pressed) => Icon(
+                widget.icon,
+                size: 20,
+                color: enabled
+                    ? widget.color
+                    : widget.color.withValues(alpha: 0.38),
               ),
             ),
           ),
@@ -1148,39 +1149,40 @@ class _SegmentedPill<T> extends StatelessWidget {
                   label: segments[i].label,
                   onTap: () => onChanged(segments[i].value),
                   excludeSemantics: true,
-                  child: Material(
+                  child: PressMorphSurface(
+                    onTap: () => onChanged(segments[i].value),
                     color: selected == segments[i].value
                         ? scheme.secondaryContainer
                         : Colors.transparent,
-                    child: InkWell(
-                      onTap: () => onChanged(segments[i].value),
-                      child: Center(
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (selected == segments[i].value) ...[
-                              Icon(
-                                Icons.check,
-                                size: 16,
-                                color: scheme.onSecondaryContainer,
-                              ),
-                              const SizedBox(width: 4),
-                            ],
-                            Flexible(
-                              child: Text(
-                                segments[i].label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: selected == segments[i].value
-                                      ? scheme.onSecondaryContainer
-                                      : theme.text,
-                                  fontSize: BurrowType.labelLarge,
-                                ),
+                    restShape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.zero,
+                    ),
+                    builder: (context, shape, pressed) => Center(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (selected == segments[i].value) ...[
+                            Icon(
+                              Icons.check,
+                              size: 16,
+                              color: scheme.onSecondaryContainer,
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          Flexible(
+                            child: Text(
+                              segments[i].label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: selected == segments[i].value
+                                    ? scheme.onSecondaryContainer
+                                    : theme.text,
+                                fontSize: BurrowType.labelLarge,
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -1346,70 +1348,65 @@ class _FontOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
-    );
     return Semantics(
       button: true,
       selected: selected,
       label: '${font.label}, ${_fontDescription(font)}',
       onTap: onTap,
       excludeSemantics: true,
-      child: Material(
+      child: PressMorphSurface(
+        onTap: onTap,
         color: selected ? scheme.secondaryContainer : Colors.transparent,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          customBorder: shape,
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          font.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: selected
-                                ? scheme.onSecondaryContainer
-                                : theme.text,
-                            fontSize: BurrowType.titleSmall,
-                            fontFamily: font.family,
-                          ),
+        restShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        builder: (context, shape, pressed) => ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        font.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: selected
+                              ? scheme.onSecondaryContainer
+                              : theme.text,
+                          fontSize: BurrowType.titleSmall,
+                          fontFamily: font.family,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _fontDescription(font),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: selected
-                                ? scheme.onSecondaryContainer.withValues(
-                                    alpha: 0.75,
-                                  )
-                                : theme.muted,
-                            fontSize: BurrowType.bodySmall,
-                          ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        _fontDescription(font),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: selected
+                              ? scheme.onSecondaryContainer.withValues(
+                                  alpha: 0.75,
+                                )
+                              : theme.muted,
+                          fontSize: BurrowType.bodySmall,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  if (selected)
-                    Icon(
-                      Icons.check,
-                      size: 20,
-                      color: scheme.onSecondaryContainer,
-                    ),
-                ],
-              ),
+                ),
+                if (selected)
+                  Icon(
+                    Icons.check,
+                    size: 20,
+                    color: scheme.onSecondaryContainer,
+                  ),
+              ],
             ),
           ),
         ),
