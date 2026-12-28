@@ -247,17 +247,14 @@ class _BookInfoScreenState extends State<BookInfoScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(24, 20, 24, 8),
                 child: Text(
-                  'Add "${book.displayTitle}" to…',
+                  'Add to collection',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
-                    color: scheme.onSurface,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               if (collections.isEmpty)

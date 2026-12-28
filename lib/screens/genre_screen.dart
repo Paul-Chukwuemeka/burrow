@@ -295,19 +295,14 @@ class _GenreScreenState extends State<GenreScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 20, 24, 8),
               child: Text(
-                books.length == 1
-                    ? 'Add "${books.first.displayTitle}" to…'
-                    : 'Add ${books.length} books to…',
+                'Add to collection',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
-                  color: scheme.onSurface,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
             ),
             if (collections.isEmpty)
