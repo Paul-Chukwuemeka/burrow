@@ -209,7 +209,15 @@ class SelectionToolbarOverlay {
     if (entry == null) return;
     final state = _hostKey?.currentState;
     if (state == null || !state.mounted) {
-      _removeEntry();
+      // A just-inserted entry has not built its host yet. Wait for the frame
+      // so an immediate dismiss does not delete a freshly shown toolbar.
+      if (!_context.mounted) {
+        _removeEntry();
+        return;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (identical(_toolbarEntry, entry)) dismiss();
+      });
       return;
     }
     unawaited(state.hide());
