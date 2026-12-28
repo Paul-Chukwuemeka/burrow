@@ -2325,7 +2325,7 @@ class ReaderScreenState extends State<ReaderScreen>
       anchor.anchorPoint,
       anchor: anchor,
       singleWord: singleWord,
-      word: _firstWordOf(text),
+      word: firstWordOf(text),
       text: text,
       onHighlight: () => _saveReflowableHighlight(),
       onNote: _promptHighlightNote,
@@ -2757,15 +2757,6 @@ class ReaderScreenState extends State<ReaderScreen>
     } else {
       await _saveReflowableHighlight(note: note);
     }
-  }
-
-  /// The first word of [text], punctuation-trimmed. Used for the dictionary
-  /// action, which only appears for a single-word selection.
-  static String _firstWordOf(String text) {
-    final match = RegExp(
-      r"[A-Za-z0-9\u00C0-\u024F]+(?:['\u2019][A-Za-z0-9\u00C0-\u024F]+)*",
-    ).firstMatch(text);
-    return match?.group(0) ?? text.trim();
   }
 
   void _dismissSelectionToolbar() {
@@ -5037,9 +5028,14 @@ class _PageContentState extends State<_PageContent> {
   ({Offset caret, double lineHeight})? _endHandleMetrics;
 
   /// Pointer-to-caret offset captured when a handle drag starts. The handles
-  /// sit below their line, so a drag has to be mapped back up to the caret
-  /// before hit-testing or it would select text on the line below.
+  /// sit above their line, so a drag has to be mapped back to the caret before
+  /// hit-testing or it would select text on the line above.
   Offset _handleDragOffset = Offset.zero;
+
+  /// Whether the current long press has started extending the word selection.
+  /// The toolbar appears as soon as the word is selected; it hides once the
+  /// finger actually moves, and reappears when the drag ends.
+  bool _longPressDragging = false;
 
   @override
   void initState() {
@@ -5147,6 +5143,7 @@ class _PageContentState extends State<_PageContent> {
       },
       onLongPressStart: (details) {
         widget.onSelectionDragStarted?.call();
+        _longPressDragging = false;
         final bounds = _wordAt(details.globalPosition);
         if (bounds == null) {
           // A fresh long-press that hits no word starts no selection; clear any
@@ -5155,14 +5152,28 @@ class _PageContentState extends State<_PageContent> {
           return;
         }
         widget.onWordSelected?.call(bounds.start, bounds.end);
+        // Reveal the popup as soon as the word is selected. If the pointer is
+        // later cancelled (a competing scroll or an OS gesture), onLongPressEnd
+        // never fires, so waiting for release would leave the user with a
+        // selection and no actions until they grab a handle.
+        _settleSelection(_caretGlobalAt(details.globalPosition));
       },
       onLongPressMoveUpdate: (details) {
+        if (!_longPressDragging) {
+          _longPressDragging = true;
+          widget.onSelectionDragStarted?.call();
+        }
         final offset = _caretFlatAt(details.globalPosition);
         if (offset == null) return;
         widget.onSelectionDragged?.call(offset);
       },
       onLongPressEnd: (details) {
-        _settleSelection(_caretGlobalAt(details.globalPosition));
+        // A plain word selection already showed the popup on long-press start;
+        // only re-settle after an actual drag.
+        if (_longPressDragging) {
+          _settleSelection(_caretGlobalAt(details.globalPosition));
+        }
+        _longPressDragging = false;
       },
       // Reading text is independent of the app-wide "Text size" scale: the
       // paginator measures at no scaling, so the page content must render at
@@ -5289,7 +5300,8 @@ class _PageContentState extends State<_PageContent> {
   void _settleSelection(Offset fallback) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (widget.selectionStart == null || widget.selectionEnd == null) return;
+      // The parent reads the authoritative selection model, so do not bail on
+      // a widget snapshot that may predate the word selection rebuild.
       widget.onSelectionSettled?.call(_selectionToolbarAnchor(fallback));
     });
   }
@@ -5327,8 +5339,9 @@ class _PageContentState extends State<_PageContent> {
     if (metrics == null) return null;
     final paragraph = _bodyKey.currentContext?.findRenderObject();
     if (paragraph is! RenderParagraph) return null;
-    final top = metrics.caret.dy + metrics.lineHeight + 2;
-    final local = Rect.fromLTWH(metrics.caret.dx - 7, top, 14, 18);
+    const handleHeight = 18.0;
+    final top = metrics.caret.dy - handleHeight - 2;
+    final local = Rect.fromLTWH(metrics.caret.dx - 7, top, 14, handleHeight);
     return Rect.fromPoints(
       paragraph.localToGlobal(local.topLeft),
       paragraph.localToGlobal(local.bottomRight),
@@ -5366,15 +5379,15 @@ class _PageContentState extends State<_PageContent> {
   }
 
   /// A draggable selection handle: a small accent teardrop inside a larger
-  /// transparent hit area. Both handles hang below their line and point
-  /// downward.
+  /// transparent hit area. Both handles sit above their line and point
+  /// upward.
   ///
   /// The 44px hit box is clamped fully inside [stackSize] so it is always
   /// hit-testable: `Clip.none` only affects painting, and `RenderBox.hitTest`
-  /// rejects a point outside the box's own size, so a box hanging below the
-  /// last line (or above the first) would silently let taps fall through to
-  /// the page triage. The teardrop is then translated inside the box to stay
-  /// near the caret, so clamping never moves the visible handle.
+  /// rejects a point outside the box's own size, so a box hanging past the
+  /// first or last line would silently let taps fall through to the page
+  /// triage. The teardrop is then translated inside the box to stay near the
+  /// caret, so clamping never moves the visible handle.
   Widget _buildHandle({
     required bool isStart,
     required ({Offset caret, double lineHeight}) metrics,
@@ -5384,10 +5397,9 @@ class _PageContentState extends State<_PageContent> {
     const double hit = 44;
     const double handleWidth = 14;
     const double handleHeight = 18;
-    // The teardrop's top sits 2px below the line, with its tip pointing down.
+    // The teardrop's bottom sits 2px above the caret, with its tip pointing up.
     // Centre the hit box on the glyph so the 44px target wraps it evenly.
-    final desiredHandleCenterY =
-        caret.dy + metrics.lineHeight + handleHeight / 2 + 2;
+    final desiredHandleCenterY = caret.dy - handleHeight / 2 - 2;
     final desiredLeft = caret.dx - hit / 2;
     final desiredTop = desiredHandleCenterY - hit / 2;
     final maxLeft = math.max(0.0, stackSize.width - hit);
@@ -5395,7 +5407,7 @@ class _PageContentState extends State<_PageContent> {
     final left = desiredLeft.clamp(0.0, maxLeft);
     final top = desiredTop.clamp(0.0, maxTop);
     // Clamp both axes so the painted shape stays inside its hit box: a
-    // last-line handle's box clamps to the bottom of the Stack, and an
+    // first-line handle's box clamps to the top of the Stack, and an
     // unclamped shape would hang outside the box where hit-testing cannot
     // reach it.
     final handleCenterX = caret.dx.clamp(
@@ -5416,10 +5428,10 @@ class _PageContentState extends State<_PageContent> {
         behavior: HitTestBehavior.opaque,
         // Swallow the tap so it never reaches the page triage below.
         onTap: () {},
-        // The handle sits below its line, so remember where the finger landed
+        // The handle sits above its line, so remember where the finger landed
         // relative to the caret and keep that offset for the whole drag. This
         // maps the pointer back onto the caret's line instead of selecting the
-        // line below it.
+        // line above it.
         onPanDown: (details) {
           widget.onSelectionDragStarted?.call();
           _handleDragOffset = Offset(
@@ -5538,8 +5550,8 @@ class _PageContentState extends State<_PageContent> {
 
 /// The teardrop glyph painted inside a selection handle's hit box.
 ///
-/// The bulb sits at the top and the tip at the bottom, so both the start and
-/// end handles point downward below the line they belong to.
+/// The bulb sits at the bottom and the tip at the top, so both the start and
+/// end handles point upward above the line they belong to.
 class _SelectionHandlePainter extends CustomPainter {
   const _SelectionHandlePainter({required this.color});
 
@@ -5550,11 +5562,17 @@ class _SelectionHandlePainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
     final radius = w / 2;
+    // Vertical mirror of the downward teardrop: tip at (w/2, 0), bulb at the
+    // bottom, with the semicircle passing through (w/2, h).
     final path = Path()
-      ..moveTo(w / 2, h)
-      ..cubicTo(w * 0.08, h * 0.66, 0, h * 0.45, 0, radius)
-      ..arcToPoint(Offset(w, radius), radius: Radius.circular(radius))
-      ..cubicTo(w, h * 0.45, w * 0.92, h * 0.66, w / 2, h)
+      ..moveTo(w / 2, 0)
+      ..cubicTo(w * 0.08, h * 0.34, 0, h * 0.55, 0, h - radius)
+      ..arcToPoint(
+        Offset(w, h - radius),
+        radius: Radius.circular(radius),
+        clockwise: false,
+      )
+      ..cubicTo(w, h * 0.55, w * 0.92, h * 0.34, w / 2, 0)
       ..close();
     canvas.drawPath(path, Paint()..color = color);
   }

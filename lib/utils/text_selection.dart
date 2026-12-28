@@ -19,17 +19,22 @@ const int _asciiApostrophe = 0x27;
 /// Right single quotation mark (U+2019), used as the typographic apostrophe.
 const int _unicodeApostrophe = 0x2019;
 
+/// Hyphen connectors that join two parts of one word: hyphen-minus (U+002D),
+/// hyphen (U+2010) and non-breaking hyphen (U+2011).
+const Set<int> _hyphens = {0x2D, 0x2010, 0x2011};
+
 /// The object-replacement character the reader stores for inline images.
 const String _imagePlaceholder = '\uFFFC';
 
 /// Whether [rune] can appear inside a word.
 ///
-/// A word character is a Unicode letter or digit, or an apostrophe (`'` U+0027
-/// or `’` U+2019), which may only appear as an *in-word* character. Em-dashes,
-/// curly double quotes as punctuation, and the image placeholder (`\uFFFC`) are
-/// never word characters.
+/// A word character is a Unicode letter or digit, or an in-word connector:
+/// an apostrophe (`'` U+0027 or `’` U+2019) or a hyphen (`-` U+002D,
+/// U+2010, U+2011). Connectors may only appear between letters or digits,
+/// never at a word's edges. Em-dashes, en dashes, curly double quotes as
+/// punctuation, and the image placeholder (`\uFFFC`) are never word chars.
 bool isWordChar(int rune) {
-  if (rune == _asciiApostrophe || rune == _unicodeApostrophe) return true;
+  if (_isApostrophe(rune) || _isHyphen(rune)) return true;
   return _letterOrDigit.hasMatch(String.fromCharCode(rune));
 }
 
@@ -38,6 +43,10 @@ bool _isLetterOrDigit(int rune) =>
 
 bool _isApostrophe(int rune) =>
     rune == _asciiApostrophe || rune == _unicodeApostrophe;
+
+bool _isHyphen(int rune) => _hyphens.contains(rune);
+
+bool _isConnector(int rune) => _isApostrophe(rune) || _isHyphen(rune);
 
 /// Returns the index of the chapter that contains the flat offset [flat].
 ///
@@ -69,7 +78,7 @@ int chapterForOffset(int flat, List<int> charsBefore) {
 /// near a page edge cannot drag in a word from the adjacent page.
 ///
 /// The scan expands outward while [isWordChar], then trims leading/trailing
-/// apostrophes. It returns `null` when the result is empty or an edge rune is
+/// apostrophes and hyphens. It returns `null` when the result is empty or an edge rune is
 /// not a letter or digit. Returned offsets are flat.
 ({int start, int end})? wordBoundsAt(
   int flat,
@@ -130,17 +139,18 @@ int chapterForOffset(int flat, List<int> charsBefore) {
     end += _runeLengthAt(chapterBody, end);
   }
 
-  // Apostrophes are word characters, but only in-word: trim them from the edges.
-  while (start < end && _isApostrophe(_runeAt(chapterBody, start))) {
+  // Apostrophes and hyphens are word characters, but only in-word: trim them
+  // from the edges so "well-" and "-well" select just "well".
+  while (start < end && _isConnector(_runeAt(chapterBody, start))) {
     start += _runeLengthAt(chapterBody, start);
   }
   while (end > start &&
-      _isApostrophe(_runeAt(chapterBody, _runeStartBefore(chapterBody, end)))) {
+      _isConnector(_runeAt(chapterBody, _runeStartBefore(chapterBody, end)))) {
     end = _runeStartBefore(chapterBody, end);
   }
   if (start >= end) return null;
 
-  // The press itself must survive trimming: a finger on a word-edge apostrophe
+  // The press itself must survive trimming: a finger on a word-edge connector
   // selects nothing.
   if (press < start || press >= end) return null;
 
@@ -266,6 +276,17 @@ String selectionText({
   final e = localEnd < pageEnd ? localEnd : pageEnd;
   if (e <= s) return null;
   return (start: s, end: e);
+}
+
+/// The first word of [text], punctuation-trimmed, for dictionary lookup.
+///
+/// Hyphenated and contracted words stay whole so a single-word selection looks
+/// up the whole expression (for example `well-known` or `don’t`).
+String firstWordOf(String text) {
+  final match = RegExp(
+    r"[A-Za-z0-9\u00C0-\u024F]+(?:['\u2019\-\u2010\u2011][A-Za-z0-9\u00C0-\u024F]+)*",
+  ).firstMatch(text);
+  return match?.group(0) ?? text.trim();
 }
 
 /// Whether the flat range `[start, end)` is exactly one whole word.
