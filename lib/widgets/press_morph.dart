@@ -52,21 +52,50 @@ class _PressMorphSurfaceState extends State<PressMorphSurface> {
 
   @override
   Widget build(BuildContext context) {
-    final shape = _pressed
-        ? (widget.pressedShape ?? ExpressiveButtons.pressedShapeFor(widget.restShape))
-        : widget.restShape;
+    final pressedShape =
+        widget.pressedShape ??
+        ExpressiveButtons.pressedShapeFor(widget.restShape);
+    final duration = motionDuration(context, MotionTokens.spatialFast);
+    final direction = Directionality.maybeOf(context);
+    final color = widget.color ?? Colors.transparent;
     return Material(
-      color: widget.color ?? Colors.transparent,
+      color: Colors.transparent,
       elevation: widget.elevation,
-      shape: shape,
-      clipBehavior: widget.clipBehavior,
-      animationDuration: motionDuration(context, MotionTokens.spatialFast),
-      child: InkWell(
-        onTap: widget.onTap,
-        onLongPress: widget.onLongPress,
-        customBorder: shape,
-        onHighlightChanged: _handleHighlight,
-        child: widget.builder(context, shape, _pressed),
+      clipBehavior: Clip.none,
+      animationDuration: duration,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(end: _pressed ? 1 : 0),
+        duration: duration,
+        curve: Curves.fastOutSlowIn,
+        builder: (context, progress, _) {
+          final OutlinedBorder shape;
+          if (progress <= 0) {
+            shape = widget.restShape;
+          } else if (progress >= 1) {
+            shape = pressedShape;
+          } else {
+            shape =
+                ShapeBorder.lerp(widget.restShape, pressedShape, progress)
+                    as OutlinedBorder;
+          }
+          return InkWell(
+            onTap: widget.onTap,
+            onLongPress: widget.onLongPress,
+            customBorder: shape,
+            onHighlightChanged: _handleHighlight,
+            child: Ink(
+              decoration: ShapeDecoration(color: color, shape: shape),
+              child: ClipPath(
+                clipper: ShapeBorderClipper(
+                  shape: shape,
+                  textDirection: direction,
+                ),
+                clipBehavior: widget.clipBehavior,
+                child: widget.builder(context, shape, _pressed),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
