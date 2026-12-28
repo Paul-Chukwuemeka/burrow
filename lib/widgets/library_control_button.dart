@@ -69,7 +69,7 @@ class LibraryControlButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(
             horizontal: BurrowComponents.libraryControlPadding,
           ),
-          decoration: BoxDecoration(color: background, borderRadius: corners),
+          decoration: BoxDecoration(color: background),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: text == null

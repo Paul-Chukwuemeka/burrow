@@ -58,10 +58,7 @@ class PillChip extends StatelessWidget {
           curve: MotionTokens.effectsCurve,
           constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: background,
-            borderRadius: BorderRadius.circular(999),
-          ),
+          decoration: BoxDecoration(color: background),
           // This explicit measurement locks the selected and unselected
           // faces to the same width without adding a second label widget to
           // the tree just to establish intrinsic size.

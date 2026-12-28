@@ -320,7 +320,6 @@ class _SortOptionCard<T> extends StatelessWidget {
             color: selected
                 ? scheme.secondaryContainer
                 : scheme.surfaceContainerLowest,
-            borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
             children: [

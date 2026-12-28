@@ -772,6 +772,7 @@ class _AutoChip extends StatelessWidget {
           PressMorphSurface(
             onTap: onTap,
             color: Colors.transparent,
+            clipBehavior: Clip.none,
             restShape: const StadiumBorder(),
             builder: (context, shape, pressed) => Center(
               widthFactor: 1,

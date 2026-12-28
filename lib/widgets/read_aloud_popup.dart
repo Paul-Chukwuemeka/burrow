@@ -419,7 +419,6 @@ class _OptionCard<T> extends StatelessWidget {
             color: selected
                 ? scheme.secondaryContainer
                 : scheme.surfaceContainerLowest,
-            borderRadius: Burrow.r(Burrow.shapeSm),
           ),
           child: Row(
             children: [
