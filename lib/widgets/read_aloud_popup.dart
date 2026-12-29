@@ -2,29 +2,24 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../models/neural_voice.dart';
 import '../models/reader_settings.dart';
 import '../services/read_aloud_platform.dart';
 import '../theme/burrow_tokens.dart';
 import '../theme/motion.dart';
 import '../utils/read_aloud_voices.dart';
 import 'press_morph.dart';
-import 'scallop_badge.dart';
 
 /// Opens a centred sort-style popup.
 ///
-/// Engine and voice are exclusive choices shown as radio cards. Choosing a
-/// voice applies it and closes the popup; changing engine keeps the popup open
-/// so a voice from that engine can be picked next.
+/// Voices are exclusive choices shown as radio cards. Choosing a voice applies
+/// it and closes the popup.
 Future<void> showReadAloudPopup({
   required BuildContext context,
   required ReaderSettings settings,
   required List<ReadAloudVoice> voices,
-  required Future<void> Function(ReadAloudEngineKind) onEngineChanged,
   required Future<void> Function(String?) onVoiceChanged,
   required ValueChanged<double> onPitchChanged,
   VoidCallback? onPitchChangeEnd,
-  required Future<List<ReadAloudVoice>> Function(String id) onDownloadVoice,
 }) async {
   final reduceMotion = shouldReduceMotion(context);
 
@@ -39,11 +34,9 @@ Future<void> showReadAloudPopup({
     pageBuilder: (context, animation, secondaryAnimation) => _PopupPage(
       settings: settings,
       voices: voices,
-      onEngineChanged: onEngineChanged,
       onVoiceChanged: onVoiceChanged,
       onPitchChanged: onPitchChanged,
       onPitchChangeEnd: onPitchChangeEnd,
-      onDownloadVoice: onDownloadVoice,
     ),
     transitionBuilder: (context, animation, secondaryAnimation, child) => child,
   );
@@ -53,20 +46,16 @@ class _PopupPage extends StatelessWidget {
   const _PopupPage({
     required this.settings,
     required this.voices,
-    required this.onEngineChanged,
     required this.onVoiceChanged,
     required this.onPitchChanged,
     required this.onPitchChangeEnd,
-    required this.onDownloadVoice,
   });
 
   final ReaderSettings settings;
   final List<ReadAloudVoice> voices;
-  final Future<void> Function(ReadAloudEngineKind) onEngineChanged;
   final Future<void> Function(String?) onVoiceChanged;
   final ValueChanged<double> onPitchChanged;
   final VoidCallback? onPitchChangeEnd;
-  final Future<List<ReadAloudVoice>> Function(String id) onDownloadVoice;
 
   static const double _maxWidth = 480;
   static const double _margin = 40;
@@ -100,11 +89,9 @@ class _PopupPage extends StatelessWidget {
                       child: _PopupBody(
                         settings: settings,
                         voices: voices,
-                        onEngineChanged: onEngineChanged,
                         onVoiceChanged: onVoiceChanged,
                         onPitchChanged: onPitchChanged,
                         onPitchChangeEnd: onPitchChangeEnd,
-                        onDownloadVoice: onDownloadVoice,
                       ),
                     ),
                   ),
@@ -122,20 +109,16 @@ class _PopupBody extends StatefulWidget {
   const _PopupBody({
     required this.settings,
     required this.voices,
-    required this.onEngineChanged,
     required this.onVoiceChanged,
     required this.onPitchChanged,
     required this.onPitchChangeEnd,
-    required this.onDownloadVoice,
   });
 
   final ReaderSettings settings;
   final List<ReadAloudVoice> voices;
-  final Future<void> Function(ReadAloudEngineKind) onEngineChanged;
   final Future<void> Function(String?) onVoiceChanged;
   final ValueChanged<double> onPitchChanged;
   final VoidCallback? onPitchChangeEnd;
-  final Future<List<ReadAloudVoice>> Function(String id) onDownloadVoice;
 
   @override
   State<_PopupBody> createState() => _PopupBodyState();
@@ -144,20 +127,8 @@ class _PopupBody extends StatefulWidget {
 class _PopupBodyState extends State<_PopupBody> {
   static const maxSystemVoices = 6;
 
-  late ReadAloudEngineKind _engine = widget.settings.readAloudEngine;
   late String? _voice = widget.settings.readAloudVoice;
-  late List<ReadAloudVoice> _voices = widget.voices;
   late double _pitch = widget.settings.readAloudPitch;
-
-  Future<void> _changeEngine(ReadAloudEngineKind? kind) async {
-    if (kind == null || kind == _engine) return;
-    await widget.onEngineChanged(kind);
-    if (!mounted) return;
-    setState(() {
-      _engine = widget.settings.readAloudEngine;
-      _voice = widget.settings.readAloudVoice;
-    });
-  }
 
   Future<void> _changeVoice(String? name) async {
     if (name == null) return;
@@ -167,19 +138,13 @@ class _PopupBodyState extends State<_PopupBody> {
     if (context.mounted) Navigator.of(context).pop();
   }
 
-  Future<void> _download(String id) async {
-    final updated = await widget.onDownloadVoice(id);
-    if (!mounted) return;
-    setState(() => _voices = updated);
-  }
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final matching = _voices.where((voice) => voice.engine == _engine);
-    final voices = _engine == ReadAloudEngineKind.system
-        ? selectCommonVoices(matching.toList(), limit: maxSystemVoices)
-        : matching.toList();
+    final voices = selectCommonVoices(
+      widget.voices.toList(),
+      limit: maxSystemVoices,
+    );
 
     return Semantics(
       label: 'Read aloud options',
@@ -197,44 +162,29 @@ class _PopupBodyState extends State<_PopupBody> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 5,
             children: [
-              _EngineCard(
-                engine: _engine,
-                onTap: () => _changeEngine(
-                  _engine == ReadAloudEngineKind.system
-                      ? ReadAloudEngineKind.neural
-                      : ReadAloudEngineKind.system,
-                ),
-              ),
               RadioGroup<String>(
                 groupValue: _voice,
                 onChanged: _changeVoice,
                 child: Column(
                   spacing: 5,
                   children: [
-                    for (final voice in voices) ...[
+                    for (final voice in voices)
                       _VoiceRow(
                         voice: voice,
                         selected: _voice == voice.name,
                         onTap: () => _changeVoice(voice.name),
-                        onDownload:
-                            voice.engine == ReadAloudEngineKind.neural &&
-                                !voice.downloaded
-                            ? () => _download(voice.name)
-                            : null,
                       ),
-                    ],
                   ],
                 ),
               ),
-              if (_engine == ReadAloudEngineKind.system)
-                _PitchCard(
-                  pitch: _pitch,
-                  onChanged: (value) {
-                    setState(() => _pitch = value);
-                    widget.onPitchChanged(value);
-                  },
-                  onChangeEnd: widget.onPitchChangeEnd,
-                ),
+              _PitchCard(
+                pitch: _pitch,
+                onChanged: (value) {
+                  setState(() => _pitch = value);
+                  widget.onPitchChanged(value);
+                },
+                onChangeEnd: widget.onPitchChangeEnd,
+              ),
             ],
           ),
         ),
@@ -297,82 +247,6 @@ class _PitchCard extends StatelessWidget {
   }
 }
 
-class _EngineCard extends StatelessWidget {
-  const _EngineCard({required this.engine, required this.onTap});
-
-  final ReadAloudEngineKind engine;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final foreground = scheme.onSecondaryContainer;
-    final label = switch (engine) {
-      ReadAloudEngineKind.system => 'System',
-      ReadAloudEngineKind.neural => 'Neural',
-    };
-
-    return Semantics(
-      button: true,
-      toggled: engine == ReadAloudEngineKind.neural,
-      label: 'Engine, $label',
-      excludeSemantics: true,
-      child: PressMorphSurface(
-        onTap: onTap,
-        color: scheme.secondaryContainer,
-        restShape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
-        ),
-        builder: (context, shape, pressed) => SizedBox(
-          height: 64,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Row(
-              children: [
-                AnimatedScallopBadge(
-                  key: const Key('read-aloud-badge'),
-                  color: scheme.secondary.withValues(alpha: 0.30),
-                  active: engine == ReadAloudEngineKind.neural,
-                  child: Icon(
-                    engine == ReadAloudEngineKind.system
-                        ? Icons.equalizer_rounded
-                        : Icons.graphic_eq_rounded,
-                    size: 20,
-                    color: foreground,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Engine',
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: foreground.withValues(alpha: 0.70),
-                          fontWeight: FontWeight.w400,
-                        ),
-                      ),
-                      Text(
-                        label,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: foreground,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _OptionCard<T> extends StatelessWidget {
   const _OptionCard({
     super.key,
@@ -380,7 +254,6 @@ class _OptionCard<T> extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.selected,
-    this.showSelection = true,
     required this.onTap,
   });
 
@@ -388,9 +261,6 @@ class _OptionCard<T> extends StatelessWidget {
   final String label;
   final IconData icon;
   final bool selected;
-
-  /// Undownloaded voices are not yet selectable, so they show no radio.
-  final bool showSelection;
   final VoidCallback onTap;
 
   @override
@@ -446,29 +316,24 @@ class _OptionCard<T> extends StatelessWidget {
                 child: SizedBox(
                   width: 20,
                   height: 20,
-                  child: showSelection
-                      ? FittedBox(
-                          fit: BoxFit.contain,
-                          child: RadioTheme(
-                            data: RadioThemeData(
-                              fillColor: WidgetStateProperty.resolveWith((
-                                states,
-                              ) {
-                                if (states.contains(WidgetState.selected)) {
-                                  return scheme.onSecondaryContainer;
-                                }
-                                return scheme.onSurfaceVariant;
-                              }),
-                            ),
-                            child: Radio<T>(
-                              value: value,
-                              materialTapTargetSize:
-                                  MaterialTapTargetSize.shrinkWrap,
-                              visualDensity: VisualDensity.compact,
-                            ),
-                          ),
-                        )
-                      : const SizedBox.shrink(),
+                  child: FittedBox(
+                    fit: BoxFit.contain,
+                    child: RadioTheme(
+                      data: RadioThemeData(
+                        fillColor: WidgetStateProperty.resolveWith((states) {
+                          if (states.contains(WidgetState.selected)) {
+                            return scheme.onSecondaryContainer;
+                          }
+                          return scheme.onSurfaceVariant;
+                        }),
+                      ),
+                      child: Radio<T>(
+                        value: value,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -484,38 +349,21 @@ class _VoiceRow extends StatelessWidget {
     required this.voice,
     required this.selected,
     required this.onTap,
-    required this.onDownload,
   });
 
   final ReadAloudVoice voice;
   final bool selected;
   final VoidCallback onTap;
-  final VoidCallback? onDownload;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _OptionCard<String>(
-            key: Key('read-aloud-voice-${voice.name}'),
-            value: voice.name,
-            label: voice.label,
-            icon: voice.engine == ReadAloudEngineKind.neural
-                ? Icons.graphic_eq_outlined
-                : Icons.volume_up_outlined,
-            selected: selected && onDownload == null,
-            showSelection: onDownload == null,
-            onTap: onTap,
-          ),
-        ),
-        if (onDownload != null)
-          TextButton(
-            style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
-            onPressed: onDownload,
-            child: const Text('Download'),
-          ),
-      ],
+    return _OptionCard<String>(
+      key: Key('read-aloud-voice-${voice.name}'),
+      value: voice.name,
+      label: voice.label,
+      icon: Icons.volume_up_outlined,
+      selected: selected,
+      onTap: onTap,
     );
   }
 }

@@ -12,14 +12,12 @@ import '../app_version.dart';
 import '../config/features.dart';
 import '../theme/touch_target.dart';
 import '../theme/motion.dart';
-import '../models/neural_voice.dart';
 import '../models/reader_settings.dart';
 import '../services/backup_service.dart';
 import '../services/dictionary_router.dart';
 import '../services/dictionary_service.dart';
 import '../services/external_dictionary_service.dart';
 import '../services/library_service.dart';
-import '../services/neural_tts_platform.dart';
 import '../services/read_aloud_platform.dart';
 import '../theme/burrow_tokens.dart';
 import '../widgets/backup_preview_sheet.dart';
@@ -35,15 +33,13 @@ class SettingsScreen extends StatefulWidget {
     this.autoDownloadDictionary = false,
     this.pickFolder = _defaultPickFolder,
     this.readAloudEngine,
-    this.neuralTts,
   });
 
   final LibraryService library;
   final bool autoDownloadDictionary;
 
-  /// Injectable for tests; production uses the platform channels.
+  /// Injectable for tests; production uses the platform channel.
   final ReadAloudEngine? readAloudEngine;
-  final NeuralTtsClient? neuralTts;
 
   /// Seeded by tests; production picks a folder via the system picker.
   final Future<String?> Function() pickFolder;
@@ -76,7 +72,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   ReaderSettings get _s => widget.library.settings;
 
   late final ReadAloudEngine _speech;
-  late final NeuralTtsClient _neuralTts;
   List<ReadAloudVoice> _readAloudVoices = const [];
 
   bool _backingUp = false;
@@ -202,7 +197,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     _speech = widget.readAloudEngine ?? ReadAloudPlatform();
-    _neuralTts = widget.neuralTts ?? NeuralTtsPlatform();
     unawaited(_loadReadAloudVoices());
     ExternalDictionaryService.listApps().then((apps) {
       for (final app in apps) {
@@ -234,25 +228,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (_) {
       system = const [];
     }
-    List<ReadAloudVoice> neural;
-    try {
-      neural = (await _neuralTts.listVoices())
-          .map(
-            (voice) => ReadAloudVoice(
-              name: voice.id,
-              label: voice.label,
-              engine: ReadAloudEngineKind.neural,
-              downloaded: voice.downloaded,
-            ),
-          )
-          .toList();
-    } catch (_) {
-      neural = const [];
-    }
-    final voices = [...neural, ...system];
-    if (!mounted) return voices;
-    setState(() => _readAloudVoices = voices);
-    return voices;
+    if (!mounted) return system;
+    setState(() => _readAloudVoices = system);
+    return system;
   }
 
   Future<void> _setReadAloudVoice(String? name) async {
@@ -261,46 +239,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _update(() => _s.readAloudVoice = name);
   }
 
-  Future<void> _onReadAloudEngineChanged(ReadAloudEngineKind kind) async {
-    _update(() => _s.readAloudEngine = kind);
-    final neural = _readAloudVoices
-        .where((voice) => voice.engine == ReadAloudEngineKind.neural)
-        .toList();
-    if (kind == ReadAloudEngineKind.neural && neural.isNotEmpty) {
-      final voice = neural.firstWhere(
-        (candidate) => candidate.downloaded,
-        orElse: () => neural.first,
-      );
-      await _setReadAloudVoice(voice.name);
-    } else if (kind == ReadAloudEngineKind.system) {
-      await _setReadAloudVoice(null);
-    }
-  }
-
-  Future<List<ReadAloudVoice>> _downloadReadAloudVoice(String id) async {
-    final ok = await _neuralTts.downloadVoice(id);
-    final voices = await _loadReadAloudVoices();
-    if (!ok && mounted) {
-      BurrowToast.show(context, 'Could not download this voice');
-    }
-    return voices;
-  }
-
   Future<void> _showReadAloudPopup() => showReadAloudPopup(
     context: context,
     settings: _s,
     voices: _readAloudVoices,
-    onEngineChanged: _onReadAloudEngineChanged,
     onVoiceChanged: _setReadAloudVoice,
     onPitchChanged: (pitch) => setState(() => _s.readAloudPitch = pitch),
     onPitchChangeEnd: () => widget.library.saveSettings(),
-    onDownloadVoice: _downloadReadAloudVoice,
   );
-
-  String get _readAloudEngineLabel => switch (_s.readAloudEngine) {
-    ReadAloudEngineKind.system => 'System',
-    ReadAloudEngineKind.neural => 'Neural',
-  };
 
   String get _readAloudVoiceLabel {
     final name = _s.readAloudVoice;
@@ -623,7 +569,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               leading: Icon(Icons.volume_up, color: scheme.onSurfaceVariant),
               title: const Text('Voice', softWrap: false),
               subtitle: Text(
-                '$_readAloudEngineLabel · $_readAloudVoiceLabel',
+                _readAloudVoiceLabel,
                 style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
               ),
               trailing: const Icon(Icons.chevron_right),

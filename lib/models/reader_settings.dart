@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'highlight_palette.dart';
-import 'neural_voice.dart';
 
 /// Minimum brightness level (0–1). A low floor keeps the UI recoverable on
 /// devices where the hardware minimum backlight is very dim.
@@ -271,7 +270,6 @@ class ReaderSettings {
     this.defaultDictionary,
     this.highlightColorIndex = 0,
     this.readAloudRate = 1.0,
-    this.readAloudEngine = ReadAloudEngineKind.system,
     this.readAloudPitch = 1.0,
     this.readAloudVoice,
     this.readAloudBookId,
@@ -340,7 +338,6 @@ class ReaderSettings {
   /// Index into [kHighlightColors] used by the selection toolbar.
   int highlightColorIndex;
   double readAloudRate;
-  ReadAloudEngineKind readAloudEngine;
   double readAloudPitch;
 
   /// Android system TTS voice name. Null follows the device default voice.
@@ -391,7 +388,6 @@ class ReaderSettings {
     'defaultDictionary': defaultDictionary,
     'highlightColorIndex': highlightColorIndex,
     'readAloudRate': readAloudRate,
-    'readAloudEngine': readAloudEngine.name,
     'readAloudPitch': readAloudPitch,
     'readAloudVoice': readAloudVoice,
     'readAloudBookId': readAloudBookId,
@@ -493,15 +489,19 @@ class ReaderSettings {
       (json['readAloudPitch'] as num?)?.toDouble() ?? 1.0,
       1.0,
     ),
-    readAloudEngine: ReadAloudEngineKind.values.firstWhere(
-      (kind) => kind.name == json['readAloudEngine'],
-      orElse: () => ReadAloudEngineKind.system,
-    ),
-    readAloudVoice: json['readAloudVoice'] as String?,
+    readAloudVoice: _migrateReadAloudVoice(json['readAloudVoice']),
     readAloudBookId: json['readAloudBookId'] as String?,
     readAloudChapter: (json['readAloudChapter'] as num?)?.toInt() ?? 0,
     readAloudOffset: (json['readAloudOffset'] as num?)?.toInt() ?? 0,
   );
+
+  /// Drop saved neural voice ids left behind by older builds.
+  static String? _migrateReadAloudVoice(Object? value) {
+    final name = value as String?;
+    if (name == null) return null;
+    if (name.startsWith('neural:') || name.startsWith('piper:')) return null;
+    return name;
+  }
 
   /// Migrate the legacy `serif` bool to the new `fontFamily` string.
   static String? _migrateFontFamily(Map<String, dynamic> json) {

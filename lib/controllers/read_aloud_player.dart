@@ -2,54 +2,30 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../models/neural_voice.dart';
 import '../services/read_aloud_platform.dart';
 import 'read_aloud_controller.dart';
 
 /// Coordinates the reader-owned sentence queue with one Android utterance at a
 /// time. A generation-stamped ID makes late callbacks after stop harmless.
-///
-/// When a neural engine fails, the player switches to [fallback] for the rest
-/// of the session and reports the switch through [fallbackMessage]. The
-/// fallback is never written back to settings.
 class ReadAloudPlayer extends ChangeNotifier {
-  ReadAloudPlayer({required ReadAloudEngine engine, ReadAloudEngine? fallback})
+  ReadAloudPlayer({required ReadAloudEngine engine})
     : _primary = engine,
-      _fallback = fallback,
-      _active = engine,
-      _activeEngine = fallback == null
-          ? ReadAloudEngineKind.system
-          : ReadAloudEngineKind.neural {
+      _active = engine {
     _bind(_active);
     _controller.addListener(notifyListeners);
   }
 
   final ReadAloudEngine _primary;
-  final ReadAloudEngine? _fallback;
-  ReadAloudEngine _active;
+  final ReadAloudEngine _active;
   final ReadAloudController _controller = ReadAloudController();
   int _generation = 0;
   bool _starting = false;
   bool _ttsUnavailable = false;
-  ReadAloudEngineKind _activeEngine;
-  String? _fallbackMessage;
 
   ReadAloudStatus get status => _controller.status;
   SpokenSentence? get current => _controller.current;
   bool get isPlaying => _controller.isPlaying;
   bool get isStopped => _controller.isStopped;
-
-  /// Which engine is currently owning playback.
-  ReadAloudEngineKind get activeEngine => _activeEngine;
-
-  /// One-time notice after a neural failure, for the screen to show as a toast.
-  String? get fallbackMessage => _fallbackMessage;
-
-  /// Clears the notice once the screen has shown it.
-  void acknowledgeFallback() {
-    if (_fallbackMessage == null) return;
-    _fallbackMessage = null;
-  }
 
   /// Set when the native side reports no usable TTS engine. UI shows the
   /// message once, then calls [acknowledgeUnavailable].
@@ -87,7 +63,6 @@ class ReadAloudPlayer extends ChangeNotifier {
     final generation = ++_generation;
     _starting = true;
     _ttsUnavailable = false;
-    _fallbackMessage = null;
     try {
       // Only interrupt the engine when speech may actually be running. A
       // blind stop would cold-start the foreground service just to tear it
@@ -169,30 +144,10 @@ class ReadAloudPlayer extends ChangeNotifier {
   }
 
   void _onUtteranceError(String utteranceId) {
-    if (!utteranceId.startsWith('burrow-$_generation-')) return;
-    final fallback = _fallback;
-    if (fallback == null ||
-        _activeEngine == ReadAloudEngineKind.system ||
-        !isPlaying) {
-      _generation++;
-      _controller.clear();
-      unawaited(_active.stop());
-      return;
-    }
-    _unbind(_active);
-    _active = fallback;
-    _bind(_active);
-    _activeEngine = ReadAloudEngineKind.system;
-    _fallbackMessage = 'The neural voice failed. Using the system voice instead.';
-    notifyListeners();
-    unawaited(_retryOnFallback());
-  }
-
-  Future<void> _retryOnFallback() async {
-    final generation = ++_generation;
-    // The same platform instance can switch engine by clearing its voice.
-    unawaited(_active.setVoice(null));
-    if (generation == _generation) await _speakCurrent(generation);
+    if (!utteranceId.startsWith('burrow-$_generation-') || !isPlaying) return;
+    _generation++;
+    _controller.clear();
+    unawaited(_active.stop());
   }
 
   void _onTtsUnavailable() {
@@ -214,15 +169,6 @@ class ReadAloudPlayer extends ChangeNotifier {
     if (isStopped) _controller.resume();
   }
 
-  void _onEngineChanged(String engine) {
-    final kind = engine == 'system'
-        ? ReadAloudEngineKind.system
-        : ReadAloudEngineKind.neural;
-    if (kind == _activeEngine) return;
-    _activeEngine = kind;
-    notifyListeners();
-  }
-
   void _bind(ReadAloudEngine engine) {
     engine.onUtteranceCompleted = _onUtteranceCompleted;
     engine.onUtteranceError = _onUtteranceError;
@@ -230,7 +176,6 @@ class ReadAloudPlayer extends ChangeNotifier {
     engine.onPlaybackResumed = _onPlaybackResumed;
     engine.onSkipRequested = skipBySentence;
     engine.onTtsUnavailable = _onTtsUnavailable;
-    engine.onEngineChanged = _onEngineChanged;
   }
 
   void _unbind(ReadAloudEngine engine) {
@@ -240,7 +185,6 @@ class ReadAloudPlayer extends ChangeNotifier {
     engine.onPlaybackResumed = null;
     engine.onSkipRequested = null;
     engine.onTtsUnavailable = null;
-    engine.onEngineChanged = null;
   }
 
   @override
@@ -250,9 +194,6 @@ class ReadAloudPlayer extends ChangeNotifier {
     _controller.dispose();
     _unbind(_active);
     _primary.dispose();
-    if (_fallback != null && !identical(_fallback, _primary)) {
-      _fallback.dispose();
-    }
     super.dispose();
   }
 }

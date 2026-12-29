@@ -33,7 +33,6 @@ import '../services/comic_decode_ahead.dart';
 import '../services/import_helper.dart';
 import '../models/book.dart';
 import '../models/highlight_palette.dart';
-import '../models/neural_voice.dart';
 import '../models/page_spread.dart';
 import '../models/reader_settings.dart';
 import '../models/style_run.dart';
@@ -439,12 +438,7 @@ class ReaderScreenState extends State<ReaderScreen>
       if (mounted) setState(() {});
     });
     final speechPlatform = widget.readAloudEngine ?? ReadAloudPlatform();
-    _readAloud = ReadAloudPlayer(
-      engine: speechPlatform,
-      fallback: _settings.readAloudEngine == ReadAloudEngineKind.neural
-          ? speechPlatform
-          : null,
-    );
+    _readAloud = ReadAloudPlayer(engine: speechPlatform);
     _readAloud.addListener(_onReadAloudNotified);
     _selection.addListener(_onSelectionChanged);
     _bookmarkCtrl.addListener(() {
@@ -691,11 +685,6 @@ class ReaderScreenState extends State<ReaderScreen>
 
   void _onReadAloudNotified() {
     _onReadAloudChanged();
-    final message = _readAloud.fallbackMessage;
-    if (message != null && mounted) {
-      _readAloud.acknowledgeFallback();
-      BurrowToast.show(context, message, centered: true);
-    }
     if (mounted) setState(() {});
   }
 
@@ -2865,7 +2854,7 @@ class ReaderScreenState extends State<ReaderScreen>
         playing: _readAloud.isPlaying,
         rate: _settings.readAloudRate,
         pitch: _settings.readAloudPitch,
-        showPitch: _settings.readAloudEngine == ReadAloudEngineKind.system,
+        showPitch: true,
         onTogglePlay: _toggleReadAloud,
         onPrevious: () => unawaited(_readAloud.skipBySentence(-1)),
         onNext: () => unawaited(_readAloud.skipBySentence(1)),
