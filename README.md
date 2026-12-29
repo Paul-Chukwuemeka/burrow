@@ -128,6 +128,21 @@ keyPassword=…
 - **Back both up.** If the keystore or its password is lost, no future build can update an installed Burrow. Android only accepts updates signed with the same key, so recovery means uninstalling and losing the reader's library.
 - **No debug-key fallback.** Without `key.properties`, a release build fails with an error rather than producing a debug-signed APK. A debug-signed build shares the `applicationId` but not the signature, so it could never update a signed install. Debug builds and `flutter run` are unaffected.
 
+## Continuous integration
+
+The `android-build` GitHub Actions workflow builds split-per-ABI APKs on every push to `main`, on version tags (`v*`), on pull requests, and on manual runs. Each run uploads its APKs as workflow artifacts.
+
+To build signed release APKs in CI, add these repository secrets under **Settings → Secrets and variables → Actions**:
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | The release keystore encoded with `base64 -w 0 ~/.config/burrow/signing/burrow-release.jks` |
+| `ANDROID_KEYSTORE_PASSWORD` | The keystore password |
+| `ANDROID_KEY_ALIAS` | `burrow` |
+| `ANDROID_KEY_PASSWORD` | The key password |
+
+When all four secrets are present, the workflow writes a temporary `android/key.properties`, runs `flutter build apk --release --split-per-abi`, and removes the signing files afterward. When they are absent, the workflow builds debug APKs so pushes still produce an installable artifact.
+
 ## Content engine
 
 All parsing and metadata extraction run in a single **Rust engine** (native, via `flutter_rust_bridge`; see `rust/`). It handles every supported format: EPUB, TXT, CBZ, CBR (via the `rars` crate), and a PDF metadata stub.
