@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show Drag, DragStartBehavior;
 import '../theme/breakpoints.dart';
 import '../theme/component_tokens.dart';
 import '../theme/burrow_tokens.dart';
@@ -33,6 +34,7 @@ import '../services/import_helper.dart';
 import '../models/book.dart';
 import '../models/highlight_palette.dart';
 import '../models/neural_voice.dart';
+import '../models/page_spread.dart';
 import '../models/reader_settings.dart';
 import '../models/style_run.dart';
 import '../services/book_search.dart';
@@ -64,8 +66,10 @@ import '../widgets/reader_chapter_progress.dart';
 import '../widgets/reader_circle_button.dart';
 import '../widgets/reader_glass_band.dart';
 import '../widgets/m3_loading_indicator.dart';
+import '../widgets/press_morph.dart';
 import '../widgets/progressive_blur.dart';
 import '../widgets/scrubber_geometry.dart';
+import '../widgets/selection_toolbar.dart' show SelectionToolbarAnchor;
 import '../widgets/settings_sheet.dart';
 import '../widgets/toc_sheet.dart';
 import '../widgets/toast.dart';
@@ -88,6 +92,47 @@ List<int> fillOrderFor(int count, int anchor) {
     for (var c = a; c < count; c++) c,
     for (var c = a - 1; c >= 0; c--) c,
   ];
+}
+
+enum _PdfFitAction { width, page }
+
+/// Landscape spread state icon: one rectangle for a single page, two side by
+/// side for a dual-page spread.
+class _LandscapeSpreadIcon extends StatelessWidget {
+  const _LandscapeSpreadIcon({required this.dual});
+
+  final bool dual;
+
+  @override
+  Widget build(BuildContext context) {
+    final iconTheme = IconTheme.of(context);
+    final color =
+        iconTheme.color ?? Theme.of(context).colorScheme.onSurfaceVariant;
+    final size = iconTheme.size ?? 24;
+    final border = Border.all(color: color, width: 1.8);
+
+    Widget page(double width, double height) => Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        border: border,
+        borderRadius: BorderRadius.circular(1.5),
+      ),
+    );
+
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Center(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: dual
+              ? [page(8, 17), const SizedBox(width: 2), page(8, 17)]
+              : [page(13, 18)],
+        ),
+      ),
+    );
+  }
 }
 
 class ReaderScreen extends StatefulWidget {
@@ -256,8 +301,6 @@ class ReaderScreenState extends State<ReaderScreen>
   // Zoom state (PDF + comic).
   bool _zoomMode = false;
   double _zoomLevel = 1.0;
-  static const double _zoomStep = 0.15;
-  static const double _zoomMin = 0.5;
   static const double _zoomMax = 4.0;
   TransformationController? _comicTransformationController;
 
@@ -311,6 +354,9 @@ class ReaderScreenState extends State<ReaderScreen>
   // Comic state.
   late final ComicReaderController _comicCtrl;
 
+  bool _tocSheetOpen = false;
+  bool _settingsSheetOpen = false;
+
   // Selection toolbar state.
   SelectionToolbarOverlay? _selectionToolbar;
   final ReaderSelection _selection = ReaderSelection();
@@ -320,6 +366,28 @@ class ReaderScreenState extends State<ReaderScreen>
   }
 
   bool get _isPdf => _book.format == BookFormat.pdf;
+
+  bool _isLandscape(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    return size.width > size.height;
+  }
+
+  bool _pdfSpreadsActive(BuildContext context) =>
+      _settings.landscapeSpreads && _isLandscape(context);
+
+  String _spreadLabel({
+    required int pageIndex,
+    required int pageCount,
+    required bool spreads,
+  }) {
+    if (pageCount == 0) return '-/-';
+    if (!spreads) return 'Page ${pageIndex + 1} of $pageCount';
+    final spread = PageSpreads.spreadIndexForPage(pageIndex);
+    final pages = PageSpreads.pagesOfSpread(spread, pageCount);
+    if (pages.length < 2) return 'Page ${pages[0] + 1} of $pageCount';
+    return 'Pages ${pages[0] + 1}-${pages[1] + 1} of $pageCount';
+  }
+
   bool get _isComic =>
       _book.format == BookFormat.cbz || _book.format == BookFormat.cbr;
   bool get _showSearch => !_isComic;
@@ -388,10 +456,7 @@ class ReaderScreenState extends State<ReaderScreen>
     });
     WidgetsBinding.instance.addObserver(this);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    SystemChrome.setPreferredOrientations([
-      DeviceOrientation.portraitUp,
-      DeviceOrientation.portraitDown,
-    ]);
+    _applyOrientation();
     if (_settings.keepScreenOn) WakelockPlus.enable();
     BrightnessController.instance.apply(_settings.brightness);
     _bookmarkCtrl.loadBookmarks();
@@ -532,8 +597,8 @@ class ReaderScreenState extends State<ReaderScreen>
     _doc = null;
     WakelockPlus.disable();
     BrightnessController.instance.reset();
+    unawaited(SystemChrome.setPreferredOrientations(const []));
     unawaited(applyDefaultSystemUi());
-    SystemChrome.setPreferredOrientations([]);
     super.dispose();
   }
 
@@ -807,24 +872,6 @@ class ReaderScreenState extends State<ReaderScreen>
     _applyZoom();
   }
 
-  void _zoomIn() {
-    if (!_supportsZoom || !_zoomMode) return;
-    setState(() {
-      _zoomLevel = (_zoomLevel + _zoomStep).clamp(_zoomMin, _zoomMax);
-      _settings.lastZoomLevel = _zoomLevel;
-    });
-    _applyZoom();
-  }
-
-  void _zoomOut() {
-    if (!_supportsZoom || !_zoomMode) return;
-    setState(() {
-      _zoomLevel = (_zoomLevel - _zoomStep).clamp(_zoomMin, _zoomMax);
-      _settings.lastZoomLevel = _zoomLevel;
-    });
-    _applyZoom();
-  }
-
   void _applyZoom() {
     if (_isPdf) {
       _applyPdfZoom();
@@ -912,16 +959,14 @@ class ReaderScreenState extends State<ReaderScreen>
     }
   }
 
-  /// Resets every comic transform to fit scale — used when leaving zoom
-  /// mode. Per-page vertical transformers must all be reset because their
-  /// InteractiveViewers become uncontrolled ([_zoomMode == false], null
-  /// controller) and would otherwise stay stuck zoomed with no gesture to
-  /// undo it.
+  /// Resets every comic transform to fit scale, including off-screen pages
+  /// whose transforms are still retained.
   void _resetComicTransforms() {
     _comicTransformationController?.value = Matrix4.identity();
     for (final tc in _comicCtrl.verticalTransformers.toList()) {
       tc.value = Matrix4.identity();
     }
+    if (_comicZoomed && mounted) setState(() => _comicZoomed = false);
   }
 
   // ---------------------------------------------------------------------------
@@ -1599,6 +1644,132 @@ class ReaderScreenState extends State<ReaderScreen>
   /// time.
   Timer? _settingsSaveDebounce;
 
+  ReaderOrientationMode _orientationMode = ReaderOrientationMode.system;
+  _PdfFitAction _pdfFitAction = _PdfFitAction.width;
+
+  void _applyOrientation() {
+    final orientations = switch (_orientationMode) {
+      ReaderOrientationMode.system => const <DeviceOrientation>[],
+      ReaderOrientationMode.portrait => const [DeviceOrientation.portraitUp],
+      ReaderOrientationMode.landscape => const [
+        DeviceOrientation.landscapeLeft,
+        DeviceOrientation.landscapeRight,
+      ],
+    };
+    unawaited(SystemChrome.setPreferredOrientations(orientations));
+  }
+
+  void _setOrientation(ReaderOrientationMode mode) {
+    if (_orientationMode == mode) return;
+    setState(() => _orientationMode = mode);
+    _applyOrientation();
+  }
+
+  void _cycleOrientation() {
+    const values = ReaderOrientationMode.values;
+    final next = values[(values.indexOf(_orientationMode) + 1) % values.length];
+    _setOrientation(next);
+  }
+
+  void _updateReaderSetting(void Function() mutate) {
+    mutate();
+    _onSettingsChanged();
+  }
+
+  void _togglePaginatedReading() {
+    _updateReaderSetting(() {
+      _settings.comicReadingMode =
+          _settings.comicReadingMode == ComicReadingMode.paginated
+          ? ComicReadingMode.vertical
+          : ComicReadingMode.paginated;
+    });
+  }
+
+  void _toggleLandscapeSpreads() {
+    _updateReaderSetting(
+      () => _settings.landscapeSpreads = !_settings.landscapeSpreads,
+    );
+  }
+
+  void _setComicFitMode(ComicFitMode mode) {
+    if (_settings.comicFitMode == mode) return;
+    _updateReaderSetting(() => _settings.comicFitMode = mode);
+  }
+
+  void _cycleComicFitMode() {
+    const values = ComicFitMode.values;
+    final next =
+        values[(values.indexOf(_settings.comicFitMode) + 1) % values.length];
+    _setComicFitMode(next);
+  }
+
+  void _cyclePdfFit() {
+    final next = _pdfFitAction == _PdfFitAction.width
+        ? _PdfFitAction.page
+        : _PdfFitAction.width;
+    setState(() => _pdfFitAction = next);
+    if (next == _PdfFitAction.width) {
+      _fitPdfWidth();
+    } else {
+      _fitPdfPage();
+    }
+  }
+
+  void _fitPdfWidth() {
+    if (!_isPdf) return;
+    _pdfCtrl.pdfController.goToPage(
+      pageNumber: _pdfCtrl.pdfPage,
+      anchor: PdfPageAnchor.left,
+    );
+  }
+
+  void _fitPdfPage() {
+    if (!_isPdf) return;
+    _pdfCtrl.pdfController.goToPage(
+      pageNumber: _pdfCtrl.pdfPage,
+      anchor: PdfPageAnchor.center,
+    );
+  }
+
+  IconData get _orientationIcon => switch (_orientationMode) {
+    ReaderOrientationMode.system => Icons.screen_rotation,
+    ReaderOrientationMode.portrait => Icons.stay_current_portrait,
+    ReaderOrientationMode.landscape => Icons.stay_current_landscape,
+  };
+
+  String get _orientationLabel => switch (_orientationMode) {
+    ReaderOrientationMode.system => 'Auto',
+    ReaderOrientationMode.portrait => 'Portrait',
+    ReaderOrientationMode.landscape => 'Landscape',
+  };
+
+  String get _comicFitLabel => switch (_settings.comicFitMode) {
+    ComicFitMode.contain => 'Fit',
+    ComicFitMode.fitWidth => 'Width',
+    ComicFitMode.fitHeight => 'Height',
+  };
+
+  IconData get _comicFitIcon => switch (_settings.comicFitMode) {
+    ComicFitMode.contain => Icons.aspect_ratio,
+    ComicFitMode.fitWidth => Icons.width_full,
+    ComicFitMode.fitHeight => Icons.height,
+  };
+
+  IconData get _pdfFitIcon => switch (_pdfFitAction) {
+    _PdfFitAction.width => Icons.width_full,
+    _PdfFitAction.page => Icons.aspect_ratio,
+  };
+
+  String get _pdfFitLabel => switch (_pdfFitAction) {
+    _PdfFitAction.width => 'Fit width',
+    _PdfFitAction.page => 'Fit page',
+  };
+
+  IconData get _comicPaginationIcon =>
+      _settings.comicReadingMode == ComicReadingMode.paginated
+      ? Icons.chrome_reader_mode
+      : Icons.swap_vert;
+
   void _onSettingsChanged() {
     _settingsSaveDebounce?.cancel();
     _settingsSaveDebounce = Timer(const Duration(milliseconds: 600), () {
@@ -1975,54 +2146,50 @@ class ReaderScreenState extends State<ReaderScreen>
         ? 'Page ${result.chapter}: $snippet'
         : 'Chapter ${result.chapter + 1}'
               '${page == null ? '' : ', page $page'}: $snippet';
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(20),
-    );
     return Semantics(
       button: true,
       label: semanticsLabel,
       excludeSemantics: true,
-      child: Material(
+      child: PressMorphSurface(
+        onTap: () {
+          _jumpToResult(index);
+          // Keep the matches so the page can highlight them after the
+          // overlay closes.
+          _searchCtrl.dismissSearch();
+        },
+        active: isCurrent,
         color: isCurrent
             ? scheme.secondaryContainer
             : scheme.surfaceContainerLow,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          customBorder: shape,
-          onTap: () {
-            _jumpToResult(index);
-            // Keep the matches so the page can highlight them after the
-            // overlay closes.
-            _searchCtrl.dismissSearch();
-          },
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    location,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: theme.muted,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
+        restShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        builder: (context, shape, pressed) => ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  location,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: theme.muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                   ),
-                  const SizedBox(height: 4),
-                  Text.rich(
-                    TextSpan(
-                      children: _snippetSpans(snippet, query, base, match),
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 4),
+                Text.rich(
+                  TextSpan(
+                    children: _snippetSpans(snippet, query, base, match),
                   ),
-                ],
-              ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
             ),
           ),
         ),
@@ -2084,6 +2251,7 @@ class ReaderScreenState extends State<ReaderScreen>
 
   void _showSelectionToolbar(
     Offset globalPosition, {
+    SelectionToolbarAnchor? anchor,
     required bool singleWord,
     required String word,
     required String text,
@@ -2092,6 +2260,18 @@ class ReaderScreenState extends State<ReaderScreen>
     VoidCallback? onReadFromHere,
     VoidCallback? onReadSelection,
   }) {
+    final existing = _currentSelectionHighlight();
+    final hasExisting = existing != null;
+    final underlineExisting =
+        existing != null && isUnderlineHighlight(existing.color);
+    final currentColor =
+        existing != null &&
+            !underlineExisting &&
+            existing.color >= 0 &&
+            existing.color < kHighlightColorCount
+        ? existing.color
+        : _settings.highlightColorIndex;
+
     _selectionToolbar ??= SelectionToolbarOverlay(
       context: context,
       theme: _settings.colors,
@@ -2103,10 +2283,20 @@ class ReaderScreenState extends State<ReaderScreen>
     );
     _selectionToolbar!.show(
       globalPosition,
+      anchor: anchor,
       singleWord: singleWord,
       word: word,
       text: text,
       onHighlight: onHighlight,
+      onHighlightColor: (index) =>
+          unawaited(_applyHighlightColor(index, existing: existing)),
+      onUnderline: () => unawaited(_applyUnderline(existing: existing)),
+      onRemoveHighlight: existing == null
+          ? null
+          : () => unawaited(_removeSelectionHighlight(existing)),
+      currentHighlightColor: currentColor,
+      hasHighlight: hasExisting,
+      isUnderlineHighlight: underlineExisting,
       onNote: onNote,
       onReadFromHere: onReadFromHere,
       onReadSelection: onReadSelection,
@@ -2114,9 +2304,9 @@ class ReaderScreenState extends State<ReaderScreen>
     setState(() {});
   }
 
-  /// Shows the toolbar for the live selection (if any) at [globalPosition],
-  /// which is where the finger lifted.
-  void _showSelectionToolbarAt(Offset globalPosition) {
+  /// Shows the toolbar for the live selection (if any) anchored around
+  /// [anchor], measured from the rendered selection.
+  void _showSelectionToolbarAt(SelectionToolbarAnchor anchor) {
     final doc = _doc;
     final start = _selection.start;
     final end = _selection.end;
@@ -2138,9 +2328,10 @@ class ReaderScreenState extends State<ReaderScreen>
       charsBefore: _charsBefore,
     );
     _showSelectionToolbar(
-      globalPosition,
+      anchor.anchorPoint,
+      anchor: anchor,
       singleWord: singleWord,
-      word: _firstWordOf(text),
+      word: firstWordOf(text),
       text: text,
       onHighlight: () => _saveReflowableHighlight(),
       onNote: _promptHighlightNote,
@@ -2149,8 +2340,109 @@ class ReaderScreenState extends State<ReaderScreen>
     );
   }
 
-  Future<void> _saveReflowableHighlight({String note = ''}) async {
-    if (_isPdf) return _savePdfHighlight(note: note);
+  /// The existing highlight matching the live selection, when there is one.
+  db.HighlightRow? _currentSelectionHighlight() {
+    if (_isPdf) {
+      final pending = _pendingPdfSelection;
+      if (pending == null) return null;
+      for (final row in _highlightCtrl.highlights) {
+        if (row.page == pending.page && row.segments == pending.segments) {
+          return row;
+        }
+      }
+      return null;
+    }
+    final start = _selection.start;
+    final end = _selection.end;
+    if (start == null || end == null || _doc == null) return null;
+    final locator = reflowableLocatorFromFlat(
+      start: start,
+      end: end,
+      charsBefore: _charsBefore,
+    );
+    final candidates = _highlightCtrl.forChapter(locator.chapter);
+    for (final row in candidates) {
+      if (row.chapter == locator.chapter &&
+          row.startOffset == locator.startOffset &&
+          row.endChapter == locator.endChapter &&
+          row.endOffset == locator.endOffset) {
+        return row;
+      }
+    }
+    for (final row in candidates) {
+      final startChapter = row.chapter;
+      if (startChapter == null ||
+          startChapter < 0 ||
+          startChapter >= _charsBefore.length) {
+        continue;
+      }
+      final endChapter = row.endChapter ?? startChapter;
+      if (endChapter < 0 || endChapter >= _charsBefore.length) continue;
+      final rowStart = _charsBefore[startChapter] + (row.startOffset ?? 0);
+      final rowEnd = _charsBefore[endChapter] + (row.endOffset ?? 0);
+      if (rowStart <= start && end <= rowEnd) return row;
+    }
+    return null;
+  }
+
+  Future<void> _clearSelectionAfterAction() async {
+    if (_isPdf) {
+      _pendingPdfSelection = null;
+      _dismissSelectionToolbar();
+      final selection = _pdfSelection;
+      _pdfSelection = null;
+      if (selection is PdfTextSelectionDelegate) {
+        await selection.clearTextSelection();
+      }
+      return;
+    }
+    _clearSelection();
+  }
+
+  Future<void> _applyHighlightColor(
+    int index, {
+    db.HighlightRow? existing,
+  }) async {
+    final color = index.clamp(0, kHighlightColorCount - 1);
+    if (_settings.highlightColorIndex != color) {
+      _settings.highlightColorIndex = color;
+      unawaited(widget.library.saveSettings());
+    }
+    if (existing != null) {
+      await _highlightCtrl.updateColor(existing.id, color);
+      if (!mounted) return;
+      await _clearSelectionAfterAction();
+      return;
+    }
+    if (_isPdf) {
+      await _savePdfHighlight(color: color);
+    } else {
+      await _saveReflowableHighlight(color: color);
+    }
+  }
+
+  Future<void> _applyUnderline({db.HighlightRow? existing}) async {
+    if (existing != null) {
+      await _highlightCtrl.updateColor(existing.id, kUnderlineHighlightColor);
+      if (!mounted) return;
+      await _clearSelectionAfterAction();
+      return;
+    }
+    if (_isPdf) {
+      await _savePdfHighlight(color: kUnderlineHighlightColor);
+    } else {
+      await _saveReflowableHighlight(color: kUnderlineHighlightColor);
+    }
+  }
+
+  Future<void> _removeSelectionHighlight(db.HighlightRow row) async {
+    await _clearSelectionAfterAction();
+    if (!mounted) return;
+    await _deleteHighlightWithUndo(row);
+  }
+
+  Future<void> _saveReflowableHighlight({String note = '', int? color}) async {
+    if (_isPdf) return _savePdfHighlight(note: note, color: color);
     final doc = _doc;
     final start = _selection.start;
     final end = _selection.end;
@@ -2169,7 +2461,7 @@ class ReaderScreenState extends State<ReaderScreen>
       start: start,
       end: end,
       charsBefore: _charsBefore,
-      color: _settings.highlightColorIndex,
+      color: color ?? _settings.highlightColorIndex,
       note: note,
     );
     if (!mounted) return;
@@ -2177,7 +2469,7 @@ class ReaderScreenState extends State<ReaderScreen>
     _showHighlightSaved();
   }
 
-  Future<void> _savePdfHighlight({String note = ''}) async {
+  Future<void> _savePdfHighlight({String note = '', int? color}) async {
     final pending = _pendingPdfSelection;
     if (pending == null) return;
 
@@ -2185,7 +2477,7 @@ class ReaderScreenState extends State<ReaderScreen>
       text: pending.text,
       page: pending.page,
       segments: pending.segments,
-      color: _settings.highlightColorIndex,
+      color: color ?? _settings.highlightColorIndex,
       note: note,
     );
     if (!mounted) return;
@@ -2214,17 +2506,31 @@ class ReaderScreenState extends State<ReaderScreen>
         rect.right,
         rect.bottom,
       ).toRectInDocument(page: page, pageRect: pageRect);
-      canvas.drawRect(
-        target,
-        Paint()..color = highlightBackground(item.color, dark: dark),
-      );
+      if (isUnderlineHighlight(item.color)) {
+        final y = target.bottom - 2;
+        canvas.drawLine(
+          Offset(target.left, y),
+          Offset(target.right, y),
+          Paint()
+            ..color = _settings.colors.accent
+            ..strokeWidth = 2,
+        );
+      } else {
+        canvas.drawRect(
+          target,
+          Paint()..color = highlightBackground(item.color, dark: dark),
+        );
+      }
       if (item.note) {
         // Same note marker as reflowable text: a dashed underline, never a
         // solid one.
         _paintDashedUnderline(
           canvas,
           target,
-          highlightNoteUnderline(item.color, dark: dark),
+          highlightNoteUnderline(
+            isUnderlineHighlight(item.color) ? 0 : item.color,
+            dark: dark,
+          ),
         );
       }
     }
@@ -2459,15 +2765,6 @@ class ReaderScreenState extends State<ReaderScreen>
     }
   }
 
-  /// The first word of [text], punctuation-trimmed. Used for the dictionary
-  /// action, which only appears for a single-word selection.
-  static String _firstWordOf(String text) {
-    final match = RegExp(
-      r"[A-Za-z0-9\u00C0-\u024F]+(?:['\u2019][A-Za-z0-9\u00C0-\u024F]+)*",
-    ).firstMatch(text);
-    return match?.group(0) ?? text.trim();
-  }
-
   void _dismissSelectionToolbar() {
     _selectionToolbar?.dismiss();
     if (mounted) setState(() {});
@@ -2511,8 +2808,16 @@ class ReaderScreenState extends State<ReaderScreen>
         ),
       );
     }
+    final scheme = readerColorScheme(theme);
     return Theme(
-      data: Theme.of(context).copyWith(colorScheme: readerColorScheme(theme)),
+      data: Theme.of(context).copyWith(
+        colorScheme: scheme,
+        textSelectionTheme: TextSelectionThemeData(
+          cursorColor: scheme.primary,
+          selectionColor: scheme.primary.withValues(alpha: 0.3),
+          selectionHandleColor: scheme.primary,
+        ),
+      ),
       child: Scaffold(
         backgroundColor: theme.background,
         // The reader runs immersive and draws edge to edge. Page viewers are
@@ -2600,6 +2905,7 @@ class ReaderScreenState extends State<ReaderScreen>
         onRelinked: _retryAfterRelink,
       );
     }
+    final spreads = _settings.landscapeSpreads && _isLandscape(context);
     final viewer = PdfViewer.file(
       _book.path,
       key: ValueKey(_book.path),
@@ -2683,8 +2989,19 @@ class ReaderScreenState extends State<ReaderScreen>
             );
             _pdfSelection = selection;
             final size = MediaQuery.sizeOf(context);
+            final center = Offset(size.width / 2, size.height / 2);
             _showSelectionToolbar(
-              Offset(size.width / 2, size.height / 2),
+              center,
+              anchor: SelectionToolbarAnchor(
+                selectionRect: Rect.fromCenter(
+                  center: center,
+                  width: 1,
+                  height: 1,
+                ),
+                top: center.dy,
+                bottom: center.dy,
+                anchorPoint: center,
+              ),
               singleWord: false,
               word: '',
               text: selectedText,
@@ -2696,7 +3013,26 @@ class ReaderScreenState extends State<ReaderScreen>
         scrollPhysics: _settings.pdfContinuousScroll
             ? null
             : const NeverScrollableScrollPhysics(),
-        layoutPages: _settings.pdfLayoutDirection == PdfLayoutDirection.vertical
+        layoutPages: spreads
+            ? (pages, params) {
+                final geometry = layoutPageSpreads(
+                  pageSizes: [
+                    for (final page in pages) Size(page.width, page.height),
+                  ],
+                  margin: params.margin,
+                  rtl:
+                      _settings.pdfLayoutDirection ==
+                      PdfLayoutDirection.horizontalRtl,
+                  horizontal:
+                      _settings.pdfLayoutDirection !=
+                      PdfLayoutDirection.vertical,
+                );
+                return PdfPageLayout(
+                  pageLayouts: geometry.pageRects,
+                  documentSize: geometry.documentSize,
+                );
+              }
+            : _settings.pdfLayoutDirection == PdfLayoutDirection.vertical
             ? null
             : (pages, params) {
                 final margin = params.margin;
@@ -2788,9 +3124,11 @@ class ReaderScreenState extends State<ReaderScreen>
         IgnorePointer(
           ignoring: !_chromeVisible,
           child: _chrome(
-            centerLabel: _pdfCtrl.pdfPageCount == 0
-                ? '-/-'
-                : 'Page ${_pdfCtrl.pdfPage} of ${_pdfCtrl.pdfPageCount}',
+            centerLabel: _spreadLabel(
+              pageIndex: _pdfCtrl.pdfPage - 1,
+              pageCount: _pdfCtrl.pdfPageCount,
+              spreads: spreads,
+            ),
             sliderMax: _pdfCtrl.pdfPageCount > 1 ? _pdfCtrl.pdfPageCount : 1,
             sliderValue: _pdfCtrl.pdfPage.clamp(
               1,
@@ -2867,10 +3205,7 @@ class ReaderScreenState extends State<ReaderScreen>
               const SizedBox(height: 12),
               Text(
                 'Extracting page ${progress.completed + 1} of ${progress.total}',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: theme.muted,
-                ),
+                style: TextStyle(fontSize: 13, color: theme.muted),
               ),
             ],
           ],
@@ -2901,6 +3236,11 @@ class ReaderScreenState extends State<ReaderScreen>
 
   Widget _buildComicPaginated(ReaderTheme theme) {
     final rtl = _settings.comicReadingDirection == ComicReadingDirection.rtl;
+    final pageCount = _comicCtrl.comicPageCount;
+    final spreads = _settings.landscapeSpreads && _isLandscape(context);
+    _comicCtrl.ensurePagingController(spreads: spreads);
+    final pageController = _comicCtrl.comicPageController!;
+    final visualCount = _comicCtrl.visualPageCount;
     _comicTransformationController ??= TransformationController();
     _listenComicTransform(_comicTransformationController!);
     // While the page is zoomed in, the pager must not compete for the drag:
@@ -2915,7 +3255,7 @@ class ReaderScreenState extends State<ReaderScreen>
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapUp: (details) {
-              if (_zoomMode) return; // let InteractiveViewer handle taps
+              if (zoomed) return; // let the zoomed page keep its gestures
               final w =
                   (context.size?.width ?? MediaQuery.sizeOf(context).width) -
                   cutout.horizontal;
@@ -2931,64 +3271,90 @@ class ReaderScreenState extends State<ReaderScreen>
             onDoubleTapDown: (_) => _toggleZoomMode(),
             child: PageView.builder(
               reverse: rtl,
-              controller: _comicCtrl.comicPageController!,
+              controller: pageController,
               physics: zoomed ? const NeverScrollableScrollPhysics() : null,
               // Warm the adjacent pages during flips: combined with the
               // decode-ahead window they render without a decode stall.
               allowImplicitScrolling: true,
-              itemCount: _comicCtrl.comicPageCount,
+              itemCount: visualCount,
               onPageChanged: (i) {
-                _comicCtrl.notePageChanged(i);
+                final page = _comicCtrl.pageForVisualIndex(i);
+                _comicCtrl.notePageChanged(page);
                 _updateIssuePopup(userDriven: true);
                 widget.library.savePosition(
                   id: _book.id,
-                  chapter: i,
+                  chapter: page,
                   offset: 0,
-                  progress: _comicCtrl.comicPageCount == 0
-                      ? 0
-                      : (i + 1) / _comicCtrl.comicPageCount,
+                  progress: pageCount == 0 ? 0 : (page + 1) / pageCount,
                 );
-                _advanceComicWindow(i);
-                if (_comicCtrl.comicPreviewVisible) _scrollToPreviewPage(i);
+                _advanceComicWindow(page);
+                if (_comicCtrl.comicPreviewVisible) _scrollToPreviewPage(page);
               },
               itemBuilder: (context, i) {
-                final meta = _comicCtrl.pageMetaAt(i);
-                final bounds = meta == null
-                    ? null
-                    : comicPageDecodeBounds(
-                        fit: _comicCtrl.boxFit,
-                        viewport: MediaQuery.sizeOf(context),
-                        devicePixelRatio: MediaQuery.devicePixelRatioOf(
-                          context,
-                        ),
-                        intrinsic: (meta.intrinsicWidth, meta.intrinsicHeight),
-                      );
-                final page = _comicCtrl.isLazy
-                    ? _LazyComicPageWidget(
-                        provider: _comicCtrl.comicPageProvider!,
-                        pageIndex: i,
-                        fit: _comicCtrl.boxFit,
-                        bounds: bounds,
-                      )
-                    : ComicImage(
-                        bytes: _comicCtrl.comicPages[i],
-                        fit: _comicCtrl.boxFit,
-                        provider: bounds == null
-                            ? null
-                            : comicPageImageProvider(
-                                _comicCtrl.comicPages[i],
-                                bounds,
-                              ),
-                      );
-                if (_zoomMode) {
-                  return InteractiveViewer(
-                    transformationController: _comicTransformationController,
-                    minScale: 1.0,
-                    maxScale: _zoomMax,
-                    child: Center(child: page),
+                final pages = spreads
+                    ? PageSpreads.pagesOfSpread(i, pageCount)
+                    : [i];
+                if (pages.isEmpty) return const SizedBox.shrink();
+                final viewport = MediaQuery.sizeOf(context);
+                final pageViewport = pages.length == 2
+                    ? Size(viewport.width / 2, viewport.height)
+                    : viewport;
+
+                Widget buildPage(int pageIndex) {
+                  final meta = _comicCtrl.pageMetaAt(pageIndex);
+                  final bounds = meta == null
+                      ? null
+                      : comicPageDecodeBounds(
+                          fit: _comicCtrl.boxFit,
+                          viewport: pageViewport,
+                          devicePixelRatio: MediaQuery.devicePixelRatioOf(
+                            context,
+                          ),
+                          intrinsic: (
+                            meta.intrinsicWidth,
+                            meta.intrinsicHeight,
+                          ),
+                        );
+                  if (_comicCtrl.isLazy) {
+                    return _LazyComicPageWidget(
+                      provider: _comicCtrl.comicPageProvider!,
+                      pageIndex: pageIndex,
+                      fit: _comicCtrl.boxFit,
+                      bounds: bounds,
+                    );
+                  }
+                  return ComicImage(
+                    bytes: _comicCtrl.comicPages[pageIndex],
+                    fit: _comicCtrl.boxFit,
+                    provider: bounds == null
+                        ? null
+                        : comicPageImageProvider(
+                            _comicCtrl.comicPages[pageIndex],
+                            bounds,
+                          ),
                   );
                 }
-                return Center(child: page);
+
+                final Widget content;
+                if (pages.length == 2) {
+                  content = Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+                    children: [
+                      Expanded(child: buildPage(pages[0])),
+                      Expanded(child: buildPage(pages[1])),
+                    ],
+                  );
+                } else {
+                  content = Center(child: buildPage(pages[0]));
+                }
+                return InteractiveViewer(
+                  transformationController: _comicTransformationController,
+                  minScale: 1.0,
+                  maxScale: _zoomMax,
+                  panEnabled: zoomed,
+                  child: content,
+                );
               },
             ),
           ),
@@ -2996,20 +3362,20 @@ class ReaderScreenState extends State<ReaderScreen>
         IgnorePointer(
           ignoring: !_chromeVisible,
           child: _chrome(
-            centerLabel:
-                'Page ${_comicCtrl.comicPage + 1} of ${_comicCtrl.comicPageCount}',
-            sliderMax: _comicCtrl.comicPageCount > 1
-                ? _comicCtrl.comicPageCount
-                : 1,
+            centerLabel: _spreadLabel(
+              pageIndex: _comicCtrl.comicPage,
+              pageCount: pageCount,
+              spreads: spreads,
+            ),
+            sliderMax: pageCount > 1 ? pageCount : 1,
             sliderValue: (_comicCtrl.comicPage + 1).clamp(
               1,
-              _comicCtrl.comicPageCount > 0 ? _comicCtrl.comicPageCount : 1,
+              pageCount > 0 ? pageCount : 1,
             ),
             scrubberPageForValue: (v) => v,
             scrubberSemanticLabel: 'Page scrubber',
             scrubberMin: 1,
-            scrubberSemanticValueLabel: (v) =>
-                'Page $v of ${_comicCtrl.comicPageCount}',
+            scrubberSemanticValueLabel: (v) => 'Page $v of $pageCount',
             onSliderChanged: (v) {
               _comicCtrl.jumpToPage(v - 1);
             },
@@ -3020,7 +3386,10 @@ class ReaderScreenState extends State<ReaderScreen>
     );
   }
 
+  Drag? _verticalComicDrag;
+
   Widget _buildComicVertical(ReaderTheme theme) {
+    _comicCtrl.noteVerticalLayout();
     _comicCtrl.comicVerticalScrollController ??= ScrollController();
     final controller = _comicCtrl.comicVerticalScrollController!;
     final cutout = displayCutoutInsets(MediaQuery.of(context));
@@ -3052,6 +3421,7 @@ class ReaderScreenState extends State<ReaderScreen>
           padding: cutout,
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
+            onTap: () => setState(() => _chromeVisible = !_chromeVisible),
             onDoubleTapDown: (_) => _toggleZoomMode(),
             child: ListView.builder(
               controller: controller,
@@ -3065,24 +3435,53 @@ class ReaderScreenState extends State<ReaderScreen>
               itemBuilder: (context, i) {
                 final transform = _comicCtrl.verticalTransformer(i);
                 _listenComicTransform(transform);
-                return InteractiveViewer(
+                return Stack(
                   key: _comicCtrl.verticalPageKey(i),
-                  transformationController: _zoomMode ? transform : null,
-                  minScale: 1.0,
-                  maxScale: _zoomMode ? _zoomMax : 1.0,
-                  scaleEnabled: _zoomMode,
-                  child: Center(
-                    child: _comicCtrl.isLazy
-                        ? _LazyComicPageWidget(
-                            provider: _comicCtrl.comicPageProvider!,
-                            pageIndex: i,
-                            fit: _comicCtrl.boxFit,
-                          )
-                        : ComicImage(
-                            bytes: _comicCtrl.comicPages[i],
-                            fit: _comicCtrl.boxFit,
-                          ),
-                  ),
+                  children: [
+                    InteractiveViewer(
+                      transformationController: transform,
+                      minScale: 1.0,
+                      maxScale: _zoomMax,
+                      panEnabled: _comicTransformZoomed(transform),
+                      child: Center(
+                        child: _comicCtrl.isLazy
+                            ? _LazyComicPageWidget(
+                                provider: _comicCtrl.comicPageProvider!,
+                                pageIndex: i,
+                                fit: _comicCtrl.boxFit,
+                                reserveFitWidth:
+                                    _comicCtrl.boxFit == BoxFit.fitWidth,
+                              )
+                            : ComicImage(
+                                bytes: _comicCtrl.comicPages[i],
+                                fit: _comicCtrl.boxFit,
+                              ),
+                      ),
+                    ),
+                    if (!_anyComicTransformZoomed())
+                      Positioned.fill(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.translucent,
+                          dragStartBehavior: DragStartBehavior.down,
+                          onVerticalDragStart: (details) {
+                            _verticalComicDrag = controller.position.drag(
+                              details,
+                              () => _verticalComicDrag = null,
+                            );
+                          },
+                          onVerticalDragUpdate: (details) =>
+                              _verticalComicDrag?.update(details),
+                          onVerticalDragEnd: (details) {
+                            _verticalComicDrag?.end(details);
+                            _verticalComicDrag = null;
+                          },
+                          onVerticalDragCancel: () {
+                            _verticalComicDrag?.cancel();
+                            _verticalComicDrag = null;
+                          },
+                        ),
+                      ),
+                  ],
                 );
               },
             ),
@@ -3384,6 +3783,7 @@ class ReaderScreenState extends State<ReaderScreen>
                     onSelectionDragged: _selection.dragToOffset,
                     onSelectionMissed: _clearSelection,
                     onSelectionSettled: _showSelectionToolbarAt,
+                    onSelectionDragStarted: _dismissSelectionToolbar,
                     onHandleDragged: (isStart, offset) => isStart
                         ? _selection.setStart(offset)
                         : _selection.setEnd(offset),
@@ -3530,6 +3930,21 @@ class ReaderScreenState extends State<ReaderScreen>
   void _flip(int direction) {
     if (_isPdf) {
       if (!_pdfCtrl.pdfController.isReady) return;
+      if (_pdfSpreadsActive(context)) {
+        final count = _pdfCtrl.pdfPageCount;
+        if (count == 0) return;
+        final currentSpread = PageSpreads.spreadIndexForPage(
+          (_pdfCtrl.pdfPage - 1).clamp(0, count - 1),
+        );
+        final targetSpread = currentSpread + direction;
+        if (targetSpread < 0 ||
+            targetSpread >= PageSpreads.spreadCount(count)) {
+          return;
+        }
+        final targetPage = PageSpreads.firstPageOfSpread(targetSpread, count);
+        _pdfCtrl.pdfController.goToPage(pageNumber: targetPage + 1);
+        return;
+      }
       final target = _pdfCtrl.pdfPage + direction;
       if (target < 1 || target > _pdfCtrl.pdfPageCount) return;
       _pdfCtrl.pdfController.goToPage(pageNumber: target);
@@ -3586,14 +4001,36 @@ class ReaderScreenState extends State<ReaderScreen>
     setState(() => _flatPage = flat);
   }
 
-  void _showTocSheet() {
-    if (_isPdf) {
-      TocSheet.showPdf(
+  Future<void> _showTocSheet() async {
+    if (_tocSheetOpen) return;
+    if (!_isPdf && _doc == null) return;
+    setState(() => _tocSheetOpen = true);
+    try {
+      if (_isPdf) {
+        await TocSheet.showPdf(
+          context,
+          settings: _settings,
+          outline: _pdfCtrl.pdfOutline,
+          currentPage: _pdfCtrl.pdfPage,
+          onJump: _jumpToPdfPage,
+          bookmarks: _bookmarkCtrl.bookmarks,
+          onDeleteBookmark: (bm) async {
+            await widget.library.deleteBookmark(bm.id);
+            await _bookmarkCtrl.loadBookmarks();
+          },
+          highlightTab: _buildHighlightTab(),
+        );
+        return;
+      }
+      final currentChapter = _refAt(_flatPage)?.$1 ?? 0;
+      await TocSheet.show(
         context,
         settings: _settings,
-        outline: _pdfCtrl.pdfOutline,
-        currentPage: _pdfCtrl.pdfPage,
-        onJump: _jumpToPdfPage,
+        chapters: _doc!.chapters,
+        paginators: _paginators,
+        readiness: _paginationReady,
+        currentIndex: currentChapter,
+        onJump: _jumpToChapter,
         bookmarks: _bookmarkCtrl.bookmarks,
         onDeleteBookmark: (bm) async {
           await widget.library.deleteBookmark(bm.id);
@@ -3601,25 +4038,9 @@ class ReaderScreenState extends State<ReaderScreen>
         },
         highlightTab: _buildHighlightTab(),
       );
-      return;
+    } finally {
+      if (mounted) setState(() => _tocSheetOpen = false);
     }
-    if (_doc == null) return;
-    final currentChapter = _refAt(_flatPage)?.$1 ?? 0;
-    TocSheet.show(
-      context,
-      settings: _settings,
-      chapters: _doc!.chapters,
-      paginators: _paginators,
-      readiness: _paginationReady,
-      currentIndex: currentChapter,
-      onJump: _jumpToChapter,
-      bookmarks: _bookmarkCtrl.bookmarks,
-      onDeleteBookmark: (bm) async {
-        await widget.library.deleteBookmark(bm.id);
-        await _bookmarkCtrl.loadBookmarks();
-      },
-      highlightTab: _buildHighlightTab(),
-    );
   }
 
   HighlightTab _buildHighlightTab() {
@@ -3882,12 +4303,6 @@ class ReaderScreenState extends State<ReaderScreen>
       issuePosition = issues.indexWhere((b) => b.id == _book.id);
     }
     final inSeries = issuePosition >= 0;
-    final prevIssue = inSeries && issuePosition > 0
-        ? issues[issuePosition - 1]
-        : null;
-    final nextIssue = inSeries && issuePosition + 1 < issues.length
-        ? issues[issuePosition + 1]
-        : null;
     final issuesLabel = inSeries
         ? 'Issue ${issuePosition + 1} of ${issues.length}'
         : '';
@@ -3919,7 +4334,7 @@ class ReaderScreenState extends State<ReaderScreen>
             right: 0,
             child: ReaderGlassBand(
               visible: _chromeVisible,
-              height: bottomInset + 190,
+              height: bottomInset + 240,
               background: theme.background,
               direction: ProgressiveBlurDirection.bottomToTop,
             ),
@@ -3948,6 +4363,7 @@ class ReaderScreenState extends State<ReaderScreen>
                 ),
                 child: ReaderChapterProgress(
                   scheme: scheme,
+                  active: _tocSheetOpen,
                   label: chapterLabel,
                   page: progressPage,
                   total: progressTotal,
@@ -3959,56 +4375,51 @@ class ReaderScreenState extends State<ReaderScreen>
               ),
             ),
           ),
-          if (_isComic && _comicCtrl.comicPreviewVisible)
-            Positioned(
-              left: leftInset,
-              right: rightInset,
-              bottom: bottomInset + 92 + 44 + 8,
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: kReaderMeasureMaxWidth,
-                  ),
-                  child: _buildComicPreviewSurface(theme, scheme),
-                ),
-              ),
-            ),
           Positioned(
             left: leftInset,
             right: rightInset,
-            bottom: bottomInset + 92,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: kReaderMeasureMaxWidth,
+            bottom: bottomInset + 16,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_isComic && _comicCtrl.comicPreviewVisible) ...[
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: kReaderMeasureMaxWidth,
+                      ),
+                      child: _buildComicPreviewSurface(theme, scheme),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: kReaderMeasureMaxWidth,
+                    ),
+                    child: _buildReaderProgressCapsule(
+                      theme: theme,
+                      scheme: scheme,
+                      sliderMax: sliderMax,
+                      sliderValue: sliderValue,
+                      sliderMin: scrubberMin,
+                      chapterStarts: scrubberChapterStarts,
+                      chapterTitles: scrubberChapterTitles,
+                      pageForValue: scrubberPageForValue,
+                      semanticLabel: scrubberSemanticLabel,
+                      semanticValueLabel: scrubberSemanticValueLabel,
+                      onSliderChanged: onSliderChanged,
+                    ),
+                  ),
                 ),
-                child: _buildReaderProgressCapsule(
+                const SizedBox(height: 12),
+                _buildReaderToolbar(
                   theme: theme,
                   scheme: scheme,
-                  sliderMax: sliderMax,
-                  sliderValue: sliderValue,
-                  sliderMin: scrubberMin,
-                  chapterStarts: scrubberChapterStarts,
-                  chapterTitles: scrubberChapterTitles,
-                  pageForValue: scrubberPageForValue,
-                  semanticLabel: scrubberSemanticLabel,
-                  semanticValueLabel: scrubberSemanticValueLabel,
-                  onSliderChanged: onSliderChanged,
+                  marked: _bookmarkCtrl.isCurrentPageBookmarked,
                 ),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 12,
-            right: 12,
-            bottom: bottomInset + 16,
-            child: _buildReaderToolbar(
-              theme: theme,
-              scheme: scheme,
-              marked: _bookmarkCtrl.isCurrentPageBookmarked,
-              inSeries: inSeries,
-              prevIssue: prevIssue,
-              nextIssue: nextIssue,
+              ],
             ),
           ),
         ],
@@ -4125,35 +4536,6 @@ class ReaderScreenState extends State<ReaderScreen>
     );
   }
 
-  List<Widget> _zoomActions(ReaderTheme theme) {
-    if (!_zoomMode) {
-      return [
-        ReaderCircleButton(
-          icon: const Icon(Icons.zoom_in),
-          label: 'Enter zoom',
-          onPressed: _toggleZoomMode,
-        ),
-      ];
-    }
-    return [
-      ReaderCircleButton(
-        icon: const Icon(Icons.zoom_out),
-        label: 'Zoom out',
-        onPressed: _zoomOut,
-      ),
-      ReaderCircleButton(
-        icon: const Icon(Icons.zoom_in),
-        label: 'Zoom in',
-        onPressed: _zoomIn,
-      ),
-      ReaderCircleButton(
-        icon: const Icon(Icons.zoom_out_map),
-        label: 'Exit zoom',
-        onPressed: _toggleZoomMode,
-      ),
-    ];
-  }
-
   void _toggleComicPreview() {
     setState(
       () => _comicCtrl.comicPreviewVisible = !_comicCtrl.comicPreviewVisible,
@@ -4165,25 +4547,19 @@ class ReaderScreenState extends State<ReaderScreen>
     }
   }
 
-  void _showDisplaySettings() {
-    SettingsSheet.show(
-      context,
-      settings: _settings,
-      onChanged: _onSettingsChanged,
-      format: _book.format,
-      onPdfFitWidth: _isPdf
-          ? () => _pdfCtrl.pdfController.goToPage(
-              pageNumber: _pdfCtrl.pdfPage,
-              anchor: PdfPageAnchor.left,
-            )
-          : null,
-      onPdfFitPage: _isPdf
-          ? () => _pdfCtrl.pdfController.goToPage(
-              pageNumber: _pdfCtrl.pdfPage,
-              anchor: PdfPageAnchor.center,
-            )
-          : null,
-    );
+  Future<void> _showDisplaySettings() async {
+    if (_settingsSheetOpen) return;
+    setState(() => _settingsSheetOpen = true);
+    try {
+      await SettingsSheet.show(
+        context,
+        settings: _settings,
+        onChanged: _onSettingsChanged,
+        format: _book.format,
+      );
+    } finally {
+      if (mounted) setState(() => _settingsSheetOpen = false);
+    }
   }
 
   Widget _buildReaderProgressCapsule({
@@ -4228,13 +4604,47 @@ class ReaderScreenState extends State<ReaderScreen>
     ),
   );
 
+  List<Widget> _buildReaderLayoutActions() {
+    final paginated = _settings.comicReadingMode == ComicReadingMode.paginated;
+    return [
+      ReaderCircleButton(
+        icon: Icon(_orientationIcon),
+        label: 'Rotation: $_orientationLabel',
+        onPressed: _cycleOrientation,
+      ),
+      if (_isComic)
+        ReaderCircleButton(
+          icon: Icon(_comicPaginationIcon),
+          label: 'Paginated reading',
+          selected: paginated,
+          onPressed: _togglePaginatedReading,
+        ),
+      if (_isPdf || (_isComic && paginated))
+        ReaderCircleButton(
+          icon: _LandscapeSpreadIcon(dual: _settings.landscapeSpreads),
+          label: 'Landscape spreads',
+          selected: _settings.landscapeSpreads,
+          onPressed: _toggleLandscapeSpreads,
+        ),
+      if (_isPdf)
+        ReaderCircleButton(
+          icon: Icon(_pdfFitIcon),
+          label: 'Image fit: $_pdfFitLabel',
+          onPressed: _cyclePdfFit,
+        )
+      else if (_isComic)
+        ReaderCircleButton(
+          icon: Icon(_comicFitIcon),
+          label: 'Image fit: $_comicFitLabel',
+          onPressed: _cycleComicFitMode,
+        ),
+    ];
+  }
+
   Widget _buildReaderToolbar({
     required ReaderTheme theme,
     required ColorScheme scheme,
     required bool marked,
-    required bool inSeries,
-    required Book? prevIssue,
-    required Book? nextIssue,
   }) {
     final actions = <Widget>[
       if (_showReadAloud && !_showReadAloudCard)
@@ -4250,11 +4660,7 @@ class ReaderScreenState extends State<ReaderScreen>
           selected: marked,
           onPressed: _bookmarkCtrl.toggleBookmark,
         ),
-      ReaderCircleButton(
-        icon: const Icon(Icons.settings),
-        label: 'Settings',
-        onPressed: _showDisplaySettings,
-      ),
+      ..._buildReaderLayoutActions(),
       if (_isComic)
         ReaderCircleButton(
           icon: Icon(
@@ -4266,19 +4672,6 @@ class ReaderScreenState extends State<ReaderScreen>
           selected: _comicCtrl.comicPreviewVisible,
           onPressed: _toggleComicPreview,
         ),
-      ..._supportsZoom ? _zoomActions(theme) : const <Widget>[],
-      if (inSeries) ...[
-        ReaderCircleButton(
-          icon: const Icon(Icons.skip_previous_rounded),
-          label: 'Previous issue',
-          onPressed: prevIssue == null ? null : () => _goToIssue(prevIssue),
-        ),
-        ReaderCircleButton(
-          icon: const Icon(Icons.skip_next_rounded),
-          label: 'Next issue',
-          onPressed: nextIssue == null ? null : () => _goToIssue(nextIssue),
-        ),
-      ],
     ];
     return Center(
       child: Material(
@@ -4291,11 +4684,32 @@ class ReaderScreenState extends State<ReaderScreen>
         clipBehavior: Clip.antiAlias,
         child: Padding(
           padding: const EdgeInsets.all(8),
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 4,
-            runSpacing: 4,
-            children: actions,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const ClampingScrollPhysics(),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < actions.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 4),
+                        actions[i],
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              ReaderCircleButton(
+                icon: const Icon(Icons.settings),
+                label: 'Display settings',
+                active: _settingsSheetOpen,
+                onPressed: _showDisplaySettings,
+              ),
+            ],
           ),
         ),
       ),
@@ -4402,6 +4816,7 @@ class _LazyComicPageWidget extends StatefulWidget {
     required this.fit,
     this.bounds,
     this.cacheWidth,
+    this.reserveFitWidth = false,
   });
 
   final ComicPageSource provider;
@@ -4412,6 +4827,7 @@ class _LazyComicPageWidget extends StatefulWidget {
   /// provider matches the warmed cache key exactly.
   final (int, int)? bounds;
   final int? cacheWidth;
+  final bool reserveFitWidth;
 
   @override
   State<_LazyComicPageWidget> createState() => _LazyComicPageWidgetState();
@@ -4514,12 +4930,22 @@ class _LazyComicPageWidgetState extends State<_LazyComicPageWidget> {
         _activeProvider = provider;
         if (previous != null) unawaited(previous.evict());
       }
-      return ComicImage(
+      Widget image = ComicImage(
         bytes: _bytes!,
         fit: widget.fit,
         provider: provider,
         cacheWidth: widget.cacheWidth,
       );
+      if (widget.reserveFitWidth) {
+        final meta = widget.provider.pages[widget.pageIndex];
+        if (meta.intrinsicWidth > 0 && meta.intrinsicHeight > 0) {
+          image = AspectRatio(
+            aspectRatio: meta.intrinsicWidth / meta.intrinsicHeight,
+            child: image,
+          );
+        }
+      }
+      return image;
     }
     if (_error != null) {
       return const _ComicPageError();
@@ -4591,6 +5017,7 @@ class _PageContent extends StatefulWidget {
     this.onWordSelected,
     this.onSelectionDragged,
     this.onSelectionMissed,
+    this.onSelectionDragStarted,
     this.onHandleDragged,
     this.onSelectionSettled,
     this.showStartHandle = false,
@@ -4636,8 +5063,12 @@ class _PageContent extends StatefulWidget {
   /// Called when a long press lands on no word (punctuation, whitespace, an
   /// image), so a new press that selects nothing clears the old selection.
   final VoidCallback? onSelectionMissed;
+
+  /// Called when a handle or long-press drag begins, so the toolbar can hide
+  /// until the drag settles.
+  final VoidCallback? onSelectionDragStarted;
   final void Function(bool isStart, int offset)? onHandleDragged;
-  final void Function(Offset globalPos)? onSelectionSettled;
+  final void Function(SelectionToolbarAnchor anchor)? onSelectionSettled;
   final bool showStartHandle;
   final bool showEndHandle;
   final TextAlign textAlign;
@@ -4661,9 +5092,14 @@ class _PageContentState extends State<_PageContent> {
   ({Offset caret, double lineHeight})? _endHandleMetrics;
 
   /// Pointer-to-caret offset captured when a handle drag starts. The handles
-  /// sit below their line, so a drag has to be mapped back up to the caret
-  /// before hit-testing or it would select text on the line below.
+  /// sit below their line, so a drag has to be mapped back to the caret before
+  /// hit-testing or it would select text on the line below.
   Offset _handleDragOffset = Offset.zero;
+
+  /// Whether the current long press has started extending the word selection.
+  /// The toolbar appears as soon as the word is selected; it hides once the
+  /// finger actually moves, and reappears when the drag ends.
+  bool _longPressDragging = false;
 
   @override
   void initState() {
@@ -4770,6 +5206,8 @@ class _PageContentState extends State<_PageContent> {
         }
       },
       onLongPressStart: (details) {
+        widget.onSelectionDragStarted?.call();
+        _longPressDragging = false;
         final bounds = _wordAt(details.globalPosition);
         if (bounds == null) {
           // A fresh long-press that hits no word starts no selection; clear any
@@ -4778,16 +5216,28 @@ class _PageContentState extends State<_PageContent> {
           return;
         }
         widget.onWordSelected?.call(bounds.start, bounds.end);
+        // Reveal the popup as soon as the word is selected. If the pointer is
+        // later cancelled (a competing scroll or an OS gesture), onLongPressEnd
+        // never fires, so waiting for release would leave the user with a
+        // selection and no actions until they grab a handle.
+        _settleSelection(_caretGlobalAt(details.globalPosition));
       },
       onLongPressMoveUpdate: (details) {
+        if (!_longPressDragging) {
+          _longPressDragging = true;
+          widget.onSelectionDragStarted?.call();
+        }
         final offset = _caretFlatAt(details.globalPosition);
         if (offset == null) return;
         widget.onSelectionDragged?.call(offset);
       },
       onLongPressEnd: (details) {
-        widget.onSelectionSettled?.call(
-          _selectionToolbarAnchor(_caretGlobalAt(details.globalPosition)),
-        );
+        // A plain word selection already showed the popup on long-press start;
+        // only re-settle after an actual drag.
+        if (_longPressDragging) {
+          _settleSelection(_caretGlobalAt(details.globalPosition));
+        }
+        _longPressDragging = false;
       },
       // Reading text is independent of the app-wide "Text size" scale: the
       // paginator measures at no scaling, so the page content must render at
@@ -4909,42 +5359,99 @@ class _PageContentState extends State<_PageContent> {
     return paragraph.localToGlobal(caret);
   }
 
-  /// Picks where to anchor the selection toolbar.
-  ///
-  /// A single-line selection keeps the toolbar above the finger's caret. For a
-  /// selection spanning several lines, the toolbar moves above the *first*
-  /// line: anchored above the last line it can cover the handles hanging below
-  /// the earlier lines, making the start handle impossible to grab.
-  Offset _selectionToolbarAnchor(Offset fallback) {
-    final selectionStart = widget.selectionStart;
-    final selectionEnd = widget.selectionEnd;
-    if (selectionStart == null || selectionEnd == null) return fallback;
-    final chapterStart = selectionStart - widget.chapterStartFlat;
-    final chapterEnd = selectionEnd - widget.chapterStartFlat;
-    final startOnPage = chapterStart >= page.start && chapterStart <= page.end;
-    final endOnPage = chapterEnd >= page.start && chapterEnd <= page.end;
-    if (!startOnPage) return fallback;
-    final start = _metricsForOffset(selectionStart);
-    if (start == null) return fallback;
-    final end = endOnPage ? _metricsForOffset(selectionEnd) : null;
-    final spansLines =
-        end == null || (start.caret.dy - end.caret.dy).abs() > 0.5;
-    if (!spansLines) return fallback;
+  /// Schedules the toolbar reveal after the selection rebuild has settled, so
+  /// handle metrics and the selection range both describe the released drag.
+  void _settleSelection(Offset fallback) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // The parent reads the authoritative selection model, so do not bail on
+      // a widget snapshot that may predate the word selection rebuild.
+      widget.onSelectionSettled?.call(_selectionToolbarAnchor(fallback));
+    });
+  }
+
+  /// Global rectangle enclosing the selected text on this page, or `null`.
+  Rect? _selectionGlobalRect() {
     final paragraph = _bodyKey.currentContext?.findRenderObject();
-    if (paragraph is! RenderParagraph) return fallback;
-    return paragraph.localToGlobal(start.caret);
+    if (paragraph is! RenderParagraph) return null;
+    final range = _selectedPageRange();
+    if (range == null) return null;
+    final total = page.end - page.start;
+    if (total <= 0) return null;
+    final localStart = (range.start - page.start).clamp(0, total).toInt();
+    final localEnd = (range.end - page.start).clamp(0, total).toInt();
+    if (localEnd <= localStart) return null;
+    final boxes = paragraph.getBoxesForSelection(
+      TextSelection(baseOffset: localStart, extentOffset: localEnd),
+    );
+    if (boxes.isEmpty) return null;
+    Rect? union;
+    for (final box in boxes) {
+      final local = box.toRect();
+      final global = Rect.fromPoints(
+        paragraph.localToGlobal(local.topLeft),
+        paragraph.localToGlobal(local.bottomRight),
+      );
+      union = union == null ? global : union.expandToInclude(global);
+    }
+    return union;
+  }
+
+  /// Global visual teardrop rectangle for a selection boundary, if measurable.
+  Rect? _handleVisualRect(int? selection) {
+    final metrics = _metricsForOffset(selection);
+    if (metrics == null) return null;
+    final paragraph = _bodyKey.currentContext?.findRenderObject();
+    if (paragraph is! RenderParagraph) return null;
+    const handleHeight = 18.0;
+    final top = metrics.caret.dy + metrics.lineHeight + 2;
+    final local = Rect.fromLTWH(metrics.caret.dx - 7, top, 14, handleHeight);
+    return Rect.fromPoints(
+      paragraph.localToGlobal(local.topLeft),
+      paragraph.localToGlobal(local.bottomRight),
+    );
+  }
+
+  /// Builds the global geometry for the selection toolbar, covering both the
+  /// selected text and the visible handles so the toolbar never covers them.
+  SelectionToolbarAnchor _selectionToolbarAnchor(Offset fallback) {
+    final fallbackCaret = _caretGlobalAt(fallback);
+    var selectionRect = _selectionGlobalRect();
+    var top = selectionRect?.top ?? fallbackCaret.dy;
+    var bottom = selectionRect?.bottom ?? (fallbackCaret.dy + 20);
+    final centerX = selectionRect?.center.dx ?? fallbackCaret.dx;
+
+    final startRect = widget.showStartHandle
+        ? _handleVisualRect(widget.selectionStart)
+        : null;
+    final endRect = widget.showEndHandle
+        ? _handleVisualRect(widget.selectionEnd)
+        : null;
+    final handleRects = <Rect>[?startRect, ?endRect];
+    for (final rect in handleRects) {
+      if (rect.top < top) top = rect.top;
+      if (rect.bottom > bottom) bottom = rect.bottom;
+    }
+
+    selectionRect ??= Rect.fromLTRB(centerX, top, centerX + 1, bottom);
+    return SelectionToolbarAnchor(
+      selectionRect: selectionRect,
+      top: top,
+      bottom: bottom,
+      anchorPoint: Offset(centerX, top),
+    );
   }
 
   /// A draggable selection handle: a small accent teardrop inside a larger
   /// transparent hit area. Both handles hang below their line and point
-  /// downward.
+  /// upward.
   ///
   /// The 44px hit box is clamped fully inside [stackSize] so it is always
   /// hit-testable: `Clip.none` only affects painting, and `RenderBox.hitTest`
-  /// rejects a point outside the box's own size, so a box hanging below the
-  /// last line (or above the first) would silently let taps fall through to
-  /// the page triage. The teardrop is then translated inside the box to stay
-  /// near the caret, so clamping never moves the visible handle.
+  /// rejects a point outside the box's own size, so a box hanging past the
+  /// first or last line would silently let taps fall through to the page
+  /// triage. The teardrop is then translated inside the box to stay near the
+  /// caret, so clamping never moves the visible handle.
   Widget _buildHandle({
     required bool isStart,
     required ({Offset caret, double lineHeight}) metrics,
@@ -4954,8 +5461,8 @@ class _PageContentState extends State<_PageContent> {
     const double hit = 44;
     const double handleWidth = 14;
     const double handleHeight = 18;
-    // The teardrop's top sits 2px below the line, with its tip pointing down.
-    // Centre the hit box on the glyph so the 44px target wraps it evenly.
+    // The teardrop hangs 2px below the line with its tip pointing up toward
+    // the caret. Centre the hit box on the glyph so the 44px target wraps it.
     final desiredHandleCenterY =
         caret.dy + metrics.lineHeight + handleHeight / 2 + 2;
     final desiredLeft = caret.dx - hit / 2;
@@ -4991,6 +5498,7 @@ class _PageContentState extends State<_PageContent> {
         // maps the pointer back onto the caret's line instead of selecting the
         // line below it.
         onPanDown: (details) {
+          widget.onSelectionDragStarted?.call();
           _handleDragOffset = Offset(
             caret.dx - left - details.localPosition.dx,
             caret.dy + metrics.lineHeight / 2 - top - details.localPosition.dy,
@@ -4998,10 +5506,8 @@ class _PageContentState extends State<_PageContent> {
         },
         onPanUpdate: (details) =>
             _dragHandle(isStart, details.globalPosition + _handleDragOffset),
-        onPanEnd: (details) => widget.onSelectionSettled?.call(
-          _selectionToolbarAnchor(
-            _caretGlobalAt(details.globalPosition + _handleDragOffset),
-          ),
+        onPanEnd: (details) => _settleSelection(
+          _caretGlobalAt(details.globalPosition + _handleDragOffset),
         ),
         child: Center(
           child: Transform.translate(
@@ -5109,8 +5615,8 @@ class _PageContentState extends State<_PageContent> {
 
 /// The teardrop glyph painted inside a selection handle's hit box.
 ///
-/// The bulb sits at the top and the tip at the bottom, so both the start and
-/// end handles point downward below the line they belong to.
+/// The bulb sits at the bottom and the tip at the top, so both the start and
+/// end handles point upward above the line they belong to.
 class _SelectionHandlePainter extends CustomPainter {
   const _SelectionHandlePainter({required this.color});
 
@@ -5121,11 +5627,17 @@ class _SelectionHandlePainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
     final radius = w / 2;
+    // Vertical mirror of the downward teardrop: tip at (w/2, 0), bulb at the
+    // bottom, with the semicircle passing through (w/2, h).
     final path = Path()
-      ..moveTo(w / 2, h)
-      ..cubicTo(w * 0.08, h * 0.66, 0, h * 0.45, 0, radius)
-      ..arcToPoint(Offset(w, radius), radius: Radius.circular(radius))
-      ..cubicTo(w, h * 0.45, w * 0.92, h * 0.66, w / 2, h)
+      ..moveTo(w / 2, 0)
+      ..cubicTo(w * 0.08, h * 0.34, 0, h * 0.55, 0, h - radius)
+      ..arcToPoint(
+        Offset(w, h - radius),
+        radius: Radius.circular(radius),
+        clockwise: false,
+      )
+      ..cubicTo(w, h * 0.55, w * 0.92, h * 0.34, w / 2, 0)
       ..close();
     canvas.drawPath(path, Paint()..color = color);
   }
@@ -5190,7 +5702,8 @@ String readerErrorDetail(String message) {
 /// or moved file can be fixed by re-linking it to a valid path.
 bool readerErrorCanRelink(String message) {
   final raw = message.toLowerCase();
-  if (raw.contains('no pages found') || raw.contains('password') ||
+  if (raw.contains('no pages found') ||
+      raw.contains('password') ||
       raw.contains('encrypted')) {
     return false;
   }

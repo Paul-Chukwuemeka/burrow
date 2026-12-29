@@ -736,7 +736,12 @@ fn split_important(raw: &str) -> (&str, bool) {
 fn unquote(value: &str) -> String {
     value
         .trim()
-        .trim_matches(|c| matches!(c, '\'' | '"' | '\u{2018}' | '\u{2019}' | '\u{201C}' | '\u{201D}'))
+        .trim_matches(|c| {
+            matches!(
+                c,
+                '\'' | '"' | '\u{2018}' | '\u{2019}' | '\u{201C}' | '\u{201D}'
+            )
+        })
         .trim()
         .to_string()
 }
@@ -787,7 +792,8 @@ fn parse_selectors(prelude: &str) -> Vec<(Selector<BurrowSelectorImpl>, u32)> {
     let mut out = Vec::new();
     for part in split_top_level_commas(prelude) {
         let mut input = CssParser::new(part);
-        if let Ok(list) = SelectorList::parse(&BurrowSelectorParser, &mut input, ParseRelative::No) {
+        if let Ok(list) = SelectorList::parse(&BurrowSelectorParser, &mut input, ParseRelative::No)
+        {
             for selector in list.slice() {
                 out.push((selector.clone(), selector.specificity()));
             }

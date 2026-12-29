@@ -4,12 +4,14 @@ import '../controllers/book_selection.dart';
 import '../db/database.dart' as db;
 import '../models/book.dart';
 import '../services/library_service.dart';
+import '../theme/burrow_tokens.dart';
 import '../utils/book_title.dart';
 import '../utils/comic_series.dart';
 import '../widgets/book_card.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/book_grid.dart';
 import '../widgets/pill_chip.dart';
+import '../widgets/selection_action_bar.dart';
 import '../widgets/sort_popup.dart';
 import '../widgets/toast.dart';
 import 'book_info_screen.dart';
@@ -42,6 +44,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
   late _SortMode _sort;
   bool _descending = false;
   final GlobalKey _sortChipKey = GlobalKey();
+  bool _sortMenuOpen = false;
   late _LayoutMode _layout;
   List<Book> _books = [];
 
@@ -101,34 +104,40 @@ class _CollectionScreenState extends State<CollectionScreen> {
   };
 
   Future<void> _showSortMenu() async {
-    await showSortPopup<_SortMode>(
-      context: context,
-      anchorKey: _sortChipKey,
-      selected: _sort,
-      descending: _descending,
-      options: [
-        for (final mode in _SortMode.values)
-          SortOption(
-            value: mode,
-            label: _sortLabel(mode),
-            icon: _sortIcon(mode),
-          ),
-      ],
-      onSelected: (mode) {
-        setState(() => _sort = mode);
-        // Keep the stored values compatible with existing collections:
-        // 1 = A–Z, 2 = Recent. Legacy 0 (manual) now reads as A–Z.
-        widget.library.setCollectionSortType(
-          widget.collection.id,
-          mode.index + 1,
-        );
-        _saveSortDirection();
-      },
-      onDescendingChanged: (descending) {
-        setState(() => _descending = descending);
-        _saveSortDirection();
-      },
-    );
+    if (_sortMenuOpen) return;
+    setState(() => _sortMenuOpen = true);
+    try {
+      await showSortPopup<_SortMode>(
+        context: context,
+        anchorKey: _sortChipKey,
+        selected: _sort,
+        descending: _descending,
+        options: [
+          for (final mode in _SortMode.values)
+            SortOption(
+              value: mode,
+              label: _sortLabel(mode),
+              icon: _sortIcon(mode),
+            ),
+        ],
+        onSelected: (mode) {
+          setState(() => _sort = mode);
+          // Keep the stored values compatible with existing collections:
+          // 1 = A–Z, 2 = Recent. Legacy 0 (manual) now reads as A–Z.
+          widget.library.setCollectionSortType(
+            widget.collection.id,
+            mode.index + 1,
+          );
+          _saveSortDirection();
+        },
+        onDescendingChanged: (descending) {
+          setState(() => _descending = descending);
+          _saveSortDirection();
+        },
+      );
+    } finally {
+      if (mounted) setState(() => _sortMenuOpen = false);
+    }
   }
 
   String _sortLabel(_SortMode m) => switch (m) {
@@ -184,57 +193,30 @@ class _CollectionScreenState extends State<CollectionScreen> {
     _selection.selectAll(_books.map((b) => b.id));
   }
 
-  /// Contextual action bar shown while books are selected. Mirrors the
-  /// library screen pattern (Task 4); the bulk action here removes from
-  /// this collection instead of deleting.
+  /// Floating button group shown while books are selected. Mirrors the
+  /// library and archive selection toolbars; the bulk action here removes
+  /// from this collection instead of deleting.
   Widget _selectionBar() {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-      child: Material(
-        color: scheme.primaryContainer,
-        shape: const StadiumBorder(),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-          child: Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.close_rounded),
-                color: scheme.onPrimaryContainer,
-                tooltip: 'Clear selection',
-                onPressed: _selection.clear,
-              ),
-              Expanded(
-                child: Text(
-                  '${_selection.count} selected',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: scheme.onPrimaryContainer,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-              TextButton(
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  minimumSize: const Size(48, 48),
-                  tapTargetSize: MaterialTapTargetSize.padded,
-                ),
-                onPressed: _selectAllVisible,
-                child: const Text('Select all'),
-              ),
-              IconButton(
-                icon: const Icon(Icons.delete_outline_rounded),
-                color: scheme.onPrimaryContainer,
-                tooltip: 'Remove from collection',
-                onPressed: () => _showRemoveSelectedSheet(_selectedBooks),
-              ),
-            ],
-          ),
+    return SelectionActionBar(
+      visible: _selection.isSelecting,
+      actions: [
+        SelectionAction(
+          icon: Icons.close_rounded,
+          tooltip: 'Cancel selection',
+          onPressed: _selection.clear,
         ),
-      ),
+        SelectionAction(
+          icon: Icons.select_all_rounded,
+          tooltip: 'Select all',
+          onPressed: _selectAllVisible,
+        ),
+        SelectionAction(
+          icon: Icons.delete_outline_rounded,
+          tooltip: 'Remove from collection',
+          destructive: true,
+          onPressed: () => _showRemoveSelectedSheet(_selectedBooks),
+        ),
+      ],
     );
   }
 
@@ -342,61 +324,80 @@ class _CollectionScreenState extends State<CollectionScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(widget.collection.name),
-              if (_books.isNotEmpty)
-                Text(
-                  '${_books.length} book${_books.length == 1 ? '' : 's'}',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
+          titleSpacing: 0,
+          title: _selection.isSelecting
+              ? Text('${_selection.count} selected')
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(widget.collection.name),
+                    if (_books.isNotEmpty)
+                      Text(
+                        '${_books.length} book${_books.length == 1 ? '' : 's'}',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+        body: Stack(
+          children: [
+            Column(
+              children: [
+                // Chips sit below the title so a long collection name gets the
+                // full app bar width instead of being squeezed by the actions.
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 2,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      PillChip(
+                        key: _sortChipKey,
+                        active: _sortMenuOpen,
+                        label: _sortLabel(_sort),
+                        icon: _descending
+                            ? Icons.arrow_downward_rounded
+                            : Icons.arrow_upward_rounded,
+                        onTap: _showSortMenu,
+                      ),
+                      const SizedBox(width: 8),
+                      PillChip(
+                        label: _layout == _LayoutMode.grid ? 'Grid' : 'List',
+                        icon: _layout == _LayoutMode.grid
+                            ? Icons.grid_view_rounded
+                            : Icons.view_list_rounded,
+                        onTap: () {
+                          final next =
+                              _LayoutMode.values[(_layout.index + 1) %
+                                  _LayoutMode.values.length];
+                          setState(() => _layout = next);
+                          widget.library.saveLibraryLayout(next.name);
+                        },
+                      ),
+                    ],
                   ),
                 ),
-            ],
-          ),
-          actions: [
-            PillChip(
-              key: _sortChipKey,
-              label: _sortLabel(_sort),
-              icon: _descending
-                  ? Icons.arrow_downward_rounded
-                  : Icons.arrow_upward_rounded,
-              onTap: _showSortMenu,
+                Expanded(
+                  child: _books.isEmpty
+                      ? Center(
+                          child: Text(
+                            'No books in this collection',
+                            style: TextStyle(color: scheme.onSurfaceVariant),
+                          ),
+                        )
+                      : _layout == _LayoutMode.grid
+                      ? _bookGrid(context)
+                      : _bookList(),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            PillChip(
-              label: _layout == _LayoutMode.grid ? 'Grid' : 'List',
-              icon: _layout == _LayoutMode.grid
-                  ? Icons.grid_view_rounded
-                  : Icons.view_list_rounded,
-              onTap: () {
-                final next = _LayoutMode
-                    .values[(_layout.index + 1) % _LayoutMode.values.length];
-                setState(() => _layout = next);
-                widget.library.saveLibraryLayout(next.name);
-              },
-            ),
-            const SizedBox(width: 8),
+            _selectionBar(),
           ],
         ),
-        body: _books.isEmpty
-            ? Center(
-                child: Text(
-                  'No books in this collection',
-                  style: TextStyle(color: scheme.onSurfaceVariant),
-                ),
-              )
-            : Column(
-                children: [
-                  if (_selection.isSelecting) _selectionBar(),
-                  Expanded(
-                    child: _layout == _LayoutMode.grid
-                        ? _bookGrid(context)
-                        : _bookList(),
-                  ),
-                ],
-              ),
       ),
     );
   }
@@ -464,7 +465,13 @@ class _CollectionScreenState extends State<CollectionScreen> {
       builder: (context, constraints) {
         final width = constraints.maxWidth - kBookGridPadding * 2;
         return GridView.builder(
-          padding: const EdgeInsets.all(kBookGridPadding),
+          padding: EdgeInsets.fromLTRB(
+            kBookGridPadding,
+            kBookGridPadding,
+            kBookGridPadding,
+            kBookGridPadding +
+                (_selection.isSelecting ? Burrow.fabClearance : 0),
+          ),
           gridDelegate: bookGridDelegate(
             width,
             textScaler: MediaQuery.textScalerOf(context),
@@ -493,7 +500,10 @@ class _CollectionScreenState extends State<CollectionScreen> {
       builder: (context, constraints) {
         final width = constraints.maxWidth - kBookGridPadding * 2;
         return ListView.builder(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: EdgeInsets.only(
+            top: 8,
+            bottom: 8 + (_selection.isSelecting ? Burrow.fabClearance : 0),
+          ),
           itemCount: groups.length,
           itemBuilder: (context, gi) {
             final group = groups[gi];
@@ -554,7 +564,10 @@ class _CollectionScreenState extends State<CollectionScreen> {
 
   Widget _flatList(List<Book> books) {
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: EdgeInsets.only(
+        top: 8,
+        bottom: 8 + (_selection.isSelecting ? Burrow.fabClearance : 0),
+      ),
       itemCount: books.length,
       itemBuilder: (context, i) {
         final book = books[i];
@@ -574,7 +587,10 @@ class _CollectionScreenState extends State<CollectionScreen> {
 
   Widget _groupedList(List<_BookGroup> groups) {
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: EdgeInsets.only(
+        top: 8,
+        bottom: 8 + (_selection.isSelecting ? Burrow.fabClearance : 0),
+      ),
       itemCount: groups.length,
       itemBuilder: (context, gi) {
         final group = groups[gi];

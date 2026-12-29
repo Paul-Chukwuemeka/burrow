@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/component_tokens.dart';
 import '../theme/motion.dart';
+import 'press_morph.dart';
 
 /// One segment of the library toolbar's connected control group.
 ///
@@ -19,14 +20,19 @@ class LibraryControlButton extends StatelessWidget {
     required this.corners,
     this.label,
     this.active = false,
+    this.morphActive = false,
     this.semanticsLabel,
   });
 
   final IconData icon;
   final VoidCallback onTap;
-  final BorderRadius corners;
+  final BorderRadiusGeometry corners;
   final String? label;
   final bool active;
+
+  /// Keeps the morph shape while a popup or sheet opened by this segment is
+  /// visible, without changing its selected styling.
+  final bool morphActive;
   final String? semanticsLabel;
 
   /// Label style shared by the rendered text and the group's width
@@ -55,53 +61,49 @@ class LibraryControlButton extends StatelessWidget {
       selected: active,
       label: semantics,
       excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: corners,
-          child: AnimatedContainer(
-            duration: motionDuration(context, MotionTokens.effectsFast),
-            curve: MotionTokens.effectsCurve,
-            constraints: const BoxConstraints(
-              minHeight: BurrowComponents.libraryControlHeight,
-              minWidth: BurrowComponents.libraryControlIconOnlyWidth,
-            ),
-            padding: const EdgeInsets.symmetric(
-              horizontal: BurrowComponents.libraryControlPadding,
-            ),
-            decoration: BoxDecoration(color: background, borderRadius: corners),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: text == null
-                  ? MainAxisAlignment.center
-                  : MainAxisAlignment.start,
-              children: [
-                Icon(
-                  icon,
-                  size: BurrowComponents.libraryControlIconSize,
-                  color: foreground,
-                ),
-                if (text != null) ...[
-                  const SizedBox(
-                    width: BurrowComponents.libraryControlLabelGap,
-                  ),
-                  Flexible(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: LibraryControlGroup.maxLabelWidth,
-                      ),
-                      child: Text(
-                        text,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: labelStyle.copyWith(color: foreground),
-                      ),
+      child: PressMorphSurface(
+        onTap: onTap,
+        active: active || morphActive,
+        restShape: RoundedRectangleBorder(borderRadius: corners),
+        builder: (context, shape, pressed) => AnimatedContainer(
+          duration: motionDuration(context, MotionTokens.effectsFast),
+          curve: MotionTokens.effectsCurve,
+          constraints: const BoxConstraints(
+            minHeight: BurrowComponents.libraryControlHeight,
+            minWidth: BurrowComponents.libraryControlIconOnlyWidth,
+          ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: BurrowComponents.libraryControlPadding,
+          ),
+          decoration: BoxDecoration(color: background),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: text == null
+                ? MainAxisAlignment.center
+                : MainAxisAlignment.start,
+            children: [
+              Icon(
+                icon,
+                size: BurrowComponents.libraryControlIconSize,
+                color: foreground,
+              ),
+              if (text != null) ...[
+                const SizedBox(width: BurrowComponents.libraryControlLabelGap),
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: LibraryControlGroup.maxLabelWidth,
+                    ),
+                    child: Text(
+                      text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: labelStyle.copyWith(color: foreground),
                     ),
                   ),
-                ],
+                ),
               ],
-            ),
+            ],
           ),
         ),
       ),
@@ -131,6 +133,8 @@ class LibraryControlGroup extends StatelessWidget {
     required this.filterActiveCount,
     required this.onFilter,
     this.sortKey,
+    this.sortOpen = false,
+    this.filterOpen = false,
   });
 
   final String sortLabel;
@@ -142,6 +146,8 @@ class LibraryControlGroup extends StatelessWidget {
   final int filterActiveCount;
   final VoidCallback onFilter;
   final Key? sortKey;
+  final bool sortOpen;
+  final bool filterOpen;
 
   /// Cap on a single label's measured and rendered width.
   static const double maxLabelWidth = 200;
@@ -156,13 +162,13 @@ class LibraryControlGroup extends StatelessWidget {
 
         final leading = wrapped
             ? _all(BurrowComponents.libraryControlWrapped)
-            : const BorderRadius.only(
-                topLeft: Radius.circular(BurrowComponents.libraryControlPill),
-                bottomLeft: Radius.circular(
+            : const BorderRadiusDirectional.only(
+                topStart: Radius.circular(BurrowComponents.libraryControlPill),
+                bottomStart: Radius.circular(
                   BurrowComponents.libraryControlPill,
                 ),
-                topRight: Radius.circular(BurrowComponents.libraryControlTight),
-                bottomRight: Radius.circular(
+                topEnd: Radius.circular(BurrowComponents.libraryControlTight),
+                bottomEnd: Radius.circular(
                   BurrowComponents.libraryControlTight,
                 ),
               );
@@ -173,21 +179,21 @@ class LibraryControlGroup extends StatelessWidget {
         );
         final trailing = wrapped
             ? _all(BurrowComponents.libraryControlWrapped)
-            : BorderRadius.only(
-                topLeft: Radius.circular(
+            : BorderRadiusDirectional.only(
+                topStart: Radius.circular(
                   filterActive
                       ? BurrowComponents.libraryControlActive
                       : BurrowComponents.libraryControlTight,
                 ),
-                bottomLeft: Radius.circular(
+                bottomStart: Radius.circular(
                   filterActive
                       ? BurrowComponents.libraryControlActive
                       : BurrowComponents.libraryControlTight,
                 ),
-                topRight: const Radius.circular(
+                topEnd: const Radius.circular(
                   BurrowComponents.libraryControlPill,
                 ),
-                bottomRight: const Radius.circular(
+                bottomEnd: const Radius.circular(
                   BurrowComponents.libraryControlPill,
                 ),
               );
@@ -204,6 +210,7 @@ class LibraryControlGroup extends StatelessWidget {
               label: sortLabel,
               corners: leading,
               onTap: onSort,
+              morphActive: sortOpen,
               semanticsLabel: 'Sort by $sortLabel',
             ),
             if (showLayout)
@@ -218,6 +225,7 @@ class LibraryControlGroup extends StatelessWidget {
               icon: Icons.filter_list,
               corners: trailing,
               active: filterActive,
+              morphActive: filterOpen,
               onTap: onFilter,
               semanticsLabel:
                   'Filters${filterActive ? ' ($filterActiveCount active)' : ''}',
@@ -228,7 +236,8 @@ class LibraryControlGroup extends StatelessWidget {
     );
   }
 
-  static BorderRadius _all(double radius) => BorderRadius.circular(radius);
+  static BorderRadiusGeometry _all(double radius) =>
+      BorderRadius.circular(radius);
 
   /// True when the three segments plus their two gaps fit in [maxWidth].
   bool _fitsOnOneLine(BuildContext context, double maxWidth) {

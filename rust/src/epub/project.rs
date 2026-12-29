@@ -272,11 +272,18 @@ pub fn project_split_ext(
     cover_hrefs: &HashSet<String>,
 ) -> SplitDoc {
     let base_dir = dir_of(chapter_key);
-    project_split_ext_with(tree, fallback_title, chapter_key, entries, cover_hrefs, |src| {
-        let key = resolve_href(&base_dir, src);
-        let bytes = archive.read_by_key(&key);
-        (key, bytes)
-    })
+    project_split_ext_with(
+        tree,
+        fallback_title,
+        chapter_key,
+        entries,
+        cover_hrefs,
+        |src| {
+            let key = resolve_href(&base_dir, src);
+            let bytes = archive.read_by_key(&key);
+            (key, bytes)
+        },
+    )
 }
 
 /// [`project_split`] with an injectable resource reader, so the anchor-split
@@ -291,15 +298,7 @@ pub fn project_split_with<F>(
 where
     F: Fn(&str) -> (String, Option<Vec<u8>>),
 {
-    project_split_ext_with(
-        tree,
-        fallback_title,
-        "",
-        entries,
-        cover_hrefs,
-        read,
-    )
-    .chapters
+    project_split_ext_with(tree, fallback_title, "", entries, cover_hrefs, read).chapters
 }
 
 /// [`project_split`] carrying what the link resolver needs: the document's
@@ -633,9 +632,7 @@ where
         // ancestors. `<pre>` is the fallback when no cascade is attached.
         let ws_mode = match white_space.as_deref().map(str::to_ascii_lowercase) {
             Some(value) if value == "pre-line" => WsMode::PreLine,
-            Some(value) if value.starts_with("pre") || value == "break-spaces" => {
-                WsMode::Preserve
-            }
+            Some(value) if value.starts_with("pre") || value == "break-spaces" => WsMode::Preserve,
             _ if tag == "pre" => WsMode::Preserve,
             _ => WsMode::Collapse,
         };
@@ -737,13 +734,12 @@ where
                 if tag == "a" && node.href.is_some() {
                     let bytes = self.body.as_bytes();
                     let mut first_text = start;
-                    while first_text < bytes.len()
-                        && matches!(bytes[first_text], b' ' | b'\n')
-                    {
+                    while first_text < bytes.len() && matches!(bytes[first_text], b' ' | b'\n') {
                         first_text += 1;
                     }
                     if first_text < bytes.len() {
-                        self.links.push((first_text, self.body.len(), node.href.unwrap()));
+                        self.links
+                            .push((first_text, self.body.len(), node.href.unwrap()));
                     }
                 }
             }
@@ -1208,9 +1204,7 @@ fn merge_runs(mut base: Vec<RawRun>, mut css: Vec<RawRun>, limit: usize) -> Vec<
         while base_next < base.len() && base[base_next].end <= start {
             base_next += 1;
         }
-        let covering_base = base
-            .get(base_next)
-            .filter(|run| run.start <= start);
+        let covering_base = base.get(base_next).filter(|run| run.start <= start);
         while css_next < css.len() && css[css_next].start <= start {
             active.push(css_next);
             css_next += 1;
@@ -1303,10 +1297,7 @@ fn split_chapters_ext(
         // No usable anchors: keep the document whole, titled by its first entry.
         let title = entries.first().map(|e| e.title.clone()).unwrap_or_default();
         let ChapterDto {
-            body,
-            runs,
-            images,
-            ..
+            body, runs, images, ..
         } = full;
         let doc_len = units::utf16_len(&body);
         // No split means no cut offsets, but the heading rebase still applies
@@ -1469,12 +1460,7 @@ pub fn resolve_split_links(docs: Vec<SplitDoc>) -> Vec<ChapterDto> {
 }
 
 /// Maps one link's href to a global chapter index, or `None` to drop it.
-fn resolve_target(
-    docs: &[SplitDoc],
-    bases: &[u32],
-    di: usize,
-    link: &RawLink,
-) -> Option<u32> {
+fn resolve_target(docs: &[SplitDoc], bases: &[u32], di: usize, link: &RawLink) -> Option<u32> {
     let (path, fragment) = match link.href.split_once('#') {
         Some((path, fragment)) => (path, Some(fragment)),
         None => (link.href.as_str(), None),
@@ -2631,14 +2617,9 @@ mod tests {
 
     /// Projects a document under test key `key`, with the injectable reader.
     fn split_ext(tree: &BlockTree, key: &str, entries: &[SplitEntry]) -> SplitDoc {
-        project_split_ext_with(
-            tree,
-            String::new(),
-            key,
-            entries,
-            &HashSet::new(),
-            |src| (src.to_string(), None),
-        )
+        project_split_ext_with(tree, String::new(), key, entries, &HashSet::new(), |src| {
+            (src.to_string(), None)
+        })
     }
 
     /// UTF-16 offset of `needle` inside `body` (asserting it exists at all).
@@ -2689,7 +2670,10 @@ mod tests {
         assert_eq!(chapters[0].links.len(), 2);
         // Source order: whole-file link first, then the fragment link.
         assert_eq!(chapters[0].links[0].target, 1);
-        assert_eq!(chapters[0].links[0].start, at(&chapters[0].body, "skip ahead"));
+        assert_eq!(
+            chapters[0].links[0].start,
+            at(&chapters[0].body, "skip ahead")
+        );
         assert_eq!(chapters[0].links[1].target, 2);
         assert_eq!(chapters[0].links[1].start, at(&chapters[0].body, "jump"));
     }

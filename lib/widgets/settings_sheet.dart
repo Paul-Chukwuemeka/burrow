@@ -6,8 +6,10 @@ import '../theme/burrow_tokens.dart';
 import '../models/book.dart';
 import '../models/reader_settings.dart';
 import '../services/brightness_controller.dart';
-import '../theme/touch_target.dart';
+import '../theme/expressive_buttons.dart';
 import '../theme/motion.dart';
+import '../theme/touch_target.dart';
+import 'press_morph.dart';
 import '../utils/scrubber_haptics.dart';
 
 /// Bottom sheet for reading preferences. Mutates the passed [settings] object
@@ -31,8 +33,6 @@ abstract final class SettingsSheet {
     required ReaderSettings settings,
     required VoidCallback onChanged,
     BookFormat format = BookFormat.epub,
-    VoidCallback? onPdfFitWidth,
-    VoidCallback? onPdfFitPage,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -43,8 +43,6 @@ abstract final class SettingsSheet {
         settings: settings,
         onChanged: onChanged,
         format: format,
-        onPdfFitWidth: onPdfFitWidth,
-        onPdfFitPage: onPdfFitPage,
       ),
     );
   }
@@ -55,14 +53,10 @@ class _ThemedSheet extends StatefulWidget {
     required this.settings,
     required this.onChanged,
     this.format = BookFormat.epub,
-    this.onPdfFitWidth,
-    this.onPdfFitPage,
   });
   final ReaderSettings settings;
   final VoidCallback onChanged;
   final BookFormat format;
-  final VoidCallback? onPdfFitWidth;
-  final VoidCallback? onPdfFitPage;
 
   @override
   State<_ThemedSheet> createState() => _ThemedSheetState();
@@ -543,38 +537,6 @@ class _ThemedSheetState extends State<_ThemedSheet> {
         label: 'Reading',
         scheme: scheme,
         children: [
-          _SettingRow(
-            theme: theme,
-            stack: true,
-            icon: Icons.swap_horiz,
-            label: 'Scroll direction',
-            trailing: SegmentedButton<PdfLayoutDirection>(
-              segments: [
-                ButtonSegment(
-                  value: PdfLayoutDirection.vertical,
-                  label: Text('Vert', style: TextStyle(color: theme.text)),
-                  icon: Icon(Icons.swap_vert, size: 16),
-                ),
-                ButtonSegment(
-                  value: PdfLayoutDirection.horizontalLtr,
-                  label: Text('\u2190', style: TextStyle(color: theme.text)),
-                  icon: Icon(Icons.arrow_back, size: 16),
-                ),
-                ButtonSegment(
-                  value: PdfLayoutDirection.horizontalRtl,
-                  label: Text('\u2192', style: TextStyle(color: theme.text)),
-                  icon: Icon(Icons.arrow_forward, size: 16),
-                ),
-              ],
-              selected: {settings.pdfLayoutDirection},
-              showSelectedIcon: false,
-              style: const ButtonStyle(
-                minimumSize: WidgetStatePropertyAll(Size(0, kMinTouchTarget)),
-              ),
-              onSelectionChanged: (s) =>
-                  _update(() => settings.pdfLayoutDirection = s.first),
-            ),
-          ),
           _ToggleRow(
             icon: Icons.view_stream,
             label: 'Continuous scroll',
@@ -583,33 +545,6 @@ class _ThemedSheetState extends State<_ThemedSheet> {
             scheme: scheme,
             onChanged: (v) => _update(() => settings.pdfContinuousScroll = v),
           ),
-          if (widget.onPdfFitWidth != null || widget.onPdfFitPage != null)
-            _SettingRow(
-              theme: theme,
-              icon: Icons.zoom_in,
-              label: 'Zoom fit',
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (widget.onPdfFitWidth != null)
-                    TextButton(
-                      onPressed: widget.onPdfFitWidth,
-                      child: Text(
-                        'Width',
-                        style: TextStyle(color: theme.accent, fontSize: 13),
-                      ),
-                    ),
-                  if (widget.onPdfFitPage != null)
-                    TextButton(
-                      onPressed: widget.onPdfFitPage,
-                      child: Text(
-                        'Page',
-                        style: TextStyle(color: theme.accent, fontSize: 13),
-                      ),
-                    ),
-                ],
-              ),
-            ),
         ],
       ),
       _buildBehaviorGroup(theme, scheme, includeEpubStyles: false),
@@ -622,81 +557,6 @@ class _ThemedSheetState extends State<_ThemedSheet> {
         label: 'Appearance',
         scheme: scheme,
         children: [_buildBrightness(theme, scheme), _buildThemeSwatches(theme)],
-      ),
-      _SectionGroup(
-        label: 'Reading',
-        scheme: scheme,
-        children: [
-          _ToggleRow(
-            icon: Icons.menu_book,
-            label: 'Paginated reading',
-            value: settings.comicReadingMode == ComicReadingMode.paginated,
-            theme: theme,
-            scheme: scheme,
-            onChanged: (v) => _update(
-              () => settings.comicReadingMode = v
-                  ? ComicReadingMode.paginated
-                  : ComicReadingMode.vertical,
-            ),
-          ),
-          if (settings.comicReadingMode == ComicReadingMode.paginated)
-            _SettingRow(
-              theme: theme,
-              stack: true,
-              icon: Icons.swap_horiz,
-              label: 'Scroll direction',
-              trailing: SegmentedButton<ComicReadingDirection>(
-                segments: [
-                  ButtonSegment(
-                    value: ComicReadingDirection.ltr,
-                    label: Text('\u2190', style: TextStyle(color: theme.text)),
-                    icon: Icon(Icons.arrow_back, size: 16),
-                  ),
-                  ButtonSegment(
-                    value: ComicReadingDirection.rtl,
-                    label: Text('\u2192', style: TextStyle(color: theme.text)),
-                    icon: Icon(Icons.arrow_forward, size: 16),
-                  ),
-                ],
-                selected: {settings.comicReadingDirection},
-                showSelectedIcon: false,
-                style: const ButtonStyle(
-                  minimumSize: WidgetStatePropertyAll(Size(0, kMinTouchTarget)),
-                ),
-                onSelectionChanged: (s) =>
-                    _update(() => settings.comicReadingDirection = s.first),
-              ),
-            ),
-          _SettingRow(
-            theme: theme,
-            stack: true,
-            icon: Icons.fit_screen,
-            label: 'Image fit',
-            trailing: SegmentedButton<ComicFitMode>(
-              segments: [
-                ButtonSegment(
-                  value: ComicFitMode.contain,
-                  label: Text('Fit', style: TextStyle(color: theme.text)),
-                ),
-                ButtonSegment(
-                  value: ComicFitMode.fitWidth,
-                  label: Text('Width', style: TextStyle(color: theme.text)),
-                ),
-                ButtonSegment(
-                  value: ComicFitMode.fitHeight,
-                  label: Text('Height', style: TextStyle(color: theme.text)),
-                ),
-              ],
-              selected: {settings.comicFitMode},
-              showSelectedIcon: false,
-              style: const ButtonStyle(
-                minimumSize: WidgetStatePropertyAll(Size(0, kMinTouchTarget)),
-              ),
-              onSelectionChanged: (s) =>
-                  _update(() => settings.comicFitMode = s.first),
-            ),
-          ),
-        ],
       ),
       _buildBehaviorGroup(theme, scheme, includeEpubStyles: false),
     ];
@@ -830,17 +690,12 @@ class _SettingRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.trailing,
-    this.stack = false,
   });
 
   final ReaderTheme theme;
   final IconData icon;
   final String label;
   final Widget trailing;
-
-  /// Put the control on its own line even when the row has room. Used for wide
-  /// segmented controls whose labels cannot shrink like text.
-  final bool stack;
 
   @override
   Widget build(BuildContext context) {
@@ -863,7 +718,7 @@ class _SettingRow extends StatelessWidget {
     );
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (stack || constraints.maxWidth < 320) {
+        if (constraints.maxWidth < 320) {
           return ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             child: Column(
@@ -914,49 +769,50 @@ class _AutoChip extends StatelessWidget {
         message: selected ? 'Auto brightness on' : 'Auto brightness off',
         excludeFromSemantics: true,
         child: withMinTouchTarget(
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          PressMorphSurface(
             onTap: onTap,
-            child: Center(
+            active: selected,
+            color: Colors.transparent,
+            clipBehavior: Clip.none,
+            restShape: const StadiumBorder(),
+            builder: (context, shape, pressed) => Center(
               widthFactor: 1,
               heightFactor: 1,
-              child: Material(
-                color: selected
-                    ? theme.accent.withValues(alpha: 0.16)
-                    : Colors.transparent,
-                shape: StadiumBorder(
-                  side: BorderSide(
+              child: AnimatedContainer(
+                duration: motionDuration(context, MotionTokens.spatialFast),
+                curve: Curves.fastOutSlowIn,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? theme.accent.withValues(alpha: 0.16)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(
+                    pressed ? ExpressiveButtons.pressedRadius : 999,
+                  ),
+                  border: Border.all(
                     color: selected
                         ? theme.accent.withValues(alpha: 0.5)
                         : theme.muted.withValues(alpha: 0.35),
                   ),
                 ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: onTap,
-                  customBorder: const StadiumBorder(),
-                  child: SizedBox(
-                    height: 36,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (selected) ...[
-                            Icon(Icons.check, size: 16, color: theme.accent),
-                            const SizedBox(width: 4),
-                          ],
-                          Text(
-                            'Auto',
-                            style: TextStyle(
-                              color: selected ? theme.accent : theme.muted,
-                              fontSize: BurrowType.labelLarge,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (selected) ...[
+                        Icon(Icons.check, size: 16, color: theme.accent),
+                        const SizedBox(width: 4),
+                      ],
+                      Text(
+                        'Auto',
+                        style: TextStyle(
+                          color: selected ? theme.accent : theme.muted,
+                          fontSize: BurrowType.labelLarge,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ),
@@ -968,7 +824,7 @@ class _AutoChip extends StatelessWidget {
   }
 }
 
-class _ThemeSwatch extends StatefulWidget {
+class _ThemeSwatch extends StatelessWidget {
   const _ThemeSwatch({
     required this.mode,
     required this.selected,
@@ -980,22 +836,18 @@ class _ThemeSwatch extends StatefulWidget {
   final VoidCallback onTap;
 
   @override
-  State<_ThemeSwatch> createState() => _ThemeSwatchState();
-}
-
-class _ThemeSwatchState extends State<_ThemeSwatch> {
-  bool _pressed = false;
-
-  @override
   Widget build(BuildContext context) {
-    final colors = ReaderTheme.byMode(widget.mode);
-    final label = _themeLabel(widget.mode);
-    final duration = motionDuration(context, const Duration(milliseconds: 150));
+    final colors = ReaderTheme.byMode(mode);
+    final label = _themeLabel(mode);
+    final side = BorderSide(
+      color: selected ? colors.accent : colors.muted,
+      width: selected ? 3 : 1.5,
+    );
     return Semantics(
       button: true,
-      selected: widget.selected,
+      selected: selected,
       label: '$label theme',
-      onTap: widget.onTap,
+      onTap: onTap,
       excludeSemantics: true,
       child: Tooltip(
         message: label,
@@ -1003,45 +855,15 @@ class _ThemeSwatchState extends State<_ThemeSwatch> {
         child: SizedBox(
           width: kMinTouchTarget,
           height: kMinTouchTarget,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: widget.onTap,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(
-                end: widget.selected || _pressed ? 16 : kMinTouchTarget / 2,
-              ),
-              duration: duration,
-              curve: Curves.easeOut,
-              builder: (context, radius, _) {
-                final side = BorderSide(
-                  color: widget.selected ? colors.accent : colors.muted,
-                  width: widget.selected ? 3 : 1.5,
-                );
-                final shape = radius >= kMinTouchTarget / 2 - 0.1
-                    ? CircleBorder(side: side)
-                    : RoundedSuperellipseBorder(
-                        borderRadius: BorderRadius.circular(radius),
-                        side: side,
-                      );
-                return Material(
-                  color: colors.background,
-                  shape: shape,
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    customBorder: shape,
-                    onTap: widget.onTap,
-                    onHighlightChanged: (value) {
-                      if (_pressed == value) return;
-                      setState(() => _pressed = value);
-                    },
-                    child: Center(
-                      child: widget.selected
-                          ? Icon(Icons.check, size: 20, color: colors.accent)
-                          : _themeIcon(widget.mode, colors),
-                    ),
-                  ),
-                );
-              },
+          child: PressMorphSurface(
+            onTap: onTap,
+            active: selected,
+            color: colors.background,
+            restShape: CircleBorder(side: side),
+            builder: (context, shape, pressed) => Center(
+              child: selected
+                  ? Icon(Icons.check, size: 20, color: colors.accent)
+                  : _themeIcon(mode, colors),
             ),
           ),
         ),
@@ -1257,26 +1079,26 @@ class _StepperButtonState extends State<_StepperButton> {
             onPointerDown: _pointerDown,
             onPointerUp: _pointerUp,
             onPointerCancel: _pointerCancel,
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: enabled
-                    ? () {
-                        if (_suppressTap) {
-                          _suppressTap = false;
-                          return;
-                        }
-                        widget.onStep!();
-                        widget.onStepEnd();
+            child: PressMorphSurface(
+              onTap: enabled
+                  ? () {
+                      if (_suppressTap) {
+                        _suppressTap = false;
+                        return;
                       }
-                    : null,
-                child: Icon(
-                  widget.icon,
-                  size: 20,
-                  color: enabled
-                      ? widget.color
-                      : widget.color.withValues(alpha: 0.38),
-                ),
+                      widget.onStep!();
+                      widget.onStepEnd();
+                    }
+                  : null,
+              restShape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.zero,
+              ),
+              builder: (context, shape, pressed) => Icon(
+                widget.icon,
+                size: 20,
+                color: enabled
+                    ? widget.color
+                    : widget.color.withValues(alpha: 0.38),
               ),
             ),
           ),
@@ -1330,39 +1152,41 @@ class _SegmentedPill<T> extends StatelessWidget {
                   label: segments[i].label,
                   onTap: () => onChanged(segments[i].value),
                   excludeSemantics: true,
-                  child: Material(
+                  child: PressMorphSurface(
+                    onTap: () => onChanged(segments[i].value),
+                    active: selected == segments[i].value,
                     color: selected == segments[i].value
                         ? scheme.secondaryContainer
                         : Colors.transparent,
-                    child: InkWell(
-                      onTap: () => onChanged(segments[i].value),
-                      child: Center(
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (selected == segments[i].value) ...[
-                              Icon(
-                                Icons.check,
-                                size: 16,
-                                color: scheme.onSecondaryContainer,
-                              ),
-                              const SizedBox(width: 4),
-                            ],
-                            Flexible(
-                              child: Text(
-                                segments[i].label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: selected == segments[i].value
-                                      ? scheme.onSecondaryContainer
-                                      : theme.text,
-                                  fontSize: BurrowType.labelLarge,
-                                ),
+                    restShape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.zero,
+                    ),
+                    builder: (context, shape, pressed) => Center(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (selected == segments[i].value) ...[
+                            Icon(
+                              Icons.check,
+                              size: 16,
+                              color: scheme.onSecondaryContainer,
+                            ),
+                            const SizedBox(width: 4),
+                          ],
+                          Flexible(
+                            child: Text(
+                              segments[i].label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: selected == segments[i].value
+                                    ? scheme.onSecondaryContainer
+                                    : theme.text,
+                                fontSize: BurrowType.labelLarge,
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -1528,70 +1352,66 @@ class _FontOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(16),
-    );
     return Semantics(
       button: true,
       selected: selected,
       label: '${font.label}, ${_fontDescription(font)}',
       onTap: onTap,
       excludeSemantics: true,
-      child: Material(
+      child: PressMorphSurface(
+        onTap: onTap,
+        active: selected,
         color: selected ? scheme.secondaryContainer : Colors.transparent,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          customBorder: shape,
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          font.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: selected
-                                ? scheme.onSecondaryContainer
-                                : theme.text,
-                            fontSize: BurrowType.titleSmall,
-                            fontFamily: font.family,
-                          ),
+        restShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        builder: (context, shape, pressed) => ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        font.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: selected
+                              ? scheme.onSecondaryContainer
+                              : theme.text,
+                          fontSize: BurrowType.titleSmall,
+                          fontFamily: font.family,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _fontDescription(font),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: selected
-                                ? scheme.onSecondaryContainer.withValues(
-                                    alpha: 0.75,
-                                  )
-                                : theme.muted,
-                            fontSize: BurrowType.bodySmall,
-                          ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        _fontDescription(font),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: selected
+                              ? scheme.onSecondaryContainer.withValues(
+                                  alpha: 0.75,
+                                )
+                              : theme.muted,
+                          fontSize: BurrowType.bodySmall,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                  if (selected)
-                    Icon(
-                      Icons.check,
-                      size: 20,
-                      color: scheme.onSecondaryContainer,
-                    ),
-                ],
-              ),
+                ),
+                if (selected)
+                  Icon(
+                    Icons.check,
+                    size: 20,
+                    color: scheme.onSecondaryContainer,
+                  ),
+              ],
             ),
           ),
         ),

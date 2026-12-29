@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/component_tokens.dart';
 import '../theme/motion.dart';
+import 'press_morph.dart';
 
 /// A compact filter chip built as an M3-style custom surface.
 ///
@@ -18,12 +19,17 @@ class PillChip extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.selected = false,
+    this.active = false,
     this.icon,
   });
 
   final String label;
   final VoidCallback onTap;
   final bool selected;
+
+  /// Whether the chip's popup or sheet is open. Keeps the morph shape while
+  /// the surface it opened stays visible.
+  final bool active;
 
   /// Optional leading glyph shown while unselected, for sort and layout
   /// chips. It is replaced by the check when selected.
@@ -49,44 +55,38 @@ class PillChip extends StatelessWidget {
       selected: selected,
       label: label,
       excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        shape: BurrowComponents.chipShape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: motionDuration(context, MotionTokens.effectsFast),
-            curve: MotionTokens.effectsCurve,
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: background,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            // This explicit measurement locks the selected and unselected
-            // faces to the same width without adding a second label widget to
-            // the tree just to establish intrinsic size.
-            child: SizedBox(
-              width: _slot + _gap + _labelWidth(context),
-              child: selected
-                  ? Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        Icon(Icons.check, size: 14, color: foreground),
-                        _label(foreground),
-                      ],
-                    )
-                  : icon != null
-                  ? Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        Icon(icon, size: 16, color: foreground),
-                        _label(foreground),
-                      ],
-                    )
-                  : Center(child: _label(foreground)),
-            ),
+      child: PressMorphSurface(
+        onTap: onTap,
+        active: selected || active,
+        restShape: BurrowComponents.chipShape,
+        builder: (context, shape, pressed) => AnimatedContainer(
+          duration: motionDuration(context, MotionTokens.effectsFast),
+          curve: MotionTokens.effectsCurve,
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(color: background),
+          // This explicit measurement locks the selected and unselected
+          // faces to the same width without adding a second label widget to
+          // the tree just to establish intrinsic size.
+          child: SizedBox(
+            width: _slot + _gap + _labelWidth(context),
+            child: selected
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      Icon(Icons.check, size: 14, color: foreground),
+                      _label(foreground),
+                    ],
+                  )
+                : icon != null
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      Icon(icon, size: 16, color: foreground),
+                      _label(foreground),
+                    ],
+                  )
+                : Center(child: _label(foreground)),
           ),
         ),
       ),

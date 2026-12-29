@@ -107,10 +107,7 @@ pub fn parse_xhtml_document_parts(
 /// Reads a chapter's bytes and returns the archive key it resolved to: first
 /// relative to the OPF directory, then as an archive-root key. Percent-encoded
 /// and case-varied paths both resolve.
-fn read_chapter(
-    archive: &EpubArchive,
-    doc_path: &str,
-) -> Result<(Vec<u8>, String), EpubError> {
+fn read_chapter(archive: &EpubArchive, doc_path: &str) -> Result<(Vec<u8>, String), EpubError> {
     let base = container_rootfile(archive)
         .ok()
         .map(|opf| dir_of(&opf))

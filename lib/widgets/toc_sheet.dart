@@ -762,8 +762,9 @@ class _HighlightsListState extends State<_HighlightsList>
           final locator = canJump
               ? widget.tab.locatorLabel(row)
               : 'Location unavailable';
-          final color =
-              kHighlightColors[row.color.clamp(0, kHighlightColorCount - 1)];
+          final color = isUnderlineHighlight(row.color)
+              ? theme.accent
+              : kHighlightColors[row.color.clamp(0, kHighlightColorCount - 1)];
 
           return Material(
             color: Colors.transparent,

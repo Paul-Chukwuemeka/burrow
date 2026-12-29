@@ -4,10 +4,12 @@ import '../widgets/dispose_on_unmount.dart';
 import '../controllers/book_selection.dart';
 import '../models/book.dart';
 import '../services/library_service.dart';
+import '../theme/burrow_tokens.dart';
 import '../utils/book_title.dart';
 import '../widgets/book_card.dart';
 import '../widgets/book_grid.dart';
 import '../widgets/pill_chip.dart';
+import '../widgets/selection_action_bar.dart';
 import '../widgets/sort_popup.dart';
 import '../widgets/toast.dart';
 import 'book_info_screen.dart';
@@ -30,6 +32,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
   _SortMode _sort = _SortMode.order;
   bool _descending = false;
   final GlobalKey _sortChipKey = GlobalKey();
+  bool _sortMenuOpen = false;
   late _LayoutMode _layout;
 
   late final _selection = BookSelection();
@@ -89,28 +92,34 @@ class _SeriesScreenState extends State<SeriesScreen> {
   };
 
   Future<void> _showSortMenu() async {
-    await showSortPopup<_SortMode>(
-      context: context,
-      anchorKey: _sortChipKey,
-      selected: _sort,
-      descending: _descending,
-      options: [
-        for (final mode in _SortMode.values)
-          SortOption(
-            value: mode,
-            label: _sortLabel(mode),
-            icon: _sortIcon(mode),
-          ),
-      ],
-      onSelected: (mode) {
-        setState(() => _sort = mode);
-        _saveSort();
-      },
-      onDescendingChanged: (descending) {
-        setState(() => _descending = descending);
-        _saveSort();
-      },
-    );
+    if (_sortMenuOpen) return;
+    setState(() => _sortMenuOpen = true);
+    try {
+      await showSortPopup<_SortMode>(
+        context: context,
+        anchorKey: _sortChipKey,
+        selected: _sort,
+        descending: _descending,
+        options: [
+          for (final mode in _SortMode.values)
+            SortOption(
+              value: mode,
+              label: _sortLabel(mode),
+              icon: _sortIcon(mode),
+            ),
+        ],
+        onSelected: (mode) {
+          setState(() => _sort = mode);
+          _saveSort();
+        },
+        onDescendingChanged: (descending) {
+          setState(() => _descending = descending);
+          _saveSort();
+        },
+      );
+    } finally {
+      if (mounted) setState(() => _sortMenuOpen = false);
+    }
   }
 
   List<Book> get _books {
@@ -176,62 +185,34 @@ class _SeriesScreenState extends State<SeriesScreen> {
     _selection.selectAll(_books.map((b) => b.id));
   }
 
-  /// Contextual action bar shown while books are selected. Mirrors the
-  /// library screen pattern (Task 4).
+  /// Floating button group shown while books are selected. Mirrors the
+  /// library and archive selection toolbars.
   Widget _selectionBar() {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-      child: Material(
-        color: scheme.primaryContainer,
-        shape: const StadiumBorder(),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-          child: Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.close_rounded),
-                color: scheme.onPrimaryContainer,
-                tooltip: 'Clear selection',
-                onPressed: _selection.clear,
-              ),
-              Expanded(
-                child: Text(
-                  '${_selection.count} selected',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: scheme.onPrimaryContainer,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-              TextButton(
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  minimumSize: const Size(48, 48),
-                  tapTargetSize: MaterialTapTargetSize.padded,
-                ),
-                onPressed: _selectAllVisible,
-                child: const Text('Select all'),
-              ),
-              IconButton(
-                icon: const Icon(Icons.collections_bookmark_outlined),
-                color: scheme.onPrimaryContainer,
-                tooltip: 'Add to collection',
-                onPressed: () => _showAddBooksToCollectionSheet(_selectedBooks),
-              ),
-              IconButton(
-                icon: const Icon(Icons.delete_outline_rounded),
-                color: scheme.onPrimaryContainer,
-                tooltip: 'Delete',
-                onPressed: () => _showRemoveBooksSheet(_selectedBooks),
-              ),
-            ],
-          ),
+    return SelectionActionBar(
+      visible: _selection.isSelecting,
+      actions: [
+        SelectionAction(
+          icon: Icons.close_rounded,
+          tooltip: 'Cancel selection',
+          onPressed: _selection.clear,
         ),
-      ),
+        SelectionAction(
+          icon: Icons.select_all_rounded,
+          tooltip: 'Select all',
+          onPressed: _selectAllVisible,
+        ),
+        SelectionAction(
+          icon: Icons.collections_bookmark_outlined,
+          tooltip: 'Add to collection',
+          onPressed: () => _showAddBooksToCollectionSheet(_selectedBooks),
+        ),
+        SelectionAction(
+          icon: Icons.delete_outline_rounded,
+          tooltip: 'Delete',
+          destructive: true,
+          onPressed: () => _showRemoveBooksSheet(_selectedBooks),
+        ),
+      ],
     );
   }
 
@@ -332,20 +313,14 @@ class _SeriesScreenState extends State<SeriesScreen> {
         minimum: const EdgeInsets.only(bottom: 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 20, 24, 8),
               child: Text(
-                books.length == 1
-                    ? 'Add "${books.first.displayTitle}" to…'
-                    : 'Add ${books.length} books to…',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurface,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                'Add to collection',
+                textAlign: TextAlign.start,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
             ),
             if (collections.isEmpty)
@@ -512,49 +487,70 @@ class _SeriesScreenState extends State<SeriesScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.series),
-          actions: [
-            PillChip(
-              key: _sortChipKey,
-              label: _sortLabel(_sort),
-              icon: _descending
-                  ? Icons.arrow_downward_rounded
-                  : Icons.arrow_upward_rounded,
-              onTap: _showSortMenu,
+          titleSpacing: 0,
+          title: Text(
+            _selection.isSelecting
+                ? '${_selection.count} selected'
+                : widget.series,
+          ),
+        ),
+        body: Stack(
+          children: [
+            Column(
+              children: [
+                // Chips sit below the title so a long series name gets the
+                // full app bar width instead of being squeezed by the actions.
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 2,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      PillChip(
+                        key: _sortChipKey,
+                        active: _sortMenuOpen,
+                        label: _sortLabel(_sort),
+                        icon: _descending
+                            ? Icons.arrow_downward_rounded
+                            : Icons.arrow_upward_rounded,
+                        onTap: _showSortMenu,
+                      ),
+                      const SizedBox(width: 8),
+                      PillChip(
+                        label: _layout == _LayoutMode.grid ? 'Grid' : 'List',
+                        icon: _layout == _LayoutMode.grid
+                            ? Icons.grid_view_rounded
+                            : Icons.view_list_rounded,
+                        onTap: () {
+                          final next =
+                              _LayoutMode.values[(_layout.index + 1) %
+                                  _LayoutMode.values.length];
+                          setState(() => _layout = next);
+                          widget.library.saveLibraryLayout(next.name);
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: books.isEmpty
+                      ? Center(
+                          child: Text(
+                            'No books in this series',
+                            style: TextStyle(color: scheme.onSurfaceVariant),
+                          ),
+                        )
+                      : _layout == _LayoutMode.grid
+                      ? _bookGrid(context, books)
+                      : _bookList(books),
+                ),
+              ],
             ),
-            const SizedBox(width: 8),
-            PillChip(
-              label: _layout == _LayoutMode.grid ? 'Grid' : 'List',
-              icon: _layout == _LayoutMode.grid
-                  ? Icons.grid_view_rounded
-                  : Icons.view_list_rounded,
-              onTap: () {
-                final next = _LayoutMode
-                    .values[(_layout.index + 1) % _LayoutMode.values.length];
-                setState(() => _layout = next);
-                widget.library.saveLibraryLayout(next.name);
-              },
-            ),
-            const SizedBox(width: 8),
+            _selectionBar(),
           ],
         ),
-        body: books.isEmpty
-            ? Center(
-                child: Text(
-                  'No books in this series',
-                  style: TextStyle(color: scheme.onSurfaceVariant),
-                ),
-              )
-            : Column(
-                children: [
-                  if (_selection.isSelecting) _selectionBar(),
-                  Expanded(
-                    child: _layout == _LayoutMode.grid
-                        ? _bookGrid(context, books)
-                        : _bookList(books),
-                  ),
-                ],
-              ),
       ),
     );
   }
@@ -564,7 +560,13 @@ class _SeriesScreenState extends State<SeriesScreen> {
       builder: (context, constraints) {
         final width = constraints.maxWidth - kBookGridPadding * 2;
         return GridView.builder(
-          padding: const EdgeInsets.all(kBookGridPadding),
+          padding: EdgeInsets.fromLTRB(
+            kBookGridPadding,
+            kBookGridPadding,
+            kBookGridPadding,
+            kBookGridPadding +
+                (_selection.isSelecting ? Burrow.fabClearance : 0),
+          ),
           gridDelegate: bookGridDelegate(
             width,
             textScaler: MediaQuery.textScalerOf(context),
@@ -593,7 +595,10 @@ class _SeriesScreenState extends State<SeriesScreen> {
 
   Widget _bookList(List<Book> books) {
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: EdgeInsets.only(
+        top: 8,
+        bottom: 8 + (_selection.isSelecting ? Burrow.fabClearance : 0),
+      ),
       itemCount: books.length,
       itemBuilder: (context, i) {
         final book = books[i];

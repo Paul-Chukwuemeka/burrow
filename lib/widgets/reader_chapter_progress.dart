@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'press_morph.dart';
+
 /// The chapter chip and the page count on the reader's second chrome row.
 ///
 /// The chip sits at the start and truncates with an ellipsis. The page count is
@@ -14,17 +16,22 @@ class ReaderChapterProgress extends StatelessWidget {
     required this.total,
     required this.onTap,
     required this.semanticLabel,
+    this.active = false,
   });
 
   final String label;
   final ColorScheme scheme;
   final int? page;
   final int? total;
+
   /// Null when the chip has nowhere to go; the chip is then plain text.
   final VoidCallback? onTap;
 
   /// Action announced for the chip, matching what a tap actually opens.
   final String semanticLabel;
+
+  /// Whether the sheet opened by this chip is still visible.
+  final bool active;
 
   static const TextStyle _chipStyle = TextStyle(
     fontSize: 13,
@@ -58,27 +65,25 @@ class ReaderChapterProgress extends StatelessWidget {
             button: onTap != null,
             label: semanticLabel,
             excludeSemantics: true,
-            child: Material(
+            child: PressMorphSurface(
+              onTap: onTap,
+              active: active,
               color: scheme.secondaryContainer.withValues(alpha: 0.85),
-              shape: StadiumBorder(
+              restShape: StadiumBorder(
                 side: BorderSide(
                   color: scheme.outlineVariant.withValues(alpha: 0.5),
                 ),
               ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onTap,
-                child: Container(
-                  height: 36,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Center(
-                    widthFactor: 1,
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: chipStyle,
-                    ),
+              builder: (context, shape, pressed) => Container(
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: chipStyle,
                   ),
                 ),
               ),

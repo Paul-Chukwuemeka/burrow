@@ -31,8 +31,43 @@ abstract final class ExpressiveButtons {
   static final WidgetStateProperty<OutlinedBorder> shape =
       WidgetStateProperty.resolveWith<OutlinedBorder>(
         (states) =>
-            states.contains(WidgetState.pressed) ? pressedShape : restShape,
+            states.contains(WidgetState.pressed) ||
+                states.contains(WidgetState.selected)
+            ? pressedShape
+            : restShape,
       );
+
+  /// The pressed shape for a custom rest shape, keeping any border side.
+  static OutlinedBorder pressedShapeFor(
+    OutlinedBorder rest, {
+    double radius = pressedRadius,
+  }) => RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(radius),
+    side: rest.side,
+  );
+
+  /// Applies the shared press morph and reduced-motion duration to a
+  /// [ButtonStyle] built locally with colors or sizing overrides.
+  static ButtonStyle withPressMorph(
+    BuildContext context,
+    ButtonStyle style, {
+    OutlinedBorder rest = restShape,
+    OutlinedBorder? pressed,
+    bool active = false,
+  }) {
+    final pressedShape = pressed ?? pressedShapeFor(rest);
+    return style.copyWith(
+      shape: WidgetStateProperty.resolveWith<OutlinedBorder>(
+        (states) =>
+            active ||
+                states.contains(WidgetState.pressed) ||
+                states.contains(WidgetState.selected)
+            ? pressedShape
+            : rest,
+      ),
+      animationDuration: motionDuration(context, morphDuration),
+    );
+  }
 
   /// Shared geometry and type for every common button style.
   ///

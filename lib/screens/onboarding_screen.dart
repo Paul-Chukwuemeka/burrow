@@ -10,6 +10,7 @@ import '../theme/expressive_buttons.dart';
 import '../theme/motion.dart';
 import '../theme/onboarding_palette.dart';
 import '../widgets/onboarding/cookie_shape.dart';
+import '../widgets/press_morph.dart';
 
 import '../services/library_service.dart';
 import '../services/onboarding_analytics.dart';
@@ -811,14 +812,12 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     final selected = _bookSource == source;
     const outer = Burrow.shapeLg;
     const inner = 8.0;
-    OutlinedBorder segment({required double left, required double right}) {
-      return RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.horizontal(
-          left: Radius.circular(left),
-          right: Radius.circular(right),
-        ),
-      );
-    }
+    final restShape = RoundedSuperellipseBorder(
+      borderRadius: BorderRadiusDirectional.horizontal(
+        start: Radius.circular(leading ? outer : inner),
+        end: Radius.circular(leading ? inner : outer),
+      ),
+    );
 
     return Semantics(
       selected: selected,
@@ -826,34 +825,25 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         onPressed: () {
           setState(() => _bookSource = source);
         },
-        style:
-            FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(
-                ExpressiveButtons.mediumHeight,
-              ),
-              backgroundColor: selected ? palette.accent : palette.card,
-              foregroundColor: selected ? palette.onAccent : palette.ink,
-              side: selected
-                  ? BorderSide.none
-                  : BorderSide(color: palette.cardBorder),
-              textStyle: const TextStyle(
-                fontSize: 15,
-                height: 1.2,
-                fontWeight: FontWeight.w700,
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-            ).copyWith(
-              shape: WidgetStateProperty.resolveWith<OutlinedBorder>(
-                (states) => segment(
-                  left: leading
-                      ? (states.contains(WidgetState.pressed) ? 16 : outer)
-                      : inner,
-                  right: leading
-                      ? inner
-                      : (states.contains(WidgetState.pressed) ? 16 : outer),
-                ),
-              ),
+        style: ExpressiveButtons.withPressMorph(
+          context,
+          active: selected,
+          FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(ExpressiveButtons.mediumHeight),
+            backgroundColor: selected ? palette.accent : palette.card,
+            foregroundColor: selected ? palette.onAccent : palette.ink,
+            side: selected
+                ? BorderSide.none
+                : BorderSide(color: palette.cardBorder),
+            textStyle: const TextStyle(
+              fontSize: 15,
+              height: 1.2,
+              fontWeight: FontWeight.w700,
             ),
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+          ),
+          rest: restShape,
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
@@ -879,16 +869,18 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(ExpressiveButtons.mediumHeight),
-        backgroundColor: palette.card,
-        foregroundColor: palette.accent,
-        side: BorderSide(color: palette.cardBorder),
-        shape: const StadiumBorder(),
-        textStyle: const TextStyle(
-          fontSize: 15,
-          height: 1.2,
-          fontWeight: FontWeight.w700,
+      style: ExpressiveButtons.withPressMorph(
+        context,
+        FilledButton.styleFrom(
+          minimumSize: const Size.fromHeight(ExpressiveButtons.mediumHeight),
+          backgroundColor: palette.card,
+          foregroundColor: palette.accent,
+          side: BorderSide(color: palette.cardBorder),
+          textStyle: const TextStyle(
+            fontSize: 15,
+            height: 1.2,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
     );
@@ -937,34 +929,12 @@ class _PressPill extends StatefulWidget {
 }
 
 class _PressPillState extends State<_PressPill> {
-  bool _pressed = false;
-
   @override
   Widget build(BuildContext context) {
-    final duration = motionDuration(context, const Duration(milliseconds: 150));
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: _pressed ? 20 : 28),
-      duration: duration,
-      curve: Curves.easeOut,
-      builder: (context, radius, child) {
-        final shape = RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radius),
-        );
-        return Material(
-          color: widget.color,
-          shape: shape,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: widget.onTap,
-            onHighlightChanged: (value) {
-              if (_pressed == value) return;
-              setState(() => _pressed = value);
-            },
-            customBorder: shape,
-            child: Center(child: widget.child),
-          ),
-        );
-      },
+    return PressMorphSurface(
+      onTap: widget.onTap,
+      color: widget.color,
+      builder: (context, shape, pressed) => Center(child: widget.child),
     );
   }
 }

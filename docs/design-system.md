@@ -27,7 +27,7 @@ exception.
 | Filter chip | `BurrowComponents.chipShape` | Full pill (`StadiumBorder`) |
 | Grid/list card, menu row | `BurrowComponents.card` | 16 |
 | Hero card, search field | `BurrowComponents.heroCard` | 28 |
-| FAB | `BurrowComponents.fab` | 28 |
+| FAB | `BurrowComponents.fab` | 28 (rest shape is `StadiumBorder`; 28 and a full circle match on a 56dp FAB) |
 | Bottom sheet | `BurrowComponents.sheet` | 32 |
 | Snackbar / toast | `BurrowComponents.snackbar` | 16 |
 | Popup menu | `BurrowComponents.menu` | 20 |
@@ -49,9 +49,9 @@ Reader fonts are a separate, product-specific choice.
 
 | Component | Class | Intent | Semantics | Motion |
 | --- | --- | --- | --- | --- |
-| `FilterChip` via `PillChip` | Custom `Material` + `InkWell` with `Semantics` | Filter and sort | Full pill, no border, surfaceContainerHighest face with tonal selected fill, fixed leading slot, 14dp check only when selected, bounded centred label, 48dp tap target | Spring press and release, bounded fast effects for selection, instant under reduced motion |
-| Sort popup | `showSortPopup` + custom cards | Choose the sort field and direction on the library and group screens | Anchored below the sort chip, no scrim or blur, order toggle with button and toggled state, option cards with button and selected state, 48dp targets | Scale and fade from the anchor's top-right over 200ms, arrow rotation, instant under reduced motion |
-| Common and icon buttons | Native M3 + shared `ButtonStyle` | Primary and secondary actions | Native button role and label | Round-to-square press morph, `MotionTokens`/`motionDuration`, instant under reduced motion |
+| `FilterChip` via `PillChip` | `PressMorphSurface` with `Semantics` | Filter and sort | Full pill, no border, surfaceContainerHighest face with tonal selected fill, fixed leading slot, 14dp check only when selected, bounded centred label, 48dp tap target | Spring press and release plus pill-to-radius-8 press morph, bounded fast effects for selection, instant under reduced motion |
+| Sort popup | `showSortPopup` + `PressMorphSurface` cards | Choose the sort field and direction on the library and group screens | Anchored below the sort chip, no scrim or blur, order toggle with button and toggled state, option cards with button and selected state, 48dp targets | Scale and fade from the anchor's top-right over 200ms, arrow rotation, card rest-radius-to-8 press morph, instant under reduced motion |
+| Common, icon, and FAB buttons | Native M3, `ExpressiveButtons.withPressMorph`, and `ExpressiveFab` | Primary and secondary actions, including add FABs | Native button role and label | Round-to-squircle (`StadiumBorder` or `CircleBorder` to radius 8) press morph over `MotionTokens.spatialFast`, instant under reduced motion |
 | `BookCard` / `BookListCard` | Custom layout around M3 `Material` + `InkWell` | Library browsing | Merged button label with title, author, progress; cover art excluded | `PressableScale`, instant under reduced motion |
 | `BookSupportingPane` | Custom | Expanded-window book inspection | Header semantics, native buttons | None |
 | `ThemePicker` cards | Custom selectors (onboarding) | Theme choice | Button role, selected state, visible label | Scale and colour, instant under reduced motion |
@@ -99,9 +99,34 @@ stiffness and ratio values are a labelled Burrow adaptation of the M3
 Expressive spring roles, not an official Flutter MotionScheme.
 
 `motionDuration(context, duration)` collapses any of these to zero when
-`MediaQuery.disableAnimations` is set. The chip's `ChipAnimationStyle` and
-`PressableScale` both use this path, so reduced motion keeps the selected
-state and the press feedback without movement.
+`MediaQuery.disableAnimations` is set. The chip's `ChipAnimationStyle`,
+`PressMorphSurface`, `ExpressiveFab`, and `PressableScale` all use this path,
+so reduced motion keeps the selected state and the press feedback without
+movement.
+
+### Button press morph
+
+Button-family surfaces are fully rounded at rest and tighten to a
+`RoundedRectangleBorder` with radius 8 while pressed or active. Active means
+selected, toggled on, the current option in a group, or a trigger whose popup,
+menu, sheet, or dialog is still open. A popup trigger therefore keeps the morph
+shape until its surface closes, not only under the finger. Native buttons
+resolve this through `ExpressiveButtons.shape` and `WidgetState.pressed` or
+`WidgetState.selected`; local `ButtonStyle` overrides call
+`ExpressiveButtons.withPressMorph`, which also accepts an `active` flag.
+Custom surfaces use `PressMorphSurface` with its `active` flag, which animates
+shape with `ShapeBorder.lerp` over `MotionTokens.spatialFast` and keeps the
+full rectangular hit target even when the resting shape is a circle. The press
+morph follows the pointer down until pointer up or cancel, so a tooltip or
+gesture takeover cannot drop it while the finger is still held down. `ExpressiveFab` wraps `RawMaterialButton` for regular and extended
+FABs and preserves the 56dp target, tooltip, Hero, and disabled semantics.
+Rest radii stay as documented above; connected segments and compound pills
+keep their group container and tighten only the pressed segment's clipped
+fill. The morph never changes padding, constraints, label layout, or hit box.
+
+Deliberate exclusions keep their existing press behavior: content cards and
+list rows, navigation rails and tabs, non-interactive badges and tags, popup
+menu rows, media thumbnails, sliders and scrubbers, and settings toggle rows.
 
 ## Contrast and tests
 

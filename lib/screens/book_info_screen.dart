@@ -11,10 +11,14 @@ import '../services/library_service.dart';
 import '../services/metadata_api_service.dart';
 import '../utils/book_title.dart';
 import '../utils/date_format.dart';
+import '../theme/component_tokens.dart';
+import '../theme/expressive_buttons.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/dispose_on_unmount.dart';
+import '../widgets/library_control_button.dart';
 import '../widgets/library_sheet_widgets.dart';
 import '../widgets/linear_progress_indicator.dart';
+import '../widgets/press_morph.dart';
 import '../widgets/progressive_blur.dart';
 import 'author_screen.dart';
 import 'collection_screen.dart';
@@ -54,6 +58,8 @@ class _BookInfoScreenState extends State<BookInfoScreen>
   bool _revealStarted = false;
 
   List<db.Collection> _collections = [];
+  bool _addCollectionSheetOpen = false;
+  bool _bookMenuOpen = false;
 
   Book get _book => widget.library.bookById(widget.book.id) ?? widget.book;
 
@@ -193,35 +199,41 @@ class _BookInfoScreenState extends State<BookInfoScreen>
     final box = anchorContext.findRenderObject() as RenderBox?;
     if (overlay == null || box == null) return;
     final offset = box.localToGlobal(Offset.zero, ancestor: overlay);
-    final action = await showMenu<_BookMenuAction>(
-      context: context,
-      position: RelativeRect.fromRect(
-        Rect.fromLTWH(offset.dx, offset.dy, box.size.width, box.size.height),
-        Offset.zero & overlay.size,
-      ),
-      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      items: const [
-        PopupMenuItem(
-          value: _BookMenuAction.finished,
-          child: _MenuItem(
-            icon: Icons.done_all_rounded,
-            label: 'Mark as finished',
+    setState(() => _bookMenuOpen = true);
+    final _BookMenuAction? action;
+    try {
+      action = await showMenu<_BookMenuAction>(
+        context: context,
+        position: RelativeRect.fromRect(
+          Rect.fromLTWH(offset.dx, offset.dy, box.size.width, box.size.height),
+          Offset.zero & overlay.size,
+        ),
+        color: Theme.of(context).colorScheme.surfaceContainerHigh,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        items: const [
+          PopupMenuItem(
+            value: _BookMenuAction.finished,
+            child: _MenuItem(
+              icon: Icons.done_all_rounded,
+              label: 'Mark as finished',
+            ),
           ),
-        ),
-        PopupMenuItem(
-          value: _BookMenuAction.reset,
-          child: _MenuItem(
-            icon: Icons.restart_alt_rounded,
-            label: 'Reset progress',
+          PopupMenuItem(
+            value: _BookMenuAction.reset,
+            child: _MenuItem(
+              icon: Icons.restart_alt_rounded,
+              label: 'Reset progress',
+            ),
           ),
-        ),
-        PopupMenuItem(
-          value: _BookMenuAction.share,
-          child: _MenuItem(icon: Icons.share_outlined, label: 'Share'),
-        ),
-      ],
-    );
+          PopupMenuItem(
+            value: _BookMenuAction.share,
+            child: _MenuItem(icon: Icons.share_outlined, label: 'Share'),
+          ),
+        ],
+      );
+    } finally {
+      if (mounted) setState(() => _bookMenuOpen = false);
+    }
     if (!mounted) return;
     switch (action) {
       case _BookMenuAction.finished:
@@ -236,87 +248,89 @@ class _BookInfoScreenState extends State<BookInfoScreen>
   }
 
   Future<void> _showAddToCollectionSheet() async {
+    if (_addCollectionSheetOpen) return;
     final book = _book;
     final collections = widget.library.collections;
     final scheme = Theme.of(context).colorScheme;
-    await showModalBottomSheet<void>(
-      context: context,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) => SafeArea(
-          minimum: const EdgeInsets.only(bottom: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
-                child: Text(
-                  'Add "${book.displayTitle}" to…',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onSurface,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (collections.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+    setState(() => _addCollectionSheetOpen = true);
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        builder: (sheetContext) => StatefulBuilder(
+          builder: (context, setSheetState) => SafeArea(
+            minimum: const EdgeInsets.only(bottom: 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(24, 20, 24, 8),
                   child: Text(
-                    'No collections yet',
-                    style: TextStyle(color: scheme.onSurfaceVariant),
+                    'Add to collection',
+                    textAlign: TextAlign.start,
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                   ),
-                )
-              else
-                ...collections.map(
-                  (collection) => CollectionPickerTile(
-                    collection: collection,
-                    isInCollection: widget.library.isBookInCollection(
-                      collection.id,
-                      book.id,
+                ),
+                if (collections.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Text(
+                      'No collections yet',
+                      style: TextStyle(color: scheme.onSurfaceVariant),
                     ),
-                    onToggle: () async {
-                      final isIn = await widget.library.isBookInCollection(
+                  )
+                else
+                  ...collections.map(
+                    (collection) => CollectionPickerTile(
+                      collection: collection,
+                      isInCollection: widget.library.isBookInCollection(
                         collection.id,
                         book.id,
-                      );
-                      if (isIn) {
-                        await widget.library.removeBookFromCollection(
+                      ),
+                      onToggle: () async {
+                        final isIn = await widget.library.isBookInCollection(
                           collection.id,
                           book.id,
                         );
-                      } else {
-                        await widget.library.addBookToCollection(
-                          collection.id,
-                          book.id,
-                        );
-                      }
-                      if (sheetContext.mounted) setSheetState(() {});
-                    },
+                        if (isIn) {
+                          await widget.library.removeBookFromCollection(
+                            collection.id,
+                            book.id,
+                          );
+                        } else {
+                          await widget.library.addBookToCollection(
+                            collection.id,
+                            book.id,
+                          );
+                        }
+                        if (sheetContext.mounted) setSheetState(() {});
+                      },
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(sheetContext);
+                        _createCollectionAndAdd();
+                      },
+                      icon: const Icon(Icons.add_rounded, size: 20),
+                      label: const Text('Create new collection'),
+                    ),
                   ),
                 ),
-              const SizedBox(height: 8),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(sheetContext);
-                      _createCollectionAndAdd();
-                    },
-                    icon: const Icon(Icons.add_rounded, size: 20),
-                    label: const Text('Create new collection'),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-            ],
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
         ),
-      ),
-    );
+      );
+    } finally {
+      if (mounted) setState(() => _addCollectionSheetOpen = false);
+    }
     if (!mounted) return;
     await _loadCollections();
   }
@@ -471,6 +485,7 @@ class _BookInfoScreenState extends State<BookInfoScreen>
                   index: 5,
                   child: _CollectionsSection(
                     collections: _collections,
+                    addActive: _addCollectionSheetOpen,
                     onOpenCollection: (collection) =>
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
@@ -497,6 +512,7 @@ class _BookInfoScreenState extends State<BookInfoScreen>
               book: book,
               onRead: _openReader,
               onMenu: _showBookMenu,
+              menuActive: _bookMenuOpen,
             ),
           ),
           Positioned(
@@ -552,16 +568,40 @@ class _TopBar extends StatelessWidget {
           onTap: onBack,
         ),
         const Spacer(),
-        _GlassIconButton(
-          icon: Icons.cloud_download_outlined,
-          tooltip: 'Fetch metadata online',
-          onTap: onDownload,
-        ),
-        const SizedBox(width: 8),
-        _GlassIconButton(
-          icon: Icons.edit_outlined,
-          tooltip: 'Edit metadata',
-          onTap: onEdit,
+        Wrap(
+          spacing: BurrowComponents.libraryControlGap,
+          children: [
+            LibraryControlButton(
+              icon: Icons.cloud_download_outlined,
+              corners: const BorderRadius.only(
+                topLeft: Radius.circular(BurrowComponents.libraryControlPill),
+                bottomLeft: Radius.circular(
+                  BurrowComponents.libraryControlPill,
+                ),
+                topRight: Radius.circular(BurrowComponents.libraryControlTight),
+                bottomRight: Radius.circular(
+                  BurrowComponents.libraryControlTight,
+                ),
+              ),
+              onTap: onDownload,
+              semanticsLabel: 'Fetch metadata online',
+            ),
+            LibraryControlButton(
+              icon: Icons.edit_outlined,
+              corners: const BorderRadius.only(
+                topLeft: Radius.circular(BurrowComponents.libraryControlTight),
+                bottomLeft: Radius.circular(
+                  BurrowComponents.libraryControlTight,
+                ),
+                topRight: Radius.circular(BurrowComponents.libraryControlPill),
+                bottomRight: Radius.circular(
+                  BurrowComponents.libraryControlPill,
+                ),
+              ),
+              onTap: onEdit,
+              semanticsLabel: 'Edit metadata',
+            ),
+          ],
         ),
       ],
     );
@@ -587,15 +627,12 @@ class _GlassIconButton extends StatelessWidget {
       child: SizedBox(
         width: 44,
         height: 44,
-        child: Material(
+        child: PressMorphSurface(
+          onTap: onTap,
           color: scheme.surfaceContainerHighest.withValues(alpha: 0.75),
-          shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            customBorder: const CircleBorder(),
-            child: Icon(icon, size: 20, color: scheme.onSurface),
-          ),
+          restShape: const CircleBorder(),
+          builder: (context, shape, pressed) =>
+              Icon(icon, size: 20, color: scheme.onSurface),
         ),
       ),
     );
@@ -912,9 +949,9 @@ class _FormatProgressSection extends StatelessWidget {
           const SizedBox(height: 10),
           BurrowLinearProgressIndicator(
             value: book.progress.clamp(0.0, 1.0),
-            height: 24,
-            strokeWidth: 6,
-            waveAmplitude: 6.3,
+            height: 34,
+            strokeWidth: 7.8,
+            waveAmplitude: 8.5,
             ensureMinWave: true,
             gap: 4,
             stopSize: 0,
@@ -944,9 +981,9 @@ class _StatCards extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-      child: SizedBox(
-        height: 96,
+      child: IntrinsicHeight(
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
               child: _StatCard(
@@ -994,7 +1031,7 @@ class _StatCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Container(
-      height: 96,
+      constraints: const BoxConstraints(minHeight: 96),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: scheme.surfaceContainer,
@@ -1140,11 +1177,13 @@ class _CollectionsSection extends StatelessWidget {
     required this.collections,
     required this.onOpenCollection,
     required this.onAdd,
+    this.addActive = false,
   });
 
   final List<db.Collection> collections;
   final ValueChanged<db.Collection> onOpenCollection;
   final VoidCallback onAdd;
+  final bool addActive;
 
   @override
   Widget build(BuildContext context) {
@@ -1169,47 +1208,67 @@ class _CollectionsSection extends StatelessWidget {
               for (final collection in collections)
                 SizedBox(
                   height: 40,
-                  child: FilterChip(
+                  child: Semantics(
+                    button: true,
                     selected: true,
-                    onSelected: (_) => onOpenCollection(collection),
-                    showCheckmark: true,
-                    checkmarkColor: scheme.onPrimaryContainer,
-                    selectedColor: scheme.primaryContainer,
-                    backgroundColor: scheme.primaryContainer,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
+                    label: collection.name,
+                    excludeSemantics: true,
+                    child: PressMorphSurface(
+                      onTap: () => onOpenCollection(collection),
+                      active: true,
+                      color: scheme.primaryContainer,
+                      restShape: const StadiumBorder(),
+                      builder: (context, shape, pressed) => Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.check,
+                              size: 18,
+                              color: scheme.onPrimaryContainer,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              collection.name,
+                              style: theme.textTheme.labelLarge?.copyWith(
+                                color: scheme.onPrimaryContainer,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    label: Text(collection.name),
-                    labelStyle: theme.textTheme.labelLarge?.copyWith(
-                      color: scheme.onPrimaryContainer,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.standard,
                   ),
                 ),
               SizedBox(
                 height: 40,
-                child: ActionChip(
-                  onPressed: onAdd,
-                  label: const Text('+ Add'),
-                  labelStyle: theme.textTheme.labelLarge?.copyWith(
-                    color: scheme.primary,
+                child: Semantics(
+                  button: true,
+                  label: '+ Add',
+                  excludeSemantics: true,
+                  child: PressMorphSurface(
+                    onTap: onAdd,
+                    active: addActive,
+                    color: scheme.surface,
+                    restShape: StadiumBorder(
+                      side: BorderSide(color: scheme.outlineVariant),
+                    ),
+                    builder: (context, shape, pressed) => Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '+ Add',
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: scheme.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  backgroundColor: scheme.surface,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(color: scheme.outlineVariant),
-                  ),
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  visualDensity: VisualDensity.standard,
                 ),
               ),
             ],
@@ -1225,11 +1284,13 @@ class _BottomBar extends StatelessWidget {
     required this.book,
     required this.onRead,
     required this.onMenu,
+    this.menuActive = false,
   });
 
   final Book book;
   final VoidCallback onRead;
   final ValueChanged<BuildContext> onMenu;
+  final bool menuActive;
 
   @override
   Widget build(BuildContext context) {
@@ -1287,13 +1348,16 @@ class _BottomBar extends StatelessWidget {
                       onPressed: () => onMenu(anchorContext),
                       tooltip: 'More actions',
                       icon: const Icon(Icons.more_vert_rounded),
-                      style: IconButton.styleFrom(
-                        minimumSize: const Size(56, 56),
-                        maximumSize: const Size(56, 56),
-                        padding: EdgeInsets.zero,
-                        backgroundColor: scheme.secondaryContainer,
-                        foregroundColor: scheme.onSecondaryContainer,
-                        shape: const CircleBorder(),
+                      style: ExpressiveButtons.withPressMorph(
+                        context,
+                        active: menuActive,
+                        IconButton.styleFrom(
+                          minimumSize: const Size(56, 56),
+                          maximumSize: const Size(56, 56),
+                          padding: EdgeInsets.zero,
+                          backgroundColor: scheme.secondaryContainer,
+                          foregroundColor: scheme.onSecondaryContainer,
+                        ),
                       ),
                     ),
                   ),
@@ -1306,15 +1370,15 @@ class _BottomBar extends StatelessWidget {
                       onPressed: onRead,
                       icon: const Icon(Icons.menu_book_rounded, size: 20),
                       label: Text(label),
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(56),
-                        backgroundColor: scheme.primary,
-                        foregroundColor: scheme.onPrimary,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(28),
-                        ),
-                        textStyle: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
+                      style: ExpressiveButtons.withPressMorph(
+                        context,
+                        FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(56),
+                          backgroundColor: scheme.primary,
+                          foregroundColor: scheme.onPrimary,
+                          textStyle: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),

@@ -258,16 +258,25 @@ List<InlineSpan> buildPageSpans({
     for (final highlight in highlightSlices) {
       if (highlight.start <= segStart && segEnd <= highlight.end) {
         final dark = theme.brightness == Brightness.dark;
-        segStyle = segStyle.copyWith(
-          backgroundColor: highlightBackground(highlight.color, dark: dark),
-          // A note is marked with a dashed underline — never a solid one, so
-          // it cannot be confused with a link.
-          decoration: highlight.note ? TextDecoration.underline : null,
-          decorationStyle: highlight.note ? TextDecorationStyle.dashed : null,
-          decorationColor: highlight.note
-              ? highlightNoteUnderline(highlight.color, dark: dark)
-              : null,
-        );
+        if (isUnderlineHighlight(highlight.color)) {
+          segStyle = segStyle.copyWith(
+            decoration: TextDecoration.underline,
+            decorationStyle: TextDecorationStyle.solid,
+            decorationColor: theme.accent,
+            decorationThickness: 2,
+          );
+        } else {
+          segStyle = segStyle.copyWith(
+            backgroundColor: highlightBackground(highlight.color, dark: dark),
+            // A note is marked with a dashed underline — never a solid one, so
+            // it cannot be confused with a link.
+            decoration: highlight.note ? TextDecoration.underline : null,
+            decorationStyle: highlight.note ? TextDecorationStyle.dashed : null,
+            decorationColor: highlight.note
+                ? highlightNoteUnderline(highlight.color, dark: dark)
+                : null,
+          );
+        }
         break;
       }
     }

@@ -1,5 +1,8 @@
 # Burrow — Missing Feature Map
 
+> **Update (2026-12-17):** This historical survey has stale Burrow status entries. See the [ReadEra and CDisplayEx device feature map](readera-cdisplayex-device-feature-map.md) for newer device observations and shipped-feature corrections.
+
+
 Date: 2026-11-09
 Scope: compare Burrow against (a) its README promises, (b) its own roadmap/design
 docs, and (c) the feature sets of its main Android competitors.

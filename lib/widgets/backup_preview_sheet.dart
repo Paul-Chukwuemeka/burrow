@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/backup_service.dart';
-import '../theme/burrow_tokens.dart';
+import '../theme/expressive_buttons.dart';
 import '../utils/date_format.dart';
 
 /// Shows what a backup holds and asks whether to merge it.
@@ -79,10 +79,9 @@ class _BackupPreviewSheet extends StatelessWidget {
                 const SizedBox(width: 8),
                 FilledButton(
                   onPressed: () => Navigator.of(context).pop(true),
-                  style: FilledButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: Burrow.r(Burrow.shapeSm),
-                    ),
+                  style: ExpressiveButtons.withPressMorph(
+                    context,
+                    FilledButton.styleFrom(),
                   ),
                   child: const Text('Restore'),
                 ),

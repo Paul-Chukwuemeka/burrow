@@ -34,6 +34,10 @@ WindowSizeClass windowSizeClass(BuildContext context) =>
 /// readable.
 const double kWorkspaceMaxWidth = 1040;
 
+/// Largest width for a modal dialog. Material 3 caps dialogs at 560 dp so a
+/// single-field form does not stretch across a tablet or desktop window.
+const double kDialogMaxWidth = 560;
+
 /// Largest width for a modal sheet on medium and expanded windows.
 const double kSheetMaxWidth = 640;
 

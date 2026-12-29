@@ -1,9 +1,10 @@
 # Burrow — Roadmap
 
 Status: active
-Derived from: [`docs/feature-gap-map.md`](docs/feature-gap-map.md) (2026-11-09)
+Derived from: [`docs/feature-gap-map.md`](docs/feature-gap-map.md) (2026-11-09) and the [device feature map](docs/readera-cdisplayex-device-feature-map.md) (2026-12-17)
 Scope: Android first; iOS is explicitly out of scope until the Rust engine can
 be packaged for it.
+Implementation sequence and validation: [long-term plan](docs/long-term-plan.md).
 
 ## How to read this
 
@@ -32,6 +33,27 @@ against three questions:
 If an item fails all three, it belongs in **Not doing**.
 
 ---
+
+## Current implementation order (2026-12-17)
+
+The [device feature map](docs/readera-cdisplayex-device-feature-map.md) updates
+older status claims below. Work in focused, designed increments:
+
+1. [Allow landscape in all readers](docs/reader-landscape-design.md) and preserve position on resize; add a
+   rotation control, then PDF and comic landscape spreads. Reflowable
+   two-column layout is a separate follow-up.
+2. Add Translate and Web Search selection actions using Android intents.
+3. Add reader-only custom fonts, then typography controls. Design continuous
+   reflowable scroll separately, including locator and annotation mapping.
+4. Add per-book fixed-layout crop and night inversion; evaluate borders and
+   edge-matched backgrounds with real documents.
+5. Continue MOBI/AZW3, then assess FB2 and additional comic archives.
+6. Add a searchable annotations hub, reviews and quick Favorites/To Read
+   smart groups, followed by automatic local backup with restore preview.
+
+Remote sources, cloud sync, kids mode and a learner dictionary remain later
+bets. Automatic backup scope and the exact rotation control need design; do not
+assume that index-only backups include book files.
 
 ## Now — close the daily-reading gaps
 
@@ -205,13 +227,12 @@ recovery.
 re-entry, sample/free books for empty devices, post-scan cover carousel, and the
 analytics events that have no UI to fire from yet.
 
-### 9. Duplicate detection
+### 9. Duplicate review
 
-**Why:** identity is still path-based. Re-importing the same book creates a
-duplicate unless the path matches exactly.
+**Status:** content fingerprints already skip duplicates during import.
 
-**Smallest useful shape:** size + partial content hash on import; surface
-potential duplicates and let the user merge or keep both.
+**Remaining scope:** surface skipped or potential duplicates and let the user
+review or merge them when needed.
 
 ### 10. Full-text library search
 

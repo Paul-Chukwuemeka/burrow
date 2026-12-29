@@ -26,6 +26,10 @@ enum ComicReadingMode { paginated, vertical }
 /// Scroll direction for paginated comics (CBR/CBZ).
 enum ComicReadingDirection { ltr, rtl }
 
+/// Reader-scoped orientation mode. System follows Android's rotation setting;
+/// portrait and landscape lock the reader until it closes.
+enum ReaderOrientationMode { system, portrait, landscape }
+
 /// Text alignment for reflowable documents.
 enum TextJustification { left, justify }
 
@@ -252,11 +256,12 @@ class ReaderSettings {
     this.volumeKeyTurns = false,
     this.pdfLayoutDirection = PdfLayoutDirection.vertical,
     this.pdfContinuousScroll = true,
+    this.landscapeSpreads = false,
     this.comicReadingMode = ComicReadingMode.paginated,
     this.comicReadingDirection = ComicReadingDirection.ltr,
     this.textJustification = TextJustification.justify,
     this.horizontalMargin = 20,
-    this.comicFitMode = ComicFitMode.contain,
+    this.comicFitMode = ComicFitMode.fitWidth,
     this.lastZoomLevel = 1.0,
     this.uiFontFamily,
     this.uiTextScale = 1.0,
@@ -300,6 +305,10 @@ class ReaderSettings {
 
   PdfLayoutDirection pdfLayoutDirection;
   bool pdfContinuousScroll;
+
+  /// Pair pages side by side when the reader is in landscape. Applies to PDF
+  /// and paginated comics; portrait stays single-page.
+  bool landscapeSpreads;
   ComicReadingMode comicReadingMode;
   ComicReadingDirection comicReadingDirection;
   TextJustification textJustification;
@@ -367,6 +376,7 @@ class ReaderSettings {
     'volumeKeyTurns': volumeKeyTurns,
     'pdfLayoutDirection': pdfLayoutDirection.name,
     'pdfContinuousScroll': pdfContinuousScroll,
+    'landscapeSpreads': landscapeSpreads,
     'comicReadingMode': comicReadingMode.name,
     'comicReadingDirection': comicReadingDirection.name,
     'textJustification': textJustification.name,
@@ -394,6 +404,7 @@ class ReaderSettings {
   static const fontSizeRange = (13.0, 30.0);
   static const lineHeightRange = (1.2, 2.2);
   static const uiTextScaleRange = (0.8, 1.2);
+  static const uiTextScaleStep = 0.05;
 
   static double _clampTo((double, double) range, double v, double fallback) {
     if (v.isNaN || v.isInfinite) return fallback;
@@ -430,6 +441,7 @@ class ReaderSettings {
       orElse: () => PdfLayoutDirection.vertical,
     ),
     pdfContinuousScroll: json['pdfContinuousScroll'] as bool? ?? true,
+    landscapeSpreads: json['landscapeSpreads'] as bool? ?? false,
     comicReadingMode: ComicReadingMode.values.firstWhere(
       (m) => m.name == json['comicReadingMode'],
       orElse: () => ComicReadingMode.paginated,
@@ -449,7 +461,7 @@ class ReaderSettings {
     ),
     comicFitMode: ComicFitMode.values.firstWhere(
       (m) => m.name == json['comicFitMode'],
-      orElse: () => ComicFitMode.contain,
+      orElse: () => ComicFitMode.fitWidth,
     ),
     lastZoomLevel: _clampTo(
       const (0.5, 5.0),

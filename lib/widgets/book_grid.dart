@@ -22,7 +22,15 @@ const double kBookCardMetaSize = 11.0;
 double bookCaptionExtent(TextScaler textScaler) {
   final title = textScaler.scale(kBookCardTitleSize);
   final meta = textScaler.scale(kBookCardMetaSize);
-  return 7 + title * 1.28 * 2 + 3 + meta * 1.36 + 3 + meta * 1.3 + 9;
+  // Text lays each line out at a whole logical pixel height, so reserve the
+  // rounded-up line boxes instead of the raw font-size multiples. Otherwise
+  // scales such as 97% overflow the grid tile by a fraction of a pixel.
+  double lineBox(double fontSize, double height) =>
+      (fontSize * height - 0.001).ceilToDouble();
+  final titleLine = lineBox(title, 1.28);
+  final authorLine = lineBox(meta, 1.36);
+  final metaLine = lineBox(meta, 1.3);
+  return 7 + titleLine * 2 + 3 + authorLine + 3 + metaLine + 9;
 }
 
 /// Computes [SliverGridDelegate] for a book cover grid that fits [width] pixels,

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../db/database.dart' as db;
 import '../theme/burrow_tokens.dart';
+import 'press_morph.dart';
 
 class SheetAction extends StatelessWidget {
-  const SheetAction({super.key, 
+  const SheetAction({
+    super.key,
     required this.icon,
     required this.label,
     required this.iconColor,
@@ -24,17 +26,16 @@ class SheetAction extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-      child: Material(
-        color: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: Burrow.r(Burrow.shapeMd)),
-        clipBehavior: Clip.antiAlias,
-        child: Semantics(
-          button: true,
-          label: label,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
+      child: Semantics(
+        button: true,
+        label: label,
+        child: PressMorphSurface(
+          onTap: onTap,
+          restShape: RoundedRectangleBorder(
+            borderRadius: Burrow.r(Burrow.shapeMd),
+          ),
+          builder: (context, shape, pressed) => Padding(
+            padding: const EdgeInsets.all(12),
             child: Row(
               children: [
                 Container(
@@ -61,13 +62,13 @@ class SheetAction extends StatelessWidget {
           ),
         ),
       ),
-    ),
     );
   }
 }
 
 class DetailRow extends StatelessWidget {
-  const DetailRow({super.key, 
+  const DetailRow({
+    super.key,
     required this.label,
     required this.value,
     this.isFile = false,
@@ -113,7 +114,8 @@ class DetailRow extends StatelessWidget {
 }
 
 class CollectionPickerTile extends StatefulWidget {
-  const CollectionPickerTile({super.key, 
+  const CollectionPickerTile({
+    super.key,
     required this.collection,
     required this.isInCollection,
     required this.onToggle,

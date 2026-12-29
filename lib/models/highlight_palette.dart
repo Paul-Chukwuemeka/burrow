@@ -3,6 +3,14 @@ import 'package:flutter/material.dart';
 /// Fixed highlight palette. The stored value is the index into this list.
 const int kHighlightColorCount = 5;
 
+/// Stored colour value for a highlight painted as a solid underline instead of
+/// a background tint. Kept out of the palette index range so existing rows and
+/// colour pickers stay compatible.
+const int kUnderlineHighlightColor = -1000;
+
+/// Whether a stored highlight colour selects the underline style.
+bool isUnderlineHighlight(int color) => color == kUnderlineHighlightColor;
+
 const List<Color> kHighlightColors = [
   Color(0xFFFFD54F), // amber
   Color(0xFF81C784), // green

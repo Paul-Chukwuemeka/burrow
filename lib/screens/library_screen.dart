@@ -23,6 +23,7 @@ import '../theme/motion.dart';
 import '../utils/book_title.dart';
 import '../utils/date_format.dart';
 import '../utils/file_size.dart';
+import '../widgets/expressive_fab.dart';
 import '../widgets/book_card.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/book_grid.dart';
@@ -144,6 +145,12 @@ class _LibraryScreenState extends State<LibraryScreen>
   bool _fabOpen = false;
   bool _searchOpen = false;
 
+  /// True while the selection toolbar finishes its exit transition, so the
+  /// floating action button waits until the button group is fully gone.
+  bool _selectionExiting = false;
+  bool _selectionWasSelecting = false;
+  Timer? _selectionExitTimer;
+
   /// Set once [openOnLaunch] has been consumed, so a widget rebuild can't
   /// reopen the resume book on top of itself.
   bool _launchHandled = false;
@@ -159,6 +166,8 @@ class _LibraryScreenState extends State<LibraryScreen>
   /// Anchor for the sort popup. The chip owns the key so the popup can line up
   /// with its top-right corner.
   final GlobalKey _sortChipKey = GlobalKey();
+  bool _sortMenuOpen = false;
+  bool _filterSheetOpen = false;
   late LayoutMode _layout;
   LibraryTab _tab = LibraryTab.books;
 
@@ -201,7 +210,25 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   void _onSelectionChanged() {
     if (!mounted) return;
-    if (_fabOpen && _selection.isSelecting) _fabOpen = false;
+    final selecting = _selection.isSelecting;
+    if (selecting) {
+      _selectionExitTimer?.cancel();
+      _selectionExiting = false;
+      if (_fabOpen) _fabOpen = false;
+    } else if (_selectionWasSelecting) {
+      _selectionExitTimer?.cancel();
+      final delay = motionDuration(context, MotionTokens.emphasized);
+      if (delay == Duration.zero) {
+        _selectionExiting = false;
+      } else {
+        _selectionExiting = true;
+        _selectionExitTimer = Timer(delay, () {
+          if (!mounted) return;
+          setState(() => _selectionExiting = false);
+        });
+      }
+    }
+    _selectionWasSelecting = selecting;
     setState(() {});
   }
 
@@ -255,6 +282,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     widget.tabController?.removeListener(_onExternalTab);
     widget.library.removeListener(_onLibraryChanged);
     _selection.removeListener(_onSelectionChanged);
+    _selectionExitTimer?.cancel();
     _selection.dispose();
     _metadataSubscription?.cancel();
     _searchController.dispose();
@@ -396,28 +424,34 @@ class _LibraryScreenState extends State<LibraryScreen>
   /// Picking a field closes the popup. Toggling the order applies at once and
   /// keeps the popup open, so the user can try both directions.
   Future<void> _showSortMenu() async {
-    await showSortPopup<SortMode>(
-      context: context,
-      anchorKey: _sortChipKey,
-      selected: _sort,
-      descending: _descending,
-      options: [
-        for (final mode in SortMode.values)
-          SortOption(
-            value: mode,
-            label: _sortLabelFor(mode),
-            icon: _sortIconFor(mode),
-          ),
-      ],
-      onSelected: (mode) {
-        setState(() => _sort = mode);
-        _saveFilters();
-      },
-      onDescendingChanged: (descending) {
-        setState(() => _descending = descending);
-        _saveFilters();
-      },
-    );
+    if (_sortMenuOpen) return;
+    setState(() => _sortMenuOpen = true);
+    try {
+      await showSortPopup<SortMode>(
+        context: context,
+        anchorKey: _sortChipKey,
+        selected: _sort,
+        descending: _descending,
+        options: [
+          for (final mode in SortMode.values)
+            SortOption(
+              value: mode,
+              label: _sortLabelFor(mode),
+              icon: _sortIconFor(mode),
+            ),
+        ],
+        onSelected: (mode) {
+          setState(() => _sort = mode);
+          _saveFilters();
+        },
+        onDescendingChanged: (descending) {
+          setState(() => _descending = descending);
+          _saveFilters();
+        },
+      );
+    } finally {
+      if (mounted) setState(() => _sortMenuOpen = false);
+    }
   }
 
   int get _activeFilterCount {
@@ -429,69 +463,91 @@ class _LibraryScreenState extends State<LibraryScreen>
   }
 
   Future<void> _showFilterSheet(BuildContext context) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: false,
-      builder: (context) => FilterSheet(
-        statusFilter: _statusFilter == _ReadingStatus.all
-            ? ReadingStatus.all
-            : _statusFilter == _ReadingStatus.reading
-            ? ReadingStatus.reading
-            : _statusFilter == _ReadingStatus.finished
-            ? ReadingStatus.finished
-            : ReadingStatus.new_,
-        genreFilter: _genreFilter,
-        seriesFilter: _seriesFilter,
-        formatFilters: _formatFilters,
-        books: widget.library.activeBooks,
-        onStatusChanged: (s) {
-          if (_selection.isSelecting) _selection.clear();
-          setState(() {
-            _statusFilter = switch (s) {
-              ReadingStatus.all => _ReadingStatus.all,
-              ReadingStatus.reading => _ReadingStatus.reading,
-              ReadingStatus.finished => _ReadingStatus.finished,
-              ReadingStatus.new_ => _ReadingStatus.new_,
-            };
-          });
-          _saveFilters();
-        },
-        onGenreChanged: (g) {
-          if (_selection.isSelecting) _selection.clear();
-          setState(() => _genreFilter = g);
-          _saveFilters();
-        },
-        onSeriesChanged: (s) {
-          if (_selection.isSelecting) _selection.clear();
-          setState(() => _seriesFilter = s);
-          _saveFilters();
-        },
-        onFormatsChanged: (f) {
-          if (_selection.isSelecting) _selection.clear();
-          setState(() => _formatFilters = Set.of(f));
-          _saveFilters();
-        },
-        onClearAll: () {
-          if (_selection.isSelecting) _selection.clear();
-          setState(() {
-            _statusFilter = _ReadingStatus.all;
-            _genreFilter = null;
-            _seriesFilter = null;
-            _formatFilters = {};
-          });
-          _saveFilters();
-        },
-      ),
-    );
+    if (_filterSheetOpen) return;
+    setState(() => _filterSheetOpen = true);
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: false,
+        builder: (context) => FilterSheet(
+          statusFilter: _statusFilter == _ReadingStatus.all
+              ? ReadingStatus.all
+              : _statusFilter == _ReadingStatus.reading
+              ? ReadingStatus.reading
+              : _statusFilter == _ReadingStatus.finished
+              ? ReadingStatus.finished
+              : ReadingStatus.new_,
+          genreFilter: _genreFilter,
+          seriesFilter: _seriesFilter,
+          formatFilters: _formatFilters,
+          books: widget.library.activeBooks,
+          onStatusChanged: (s) {
+            if (_selection.isSelecting) _selection.clear();
+            setState(() {
+              _statusFilter = switch (s) {
+                ReadingStatus.all => _ReadingStatus.all,
+                ReadingStatus.reading => _ReadingStatus.reading,
+                ReadingStatus.finished => _ReadingStatus.finished,
+                ReadingStatus.new_ => _ReadingStatus.new_,
+              };
+            });
+            _saveFilters();
+          },
+          onGenreChanged: (g) {
+            if (_selection.isSelecting) _selection.clear();
+            setState(() => _genreFilter = g);
+            _saveFilters();
+          },
+          onSeriesChanged: (s) {
+            if (_selection.isSelecting) _selection.clear();
+            setState(() => _seriesFilter = s);
+            _saveFilters();
+          },
+          onFormatsChanged: (f) {
+            if (_selection.isSelecting) _selection.clear();
+            setState(() => _formatFilters = Set.of(f));
+            _saveFilters();
+          },
+          onClearAll: () {
+            if (_selection.isSelecting) _selection.clear();
+            setState(() {
+              _statusFilter = _ReadingStatus.all;
+              _genreFilter = null;
+              _seriesFilter = null;
+              _formatFilters = {};
+            });
+            _saveFilters();
+          },
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _filterSheetOpen = false);
+    }
+  }
+
+  /// Path prefix that scopes the library in folder mode, or null for all books.
+  String? get _folderScope {
+    final settings = widget.library.settings;
+    return settings.scanMode == ScanMode.folder &&
+            settings.scanFolder.isNotEmpty
+        ? '${settings.scanFolder}/'
+        : null;
+  }
+
+  /// Active, present books inside the current scan scope, ignoring search and
+  /// filters. Distinguishes an empty library/folder from zero filter matches.
+  bool get _hasBooksInScope {
+    final scope = _folderScope;
+    return widget.library.sorted.any((b) {
+      if (b.isArchived || widget.library.isMissing(b.id)) return false;
+      return scope == null || b.path.startsWith(scope);
+    });
   }
 
   List<Book> get _visibleBooks {
     final settings = widget.library.settings;
-    final folderScope =
-        settings.scanMode == ScanMode.folder && settings.scanFolder.isNotEmpty
-        ? '${settings.scanFolder}/'
-        : null;
+    final folderScope = _folderScope;
     final missingCount = widget.library.missingActiveIds.length;
     final key =
         '$_formatFilters:$_statusFilter:$_genreFilter:$_seriesFilter:$_query:$_sort:$_descending:${widget.library.activeBooks.length}:${settings.scanMode.index}:$folderScope:$missingCount';
@@ -1281,17 +1337,24 @@ class _LibraryScreenState extends State<LibraryScreen>
   }
 
   /// Floating action button group shown while books are selected. Slides up
-  /// from the bottom on enter and slides back down on exit.
-  Widget _selectionToolbar() {
+  /// from the bottom on enter and slides back down on exit. When the status
+  /// banner is docked below it, the banner already covers the bottom safe
+  /// area, so the toolbar drops its own bottom inset.
+  Widget _selectionToolbar({bool aboveStatusBanner = false}) {
     final scheme = Theme.of(context).colorScheme;
-    const actionConstraints = BoxConstraints(
-      minWidth: kMinTouchTarget,
-      minHeight: kMinTouchTarget,
+    final sizeClass = windowSizeClass(context);
+    final actionSize = selectionActionSize(sizeClass);
+    final actionIconSize = selectionActionIconSize(sizeClass);
+    final actionGap = selectionActionGap(sizeClass);
+    final actionConstraints = BoxConstraints(
+      minWidth: actionSize,
+      minHeight: actionSize,
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: SafeArea(
         top: false,
+        bottom: !aboveStatusBanner,
         child: Center(
           heightFactor: 1,
           child: FittedBox(
@@ -1304,36 +1367,41 @@ class _LibraryScreenState extends State<LibraryScreen>
                 children: [
                   IconButton.filledTonal(
                     icon: const Icon(Icons.close_rounded),
+                    iconSize: actionIconSize,
                     tooltip: 'Cancel selection',
                     onPressed: _selection.clear,
                     constraints: actionConstraints,
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: actionGap),
                   IconButton.filledTonal(
                     icon: const Icon(Icons.collections_bookmark_outlined),
+                    iconSize: actionIconSize,
                     tooltip: 'Collect',
                     onPressed: () =>
                         _showAddBooksToCollectionSheet(_selectedBooks),
                     constraints: actionConstraints,
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: actionGap),
                   IconButton.filledTonal(
                     icon: const Icon(Icons.done_all_rounded),
+                    iconSize: actionIconSize,
                     tooltip: 'Mark as read',
                     onPressed: _markSelectedRead,
                     constraints: actionConstraints,
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: actionGap),
                   IconButton.filledTonal(
                     icon: const Icon(Icons.archive_outlined),
+                    iconSize: actionIconSize,
                     tooltip: 'Archive',
                     onPressed: () =>
                         _archiveBooks(_selectedBooks.map((b) => b.id)),
                     constraints: actionConstraints,
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: actionGap),
                   IconButton.filledTonal(
                     icon: const Icon(Icons.delete_outline_rounded),
+                    iconSize: actionIconSize,
                     tooltip: 'Delete',
                     style: IconButton.styleFrom(
                       backgroundColor: scheme.errorContainer,
@@ -1486,20 +1554,14 @@ class _LibraryScreenState extends State<LibraryScreen>
         minimum: const EdgeInsets.only(bottom: 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(24, 20, 24, 8),
               child: Text(
-                books.length == 1
-                    ? 'Add "${books.first.displayTitle}" to…'
-                    : 'Add ${books.length} books to…',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurface,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                'Add to collection',
+                textAlign: TextAlign.start,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
               ),
             ),
             if (collections.isEmpty)
@@ -1693,18 +1755,14 @@ class _LibraryScreenState extends State<LibraryScreen>
           minimum: const EdgeInsets.only(bottom: 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(24, 20, 24, 8),
                 child: Text(
-                  'Add "${book.displayTitle}" to…',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onSurface,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  'Add to collection',
+                  textAlign: TextAlign.start,
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                 ),
               ),
               if (collections.isEmpty)
@@ -1873,17 +1931,30 @@ class _LibraryScreenState extends State<LibraryScreen>
       );
     }
 
-    final allBooks = widget.library.activeBooks;
     final books = _visibleBooks;
+    // The continue card must respect the same folder scope as the grid.
+    // [LibraryService.mostRecent] searches the whole active library, so in
+    // folder mode it can show a book from a full-device scan that is not
+    // visible here. Pick the most recently read in-progress book from the
+    // visible list instead.
     final recent =
         (_query.isEmpty &&
             _formatFilters.isEmpty &&
             _statusFilter == _ReadingStatus.all &&
             _genreFilter == null &&
             _seriesFilter == null)
-        ? widget.library.mostRecent
+        ? books
+            .where((b) => b.isStarted && !b.isFinished)
+            .fold<Book?>(
+              null,
+              (best, b) =>
+                  best == null || b.lastReadAt > best.lastReadAt ? b : best,
+            )
         : null;
-    final hasLibrary = allBooks.isNotEmpty;
+    // Empty-library vs empty-filter: a folder with no books in it is an empty
+    // library for this scope, not a failed search or filter. Only show the
+    // "Nothing matches" notice when books exist in scope and a filter hid them.
+    final hasLibrary = _hasBooksInScope;
 
     return DefaultTabController(
       length: 3,
@@ -2003,6 +2074,15 @@ class _LibraryScreenState extends State<LibraryScreen>
                                     : EmptyState(
                                         onPickFile: _pickFile,
                                         onScan: _scanPreferred,
+                                        title: _folderScope == null
+                                            ? 'Your burrow is empty'
+                                            : 'This folder is empty',
+                                        message: _folderScope == null
+                                            ? 'Import a file or scan your device\nfor EPUB, TXT and PDF books.'
+                                            : 'Import a file or scan ${widget.library.settings.scanFolder.split('/').last}\nto fill your burrow.',
+                                        scanLabel: _folderScope == null
+                                            ? 'Scan device'
+                                            : 'Scan folder',
                                       ),
                               ),
                           ],
@@ -2043,58 +2123,66 @@ class _LibraryScreenState extends State<LibraryScreen>
                     left: 0,
                     right: 0,
                     bottom: 0,
-                    child: AnimatedSwitcher(
-                      duration: motionDuration(
-                        context,
-                        MotionTokens.emphasized,
-                      ),
-                      switchInCurve: MotionTokens.spatialCurve,
-                      switchOutCurve: MotionTokens.spatialCurve,
-                      transitionBuilder: (child, animation) => SlideTransition(
-                        position: Tween<Offset>(
-                          begin: const Offset(0, 1),
-                          end: Offset.zero,
-                        ).animate(animation),
-                        child: FadeTransition(opacity: animation, child: child),
-                      ),
-                      child: _selection.isSelecting
-                          ? KeyedSubtree(
-                              key: const ValueKey('selection-toolbar'),
-                              child: _selectionToolbar(),
-                            )
-                          : const SizedBox.shrink(
-                              key: ValueKey('selection-toolbar-hidden'),
-                            ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AnimatedSwitcher(
+                          duration: motionDuration(
+                            context,
+                            MotionTokens.emphasized,
+                          ),
+                          switchInCurve: MotionTokens.spatialCurve,
+                          switchOutCurve: MotionTokens.spatialCurve,
+                          transitionBuilder: (child, animation) =>
+                              SlideTransition(
+                                position: Tween<Offset>(
+                                  begin: const Offset(0, 1),
+                                  end: Offset.zero,
+                                ).animate(animation),
+                                child: FadeTransition(
+                                  opacity: animation,
+                                  child: child,
+                                ),
+                              ),
+                          child: _selection.isSelecting
+                              ? KeyedSubtree(
+                                  key: const ValueKey('selection-toolbar'),
+                                  child: _selectionToolbar(
+                                    aboveStatusBanner: _activeStatus != null,
+                                  ),
+                                )
+                              : const SizedBox.shrink(
+                                  key: ValueKey('selection-toolbar-hidden'),
+                                ),
+                        ),
+                        if (_activeStatus != null)
+                          StatusBanner(
+                            status: _activeStatus!,
+                            completed: _statusCompleted,
+                            total: _statusTotal,
+                            bookTitle: _statusBookTitle,
+                            result: _statusResult,
+                            onRetry: () {
+                              setState(() {
+                                _activeStatus = null;
+                                _statusResult = null;
+                              });
+                              unawaited(_scanPreferred());
+                            },
+                            onDismiss: () => setState(() {
+                              _activeStatus = null;
+                              _statusResult = null;
+                            }),
+                          ),
+                      ],
                     ),
                   ),
-                  if (_activeStatus != null)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: StatusBanner(
-                        status: _activeStatus!,
-                        completed: _statusCompleted,
-                        total: _statusTotal,
-                        bookTitle: _statusBookTitle,
-                        result: _statusResult,
-                        onRetry: () {
-                          setState(() {
-                            _activeStatus = null;
-                            _statusResult = null;
-                          });
-                          unawaited(_scanPreferred());
-                        },
-                        onDismiss: () => setState(() {
-                          _activeStatus = null;
-                          _statusResult = null;
-                        }),
-                      ),
-                    ),
                   if (_searchOpen) _buildSearchOverlay(context),
                 ],
               ),
-              floatingActionButton: !_selection.isSelecting && !_searchOpen
+              floatingActionButton:
+                  !_selection.isSelecting && !_selectionExiting && !_searchOpen
                   ? switch (_tab) {
                       LibraryTab.books => _buildFab(context),
                       LibraryTab.collections => _buildCollectionsFab(context),
@@ -2222,6 +2310,8 @@ class _LibraryScreenState extends State<LibraryScreen>
         sliver: SliverToBoxAdapter(
           child: LibraryControlGroup(
             sortKey: _sortChipKey,
+            sortOpen: _sortMenuOpen,
+            filterOpen: _filterSheetOpen,
             sortLabel: _sortLabel,
             sortIcon: _descending
                 ? Icons.arrow_downward_rounded
@@ -3027,12 +3117,11 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   Widget _buildCollectionsFab(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return FloatingActionButton(
+    return ExpressiveFab(
       onPressed: _showCreateCollectionSheet,
       tooltip: 'Create collection',
       backgroundColor: scheme.primaryContainer,
       foregroundColor: scheme.onPrimaryContainer,
-      shape: RoundedRectangleBorder(borderRadius: Burrow.r(Burrow.shapeLg)),
       child: const Icon(Icons.add_rounded, size: 28),
     );
   }
@@ -3082,7 +3171,7 @@ class _LibraryScreenState extends State<LibraryScreen>
           tween: Tween<double>(begin: 0, end: _fabOpen ? 1 : 0),
           duration: motionDuration(context, const Duration(milliseconds: 300)),
           curve: Easing.emphasizedDecelerate,
-          builder: (context, t, _) => FloatingActionButton(
+          builder: (context, t, _) => ExpressiveFab(
             onPressed: _busy
                 ? null
                 : () => setState(() => _fabOpen = !_fabOpen),
@@ -3096,9 +3185,6 @@ class _LibraryScreenState extends State<LibraryScreen>
               scheme.onPrimaryContainer,
               scheme.onPrimary,
               t,
-            ),
-            shape: RoundedRectangleBorder(
-              borderRadius: Burrow.r(Burrow.shapeLg),
             ),
             child: AnimatedRotation(
               turns: _fabOpen ? 0.125 : 0,
