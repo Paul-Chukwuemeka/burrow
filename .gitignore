@@ -66,7 +66,10 @@ assets/*.txt
 .opencode
 .superpowers/
 # Local package overrides
-vendor/
+vendor/*
+!vendor/lexicor/
+vendor/lexicor/pubspec.lock
+vendor/lexicor/test/
 
 # Agent work artifacts
 docs/superpowers/
