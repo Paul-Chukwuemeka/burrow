@@ -9,13 +9,6 @@ import android.os.Bundle
 import android.os.Parcelable
 import android.provider.OpenableColumns
 import android.speech.tts.TextToSpeech
-import com.paulchukwuemeka.burrow.tts.EnginePackManager
-import com.paulchukwuemeka.burrow.tts.HttpDownloader
-import com.paulchukwuemeka.burrow.tts.ModelStatus
-import com.paulchukwuemeka.burrow.tts.NeuralSpeech
-import com.paulchukwuemeka.burrow.tts.ParadeeManifest
-import com.paulchukwuemeka.burrow.tts.PiperManifest
-import com.paulchukwuemeka.burrow.tts.TtsModelManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -25,7 +18,6 @@ import java.util.Locale
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
     private var readAloudChannel: MethodChannel? = null
-    private var neuralTtsChannel: MethodChannel? = null
     private var tts: TextToSpeech? = null
     private var readAloudRate = 1f
     private var readAloudPitch = 1f
@@ -34,8 +26,6 @@ class MainActivity : FlutterActivity() {
     private var readAloudAuthor = ""
     private var readAloudChapter = ""
     private var readAloudCoverPath: String? = null
-    private var readAloudEngine = "system"
-    private var neuralVoiceId: String? = null
     private val readAloudEvents = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val event = intent?.getStringExtra(ReadAloudService.EXTRA_EVENT) ?: return
@@ -120,8 +110,6 @@ class MainActivity : FlutterActivity() {
                                 .putExtra(ReadAloudService.EXTRA_RATE, readAloudRate)
                                 .putExtra(ReadAloudService.EXTRA_PITCH, readAloudPitch)
                                 .putExtra(ReadAloudService.EXTRA_VOICE, readAloudVoice)
-                                .putExtra(ReadAloudService.EXTRA_ENGINE, readAloudEngine)
-                                .putExtra(ReadAloudService.EXTRA_VOICE_ID, neuralVoiceId)
                                 .putExtra(ReadAloudService.EXTRA_TITLE, readAloudTitle)
                                 .putExtra(ReadAloudService.EXTRA_AUTHOR, readAloudAuthor)
                                 .putExtra(ReadAloudService.EXTRA_CHAPTER, readAloudChapter)
@@ -163,40 +151,13 @@ class MainActivity : FlutterActivity() {
                     )
                     "setVoice" -> {
                         val voiceName = call.argument<String>("voiceName")
-                        when {
-                            voiceName == null -> {
-                                readAloudVoice = null
-                                neuralVoiceId = null
-                                readAloudEngine = "system"
-                                result.success(true)
-                            }
-                            voiceName.startsWith("neural:") -> {
-                                val valid = ParadeeManifest.VOICES.any { "neural:${it.id}" == voiceName }
-                                if (valid) {
-                                    neuralVoiceId = voiceName
-                                    readAloudVoice = null
-                                    readAloudEngine = "paradee"
-                                }
-                                result.success(valid)
-                            }
-                            voiceName.startsWith("piper:") -> {
-                                val valid = voiceName == PiperManifest.VOICE_ID
-                                if (valid) {
-                                    neuralVoiceId = voiceName
-                                    readAloudVoice = null
-                                    readAloudEngine = "piper"
-                                }
-                                result.success(valid)
-                            }
-                            else -> {
-                                val valid = tts?.voices?.any { it.name == voiceName } == true
-                                if (valid) {
-                                    readAloudVoice = voiceName
-                                    neuralVoiceId = null
-                                    readAloudEngine = "system"
-                                }
-                                result.success(valid)
-                            }
+                        if (voiceName == null) {
+                            readAloudVoice = null
+                            result.success(true)
+                        } else {
+                            val valid = tts?.voices?.any { it.name == voiceName } == true
+                            if (valid) readAloudVoice = voiceName
+                            result.success(valid)
                         }
                     }
                     "setMediaMetadata" -> {
@@ -205,73 +166,6 @@ class MainActivity : FlutterActivity() {
                         readAloudChapter = call.argument<String>("chapter") ?: ""
                         readAloudCoverPath = call.argument<String>("coverPath")
                         result.success(null)
-                    }
-                    else -> result.notImplemented()
-                }
-            }
-        }
-        val enginePackChannel = MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            "burrow/engine_pack",
-        )
-        enginePackChannel.setMethodCallHandler { call, result ->
-            when (call.method) {
-                "ensure" -> Thread {
-                    val manager = EnginePackManager.get(this@MainActivity)
-                    val ready = manager.ensureReady { _, _ -> }
-                    result.success(if (ready) manager.paths() else emptyMap<String, String>())
-                }.start()
-                "paths" -> {
-                    val manager = EnginePackManager.get(this@MainActivity)
-                    result.success(if (manager.isReady()) manager.paths() else emptyMap<String, String>())
-                }
-                else -> result.notImplemented()
-            }
-        }
-        val neuralManager = TtsModelManager(File(filesDir, "tts"), HttpDownloader())
-        neuralTtsChannel = MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            "burrow/neural_tts",
-        ).apply {
-            setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "listVoices" -> {
-                        val voices = ParadeeManifest.VOICES.map { voice ->
-                            val id = "neural:${voice.id}"
-                            mapOf<String, Any?>(
-                                "id" to id,
-                                "label" to voice.label,
-                                "downloaded" to (neuralManager.status(id) == ModelStatus.Downloaded),
-                            )
-                        } + listOf(
-                            mapOf<String, Any?>(
-                                "id" to PiperManifest.VOICE_ID,
-                                "label" to "LJSpeech, US female (fallback)",
-                                "downloaded" to (
-                                    neuralManager.status(PiperManifest.VOICE_ID) == ModelStatus.Downloaded
-                                ),
-                            ),
-                        )
-                        result.success(voices)
-                    }
-                    "downloadVoice" -> {
-                        val id = call.argument<String>("id")
-                        if (id == null) {
-                            result.success(false)
-                        } else {
-                            Thread {
-                                result.success(neuralManager.download(id) { _, _ -> })
-                            }.start()
-                        }
-                    }
-                    "deleteVoice" -> {
-                        val id = call.argument<String>("id")
-                        result.success(id != null && neuralManager.delete(id))
-                    }
-                    "activeEngine" -> {
-                        val engine = getSharedPreferences("burrow_read_aloud", MODE_PRIVATE)
-                            .getString(NeuralSpeech.KEY_ENGINE, null)
-                        result.success(engine?.lowercase() ?: "system")
                     }
                     else -> result.notImplemented()
                 }
@@ -301,8 +195,6 @@ class MainActivity : FlutterActivity() {
         tts = null
         readAloudChannel?.setMethodCallHandler(null)
         readAloudChannel = null
-        neuralTtsChannel?.setMethodCallHandler(null)
-        neuralTtsChannel = null
         super.onDestroy()
     }
 

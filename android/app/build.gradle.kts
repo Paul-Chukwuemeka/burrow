@@ -38,23 +38,6 @@ configure<ApplicationExtension> {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    packaging {
-        jniLibs {
-            // The sherpa-onnx AAR still bundles ONNX Runtime for x86 only.
-            // Burrow ships arm64, armv7 and x86_64, so that copy is unused and
-            // it clashes with onnxruntime-android's copy of the same file.
-            pickFirsts.add("lib/x86/libonnxruntime.so")
-            // The Rust engine is the only content parser, so it ships in the
-            // APK: reading must never depend on the optional speech download.
-            // The two speech libraries go into a per-ABI pack served on first
-            // neural use. The small onnxruntime4j_jni wrapper stays in the APK.
-            excludes += listOf(
-                "**/libsherpa-onnx-jni.so",
-                "**/libonnxruntime.so",
-            )
-        }
-    }
-
     signingConfigs {
         if (keystorePropertiesFile.exists()) {
             create("release") {
@@ -128,7 +111,6 @@ val buildRustEngine = tasks.register<Exec>("buildRustEngine") {
     // trigger a Rust rebuild.
     inputs.files(rustCrateDir.file("Cargo.toml"), rustCrateDir.file("Cargo.lock"))
     inputs.dir(rustCrateDir.dir("src"))
-    inputs.dir(rustCrateDir.dir("assets"))
     outputs.dir(rustJniLibsDir)
 
     // cargo-ndk needs the NDK. Prefer local.properties, then the environment.
@@ -167,8 +149,6 @@ tasks.matching { it.name.startsWith("merge") && it.name.endsWith("JniLibFolders"
     .configureEach { dependsOn(buildRustEngine) }
 
 dependencies {
-    implementation(files("libs/sherpa-onnx-static-link-onnxruntime-2.0.1.aar"))
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
     implementation("org.apache.commons:commons-compress:1.28.0")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
