@@ -237,10 +237,7 @@ pub fn parse_container_rootfile(xml: &str) -> Result<String, EpubError> {
 }
 
 /// Reads an attribute value from an element by full or local name.
-pub(crate) fn attr(
-    e: &quick_xml::events::BytesStart<'_>,
-    name: &str,
-) -> Option<String> {
+pub(crate) fn attr(e: &quick_xml::events::BytesStart<'_>, name: &str) -> Option<String> {
     for a in e.attributes().flatten() {
         let key = a.key.as_ref().to_ascii_lowercase();
         let local = a.key.local_name().as_ref().to_ascii_lowercase();
@@ -348,16 +345,28 @@ mod tests {
 
     #[test]
     fn normalize_key_decodes_and_lowercases() {
-        assert_eq!(normalize_key("OEBPS/Text/CH1.XHTML"), "oebps/text/ch1.xhtml");
-        assert_eq!(normalize_key("Text/100%25_cover.xhtml"), "text/100%_cover.xhtml");
+        assert_eq!(
+            normalize_key("OEBPS/Text/CH1.XHTML"),
+            "oebps/text/ch1.xhtml"
+        );
+        assert_eq!(
+            normalize_key("Text/100%25_cover.xhtml"),
+            "text/100%_cover.xhtml"
+        );
         // A bare `%` is returned unchanged rather than throwing.
-        assert_eq!(normalize_key("Text/100%_cover.xhtml"), "text/100%_cover.xhtml");
+        assert_eq!(
+            normalize_key("Text/100%_cover.xhtml"),
+            "text/100%_cover.xhtml"
+        );
     }
 
     #[test]
     fn resolve_href_walks_directories_and_lowercases() {
         // The result is a lookup key, so it must be lowercased like the key map.
-        assert_eq!(resolve_href("OEBPS", "Images/cover.png"), "oebps/images/cover.png");
+        assert_eq!(
+            resolve_href("OEBPS", "Images/cover.png"),
+            "oebps/images/cover.png"
+        );
         assert_eq!(resolve_href("OEBPS", "../Images/c.png"), "images/c.png");
         assert_eq!(resolve_href("", "Text/ch1.xhtml"), "text/ch1.xhtml");
         assert_eq!(

@@ -67,6 +67,11 @@ configure<ApplicationExtension> {
     }
 
     buildTypes {
+        getByName("profile") {
+            if (System.getenv("BURROW_BENCHMARK") == "1") {
+                applicationIdSuffix = ".benchmark"
+            }
+        }
         release {
             // Deliberately no debug-key fallback: a debug-signed APK shares the
             // applicationId but not the signature, so it could never update a

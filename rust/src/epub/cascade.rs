@@ -595,8 +595,7 @@ fn compute(sheets: &[Stylesheet], tree: &BlockTree) -> ComputedStyleTable {
         MatchingForInvalidation::No,
     );
 
-    let mut matched: Vec<Vec<MatchedDecl>> =
-        (0..tree.nodes.len()).map(|_| Vec::new()).collect();
+    let mut matched: Vec<Vec<MatchedDecl>> = (0..tree.nodes.len()).map(|_| Vec::new()).collect();
     for (index, node) in tree.nodes.iter().enumerate() {
         let element = BlockElement {
             tree,
@@ -631,8 +630,9 @@ fn compute(sheets: &[Stylesheet], tree: &BlockTree) -> ComputedStyleTable {
             });
         }
         if let Some(style) = node.attrs.style.as_deref() {
-            for (decl_index, declaration) in
-                css::parse_inline_declarations(style).into_iter().enumerate()
+            for (decl_index, declaration) in css::parse_inline_declarations(style)
+                .into_iter()
+                .enumerate()
             {
                 let group = if declaration.important {
                     GROUP_INLINE_IMPORTANT
@@ -798,7 +798,10 @@ impl<'a> Element for BlockElement<'a> {
     }
 
     fn is_same_type(&self, other: &Self) -> bool {
-        self.node().attrs.tag.eq_ignore_ascii_case(&other.node().attrs.tag)
+        self.node()
+            .attrs
+            .tag
+            .eq_ignore_ascii_case(&other.node().attrs.tag)
     }
 
     fn attr_matches(
@@ -929,7 +932,10 @@ mod tests {
         );
         assert_eq!(table.nodes_with_class("note").count(), 2);
         let index = node_index(&tree, |n| n.attrs.class.as_deref() == Some("note"));
-        assert_eq!(table.style_for(index).unwrap().color.as_deref(), Some("red"));
+        assert_eq!(
+            table.style_for(index).unwrap().color.as_deref(),
+            Some("red")
+        );
     }
 
     #[test]
@@ -941,8 +947,14 @@ mod tests {
         let h1 = node_index(&tree, |n| n.attrs.tag == "h1");
         let p = node_index(&tree, |n| n.attrs.tag == "p");
         // `.title` (class specificity) beats the tag-level UA/default size.
-        assert_eq!(table.style_for(h1).unwrap().font_size.as_deref(), Some("24px"));
-        assert_eq!(table.style_for(p).unwrap().font_size.as_deref(), Some("12px"));
+        assert_eq!(
+            table.style_for(h1).unwrap().font_size.as_deref(),
+            Some("24px")
+        );
+        assert_eq!(
+            table.style_for(p).unwrap().font_size.as_deref(),
+            Some("12px")
+        );
         // font-family is inherited from `body` to both descendants.
         assert_eq!(
             table.style_for(h1).unwrap().font_family.as_deref(),
@@ -974,10 +986,7 @@ mod tests {
             ".x { color: red; }",
         );
         let p = node_index(&tree, |n| n.attrs.tag == "p");
-        assert_eq!(
-            table.style_for(p).unwrap().color.as_deref(),
-            Some("green")
-        );
+        assert_eq!(table.style_for(p).unwrap().color.as_deref(), Some("green"));
     }
 
     #[test]

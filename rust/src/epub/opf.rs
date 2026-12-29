@@ -14,8 +14,8 @@ use std::collections::{HashMap, HashSet};
 use quick_xml::events::Event;
 use quick_xml::reader::Reader;
 
-use super::container::{self, normalize_key, resolve_href, EpubArchive};
 use super::cascade;
+use super::container::{self, normalize_key, resolve_href, EpubArchive};
 use super::model::{EpubError, FontFaceDto, MetadataDto, TocEntryDto};
 use super::nav;
 

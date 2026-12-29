@@ -31,7 +31,7 @@ pub const MAX_TXT_BYTES: u64 = 100 * 1024 * 1024;
 /// ECMA-262 `\s`: TAB VT FF SP NBSP ZWNBSP LS PS plus every Unicode space
 /// separator (Zs). Written out because the `regex` crate's unicode `\s` is
 /// wider (it adds NEL) and narrower (it drops ZWNBSP) than Dart's.
-const DART_WS_CLASS: &str =concat!(
+const DART_WS_CLASS: &str = concat!(
     r"\t\n\x0B\f\r ",
     r"\u{A0}\u{FEFF}\u{1680}\u{2000}-\u{200A}",
     r"\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}",
@@ -102,8 +102,7 @@ pub fn parse_txt(path: &str) -> Result<Vec<ChapterDto>, String> {
     if len > MAX_TXT_BYTES {
         return Err("Text file too large (limit 100 MB)".to_string());
     }
-    let bytes =
-        std::fs::read(path).map_err(|e| format!("Cannot open text file: {e}"))?;
+    let bytes = std::fs::read(path).map_err(|e| format!("Cannot open text file: {e}"))?;
     parse_txt_bytes(&bytes)
 }
 
@@ -258,10 +257,7 @@ mod tests {
     use super::*;
 
     fn titles_of(text: &str) -> Vec<String> {
-        chapterize_txt(text)
-            .into_iter()
-            .map(|c| c.title)
-            .collect()
+        chapterize_txt(text).into_iter().map(|c| c.title).collect()
     }
 
     #[test]

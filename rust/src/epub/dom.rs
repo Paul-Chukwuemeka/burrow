@@ -100,16 +100,14 @@ fn declared_encoding(bytes: &[u8]) -> Option<String> {
     let head = String::from_utf8_lossy(&bytes[..bytes.len().min(1024)]);
     static XML_DECL: OnceLock<Regex> = OnceLock::new();
     let xml = XML_DECL.get_or_init(|| {
-        Regex::new(r#"(?i)encoding\s*=\s*["']\s*([A-Za-z0-9._:-]+)"#)
-            .expect("xml encoding regex")
+        Regex::new(r#"(?i)encoding\s*=\s*["']\s*([A-Za-z0-9._:-]+)"#).expect("xml encoding regex")
     });
     if let Some(captures) = xml.captures(&head) {
         return Some(captures[1].to_string());
     }
     static META_CHARSET: OnceLock<Regex> = OnceLock::new();
     let meta = META_CHARSET.get_or_init(|| {
-        Regex::new(r#"(?i)charset\s*=\s*["']?\s*([A-Za-z0-9._:-]+)"#)
-            .expect("meta charset regex")
+        Regex::new(r#"(?i)charset\s*=\s*["']?\s*([A-Za-z0-9._:-]+)"#).expect("meta charset regex")
     });
     meta.captures(&head).map(|captures| captures[1].to_string())
 }

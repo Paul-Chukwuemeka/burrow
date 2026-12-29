@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show Drag, DragStartBehavior;
 import '../theme/breakpoints.dart';
 import '../theme/component_tokens.dart';
 import '../theme/burrow_tokens.dart';
@@ -965,6 +966,7 @@ class ReaderScreenState extends State<ReaderScreen>
     for (final tc in _comicCtrl.verticalTransformers.toList()) {
       tc.value = Matrix4.identity();
     }
+    if (_comicZoomed && mounted) setState(() => _comicZoomed = false);
   }
 
   // ---------------------------------------------------------------------------
@@ -3384,6 +3386,8 @@ class ReaderScreenState extends State<ReaderScreen>
     );
   }
 
+  Drag? _verticalComicDrag;
+
   Widget _buildComicVertical(ReaderTheme theme) {
     _comicCtrl.noteVerticalLayout();
     _comicCtrl.comicVerticalScrollController ??= ScrollController();
@@ -3417,6 +3421,7 @@ class ReaderScreenState extends State<ReaderScreen>
           padding: cutout,
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
+            onTap: () => setState(() => _chromeVisible = !_chromeVisible),
             onDoubleTapDown: (_) => _toggleZoomMode(),
             child: ListView.builder(
               controller: controller,
@@ -3430,24 +3435,53 @@ class ReaderScreenState extends State<ReaderScreen>
               itemBuilder: (context, i) {
                 final transform = _comicCtrl.verticalTransformer(i);
                 _listenComicTransform(transform);
-                return InteractiveViewer(
+                return Stack(
                   key: _comicCtrl.verticalPageKey(i),
-                  transformationController: transform,
-                  minScale: 1.0,
-                  maxScale: _zoomMax,
-                  panEnabled: _comicTransformZoomed(transform),
-                  child: Center(
-                    child: _comicCtrl.isLazy
-                        ? _LazyComicPageWidget(
-                            provider: _comicCtrl.comicPageProvider!,
-                            pageIndex: i,
-                            fit: _comicCtrl.boxFit,
-                          )
-                        : ComicImage(
-                            bytes: _comicCtrl.comicPages[i],
-                            fit: _comicCtrl.boxFit,
-                          ),
-                  ),
+                  children: [
+                    InteractiveViewer(
+                      transformationController: transform,
+                      minScale: 1.0,
+                      maxScale: _zoomMax,
+                      panEnabled: _comicTransformZoomed(transform),
+                      child: Center(
+                        child: _comicCtrl.isLazy
+                            ? _LazyComicPageWidget(
+                                provider: _comicCtrl.comicPageProvider!,
+                                pageIndex: i,
+                                fit: _comicCtrl.boxFit,
+                                reserveFitWidth:
+                                    _comicCtrl.boxFit == BoxFit.fitWidth,
+                              )
+                            : ComicImage(
+                                bytes: _comicCtrl.comicPages[i],
+                                fit: _comicCtrl.boxFit,
+                              ),
+                      ),
+                    ),
+                    if (!_anyComicTransformZoomed())
+                      Positioned.fill(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.translucent,
+                          dragStartBehavior: DragStartBehavior.down,
+                          onVerticalDragStart: (details) {
+                            _verticalComicDrag = controller.position.drag(
+                              details,
+                              () => _verticalComicDrag = null,
+                            );
+                          },
+                          onVerticalDragUpdate: (details) =>
+                              _verticalComicDrag?.update(details),
+                          onVerticalDragEnd: (details) {
+                            _verticalComicDrag?.end(details);
+                            _verticalComicDrag = null;
+                          },
+                          onVerticalDragCancel: () {
+                            _verticalComicDrag?.cancel();
+                            _verticalComicDrag = null;
+                          },
+                        ),
+                      ),
+                  ],
                 );
               },
             ),
@@ -4782,6 +4816,7 @@ class _LazyComicPageWidget extends StatefulWidget {
     required this.fit,
     this.bounds,
     this.cacheWidth,
+    this.reserveFitWidth = false,
   });
 
   final ComicPageSource provider;
@@ -4792,6 +4827,7 @@ class _LazyComicPageWidget extends StatefulWidget {
   /// provider matches the warmed cache key exactly.
   final (int, int)? bounds;
   final int? cacheWidth;
+  final bool reserveFitWidth;
 
   @override
   State<_LazyComicPageWidget> createState() => _LazyComicPageWidgetState();
@@ -4894,12 +4930,22 @@ class _LazyComicPageWidgetState extends State<_LazyComicPageWidget> {
         _activeProvider = provider;
         if (previous != null) unawaited(previous.evict());
       }
-      return ComicImage(
+      Widget image = ComicImage(
         bytes: _bytes!,
         fit: widget.fit,
         provider: provider,
         cacheWidth: widget.cacheWidth,
       );
+      if (widget.reserveFitWidth) {
+        final meta = widget.provider.pages[widget.pageIndex];
+        if (meta.intrinsicWidth > 0 && meta.intrinsicHeight > 0) {
+          image = AspectRatio(
+            aspectRatio: meta.intrinsicWidth / meta.intrinsicHeight,
+            child: image,
+          );
+        }
+      }
+      return image;
     }
     if (_error != null) {
       return const _ComicPageError();
