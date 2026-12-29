@@ -1917,13 +1917,24 @@ class _LibraryScreenState extends State<LibraryScreen>
 
     final allBooks = widget.library.activeBooks;
     final books = _visibleBooks;
+    // The continue card must respect the same folder scope as the grid.
+    // [LibraryService.mostRecent] searches the whole active library, so in
+    // folder mode it can show a book from a full-device scan that is not
+    // visible here. Pick the most recently read in-progress book from the
+    // visible list instead.
     final recent =
         (_query.isEmpty &&
             _formatFilters.isEmpty &&
             _statusFilter == _ReadingStatus.all &&
             _genreFilter == null &&
             _seriesFilter == null)
-        ? widget.library.mostRecent
+        ? books
+            .where((b) => b.isStarted && !b.isFinished)
+            .fold<Book?>(
+              null,
+              (best, b) =>
+                  best == null || b.lastReadAt > best.lastReadAt ? b : best,
+            )
         : null;
     final hasLibrary = allBooks.isNotEmpty;
 
