@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1162394444;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1035451852;
 
 // Section: executor
 
@@ -1192,74 +1192,6 @@ fn wire__crate__api__epub__parse_txt_impl(
         },
     )
 }
-fn wire__crate__api__tts__phonemize_chapter_impl(
-    port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "phonemize_chapter",
-            port: Some(port_),
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_text = <String>::sse_decode(&mut deserializer);
-            let api_british = <bool>::sse_decode(&mut deserializer);
-            deserializer.end();
-            move |context| {
-                transform_result_sse::<_, String>((move || {
-                    let output_ok = crate::api::tts::phonemize_chapter(api_text, api_british)?;
-                    std::result::Result::Ok(output_ok)
-                })())
-            }
-        },
-    )
-}
-fn wire__crate__api__tts__phonemize_sentence_impl(
-    port_: flutter_rust_bridge::for_generated::MessagePort,
-    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
-    rust_vec_len_: i32,
-    data_len_: i32,
-) {
-    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
-        flutter_rust_bridge::for_generated::TaskInfo {
-            debug_name: "phonemize_sentence",
-            port: Some(port_),
-            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
-        },
-        move || {
-            let message = unsafe {
-                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
-                    ptr_,
-                    rust_vec_len_,
-                    data_len_,
-                )
-            };
-            let mut deserializer =
-                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_text = <String>::sse_decode(&mut deserializer);
-            let api_british = <bool>::sse_decode(&mut deserializer);
-            deserializer.end();
-            move |context| {
-                transform_result_sse::<_, String>((move || {
-                    let output_ok = crate::api::tts::phonemize_sentence(api_text, api_british)?;
-                    std::result::Result::Ok(output_ok)
-                })())
-            }
-        },
-    )
-}
 fn wire__crate__api__epub__read_cbz_page_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -2047,18 +1979,6 @@ impl SseDecode for Vec<crate::epub::project::LinkDto> {
     }
 }
 
-impl SseDecode for Vec<i32> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut len_ = <i32>::sse_decode(deserializer);
-        let mut ans_ = Vec::with_capacity(len_ as usize);
-        for idx_ in 0..len_ {
-            ans_.push(<i32>::sse_decode(deserializer));
-        }
-        return ans_;
-    }
-}
-
 impl SseDecode for Vec<u32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2104,18 +2024,6 @@ impl SseDecode for Vec<crate::epub::model::TocEntryDto> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::epub::model::TocEntryDto>::sse_decode(deserializer));
-        }
-        return ans_;
-    }
-}
-
-impl SseDecode for Vec<crate::api::tts::TtsChunk> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut len_ = <i32>::sse_decode(deserializer);
-        let mut ans_ = Vec::with_capacity(len_ as usize);
-        for idx_ in 0..len_ {
-            ans_.push(<crate::api::tts::TtsChunk>::sse_decode(deserializer));
         }
         return ans_;
     }
@@ -2321,18 +2229,6 @@ impl SseDecode for crate::epub::model::TocEntryDto {
     }
 }
 
-impl SseDecode for crate::api::tts::TtsChunk {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut var_text = <String>::sse_decode(deserializer);
-        let mut var_tokenIds = <Vec<i32>>::sse_decode(deserializer);
-        return crate::api::tts::TtsChunk {
-            text: var_text,
-            token_ids: var_tokenIds,
-        };
-    }
-}
-
 impl SseDecode for u32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2416,19 +2312,17 @@ fn pde_ffi_dispatcher_primary_impl(
         25 => wire__crate__api__epub__parse_cbz_impl(port, ptr, rust_vec_len, data_len),
         26 => wire__crate__api__epub__parse_pdf_impl(port, ptr, rust_vec_len, data_len),
         27 => wire__crate__api__epub__parse_txt_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__tts__phonemize_chapter_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__tts__phonemize_sentence_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__epub__read_cbz_page_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__epub__read_metadata_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__epub__read_resource_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__epub__solid_progress_dto_default_impl(
+        28 => wire__crate__api__epub__read_cbz_page_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__epub__read_metadata_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__epub__read_resource_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__epub__solid_progress_dto_default_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        34 => wire__crate__api__epub__spine_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__epub__toc_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__epub__spine_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__epub__toc_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2951,22 +2845,6 @@ impl flutter_rust_bridge::IntoIntoDart<crate::epub::model::TocEntryDto>
         self
     }
 }
-// Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::tts::TtsChunk {
-    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        [
-            self.text.into_into_dart().into_dart(),
-            self.token_ids.into_into_dart().into_dart(),
-        ]
-        .into_dart()
-    }
-}
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::tts::TtsChunk {}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::tts::TtsChunk> for crate::api::tts::TtsChunk {
-    fn into_into_dart(self) -> crate::api::tts::TtsChunk {
-        self
-    }
-}
 
 impl SseEncode for ComicHandle {
     // Codec=Sse (Serialization based), see doc to use other codecs
@@ -3321,16 +3199,6 @@ impl SseEncode for Vec<crate::epub::project::LinkDto> {
     }
 }
 
-impl SseEncode for Vec<i32> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <i32>::sse_encode(self.len() as _, serializer);
-        for item in self {
-            <i32>::sse_encode(item, serializer);
-        }
-    }
-}
-
 impl SseEncode for Vec<u32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3367,16 +3235,6 @@ impl SseEncode for Vec<crate::epub::model::TocEntryDto> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::epub::model::TocEntryDto>::sse_encode(item, serializer);
-        }
-    }
-}
-
-impl SseEncode for Vec<crate::api::tts::TtsChunk> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <i32>::sse_encode(self.len() as _, serializer);
-        for item in self {
-            <crate::api::tts::TtsChunk>::sse_encode(item, serializer);
         }
     }
 }
@@ -3521,14 +3379,6 @@ impl SseEncode for crate::epub::model::TocEntryDto {
         <String>::sse_encode(self.file_key, serializer);
         <Option<String>>::sse_encode(self.fragment, serializer);
         <String>::sse_encode(self.title, serializer);
-    }
-}
-
-impl SseEncode for crate::api::tts::TtsChunk {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <String>::sse_encode(self.text, serializer);
-        <Vec<i32>>::sse_encode(self.token_ids, serializer);
     }
 }
 
