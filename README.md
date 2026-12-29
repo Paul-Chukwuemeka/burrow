@@ -1,42 +1,122 @@
-# Burrow
+<p align="center">
+  <img src="assets/newsplash.png" alt="Burrow logo" width="180"/>
+</p>
 
-A minimal, fast e-book reader for Android. Supports EPUB, PDF, TXT, CBZ, and CBR formats.
+<p align="center">
+  <strong>A minimal, fast, local-first e-book reader for Android</strong><br>
+  Built with Flutter, a native Rust engine, and Material 3 Expressive
+</p>
 
-See [ROADMAP.md](ROADMAP.md) for what's planned next and what's deliberately out of scope.
+<p align="center">
+  <img src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 7.0+">
+  <img src="https://img.shields.io/badge/Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white" alt="Flutter">
+  <img src="https://img.shields.io/badge/Engine-Rust-000000?style=for-the-badge&logo=rust&logoColor=white" alt="Rust engine">
+  <img src="https://img.shields.io/badge/Design-Material%203%20Expressive-6750A4?style=for-the-badge" alt="Material 3 Expressive">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/library.png" alt="Burrow library screen" width="200"/>
+  <img src="docs/screenshots/reader.png" alt="Burrow reader screen" width="200"/>
+  <img src="docs/screenshots/appearance.png" alt="Burrow reader appearance settings" width="200"/>
+  <img src="docs/screenshots/stats.png" alt="Burrow reading stats screen" width="200"/>
+</p>
+
+## What It Is
+
+Burrow is an offline-first Android reader for EPUB, PDF, TXT, CBZ, and CBR books. It keeps your library index, covers, reading positions, highlights, notes, collections, and stats on the device. No account, no subscription, and no ads.
+
+All parsing and metadata extraction run in one native Rust engine. Optional network features run only when you ask for them.
+
+Android application ID: `com.paulchukwuemeka.burrow`
 
 ## Features
 
-- **Two-phase import** — Books appear instantly with filename titles; metadata (title, author, cover, description) extracts in the background
-- **Reader** — EPUB reflow with adjustable font/size/theme, PDF native rendering, TXT with pagination
-- **Library** — Grid/list view, sort by title/recent/added, filter by format/reading status/genre/series
-- **Collections & Smart Groups** — Organize books manually, or use the built-in Reading, Finished, and New groups
-- **Dictionary** — Offline word lookup via Wiktionary (~50 MB downloaded once)
-- **Stats** — Reading activity, genre breakdown, heatmap
+| Area | Highlights |
+| --- | --- |
+| Formats | EPUB reflow, PDF native rendering, TXT pagination, and CBZ/CBR comics with zoom and series navigation |
+| Library | Grid and list views, sort, filters, search, multi-select, collections, built-in Reading/Finished/New groups, archive, and trash |
+| Import | Two-phase import shows books at once, then fills title, author, cover, and description in the background; folder scan with duplicate skipping and missing-file repair |
+| Reading | Light, sepia, dark, and OLED themes; brightness; bundled fonts including Atkinson Hyperlegible; font size, line height, justification, margins, EPUB style respect, and keep screen on |
+| Highlights and notes | Select text to highlight or annotate; quotes/notes tab, bookmarks, table of contents, jump back to a highlight, and export as Markdown or JSON |
+| Read aloud | Android system TTS in a foreground service with sentence highlight, play/pause, sentence skip, sleep timer, speech rate, pitch, voice choice, and screen-off playback |
+| Dictionary | Offline Wiktionary lookup with a one-time ~50 MB download, external dictionary app routing, and native Android Define support |
+| Stats | Day streak, reading time, pages read, sessions, longest session, books started and finished, weekly heatmap, and per-book stats |
+| Backup and restore | Local index-only `.zip` backup and previewed merge restore, covering covers, highlights, notes, collections, and stats; books relink after a folder scan |
+| Metadata | On-demand metadata and cover fetch from Google Books and Open Library, plus manual editing |
+| Interface | Material 3 Expressive, adaptive compact/medium/expanded layouts, tablet and foldable layouts, spring chip motion, and reduced-motion support |
 
-## Tech Stack
+## Release notes
 
-- Flutter + Dart
-- Drift (SQLite) for persistence
-- Material 3 Expressive design
-- Background metadata extraction via isolates
+### Recent additions
 
-## Building
+- Highlights, notes, and quotes now live in each book, jump back to the passage, and export as Markdown or JSON.
+- Backup and restore: export a local `.zip`, preview the merge, and relink book files with a folder scan.
+- Read aloud: listen with Android system TTS, follow the sentence highlight, set a sleep timer, and keep playing with the screen off.
+- Library tools: archive, trash, multi-select actions, duplicate skipping, and missing-file repair.
+- Comics: zoom and navigation across a comic series.
+- Onboarding: a redesigned first-run flow for folder scanning and theme choice.
 
-```bash
-# Debug
+## Offline and network use
+
+Burrow works offline by default. Network features start only from a user action.
+
+| Feature | Service | When it runs |
+| --- | --- | --- |
+| Offline dictionary | Wiktionary data prepared from kaikki.org and hosted as a Burrow release asset | On first dictionary use; one download of about 50 MB, then verified and cached locally |
+| Metadata and cover fetch | Google Books and Open Library | Only when you open Fetch metadata and run a search |
+| Everything else | None | Local only; no account, ads, or tracking |
+
+## Requirements
+
+| Requirement | Version |
+| --- | --- |
+| Android | 7.0 or newer, API 24+ |
+| Flutter | 3.x with Dart SDK `^3.11.1` |
+| Java | JDK 17 |
+| Rust | Stable toolchain with `cargo-ndk` for Android builds |
+| Android NDK | The NDK version selected by the Flutter SDK |
+
+## Build From Source
+
+Clone the repository:
+
+```sh
+git clone https://github.com/Paul-Chukwuemeka/burrow.git
+cd burrow
+```
+
+Fetch dependencies and run on a connected device or emulator:
+
+```sh
+flutter pub get
 flutter run
+```
 
-# Release (split by ABI — recommended)
+Build a release APK split by ABI (recommended):
+
+```sh
 flutter build apk --release --split-per-abi
+```
 
-# Output: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+The main output is `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`. Gradle builds the Rust engine for `armeabi-v7a`, `arm64-v8a`, and `x86_64` with `cargo-ndk` as part of the Android build.
+
+Install on a device:
+
+```sh
+adb install build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+```
+
+Useful checks:
+
+```sh
+flutter analyze
+flutter test
+cargo test --manifest-path rust/Cargo.toml
 ```
 
 ## Signing
 
-Release APKs are signed with Burrow's own key, not the debug key. The key lives
-**outside the repo** at `~/.config/burrow/signing/burrow-release.jks`, and
-`android/key.properties` (gitignored) points at it:
+Release APKs are signed with Burrow's own key, not the debug key. The key lives **outside the repo** at `~/.config/burrow/signing/burrow-release.jks`, and `android/key.properties` (gitignored) points at it:
 
 ```properties
 storeFile=/home/paul/.config/burrow/signing/burrow-release.jks
@@ -45,32 +125,28 @@ keyAlias=burrow
 keyPassword=…
 ```
 
-- **Back both up.** If the keystore or its password is lost, no future build can
-  update an installed Burrow — Android only accepts updates signed with the same
-  key, so recovering means uninstalling and losing the reader's library.
-- **No debug-key fallback.** Without `key.properties`, a release build fails with
-  an error rather than producing a debug-signed APK (which shares the
-  `applicationId` but not the signature, so it could never update a signed
-  install). Debug builds and `flutter run` are unaffected.
+- **Back both up.** If the keystore or its password is lost, no future build can update an installed Burrow. Android only accepts updates signed with the same key, so recovery means uninstalling and losing the reader's library.
+- **No debug-key fallback.** Without `key.properties`, a release build fails with an error rather than producing a debug-signed APK. A debug-signed build shares the `applicationId` but not the signature, so it could never update a signed install. Debug builds and `flutter run` are unaffected.
 
 ## Content engine
 
-All parsing and metadata extraction runs in a single **Rust engine** (native,
-via `flutter_rust_bridge`; see `rust/`). It handles every supported format —
-EPUB, TXT, CBZ, CBR (via the `rars` crate), and a PDF metadata stub. There is
-no Dart parser, no engine flag, and no fallback: `LibraryService.epubEngine`
-always resolves to the Rust engine, and a failed `RustLib.init()` surfaces FFI
-errors to the caller (placeholder UI, retryable metadata) instead of switching
-engines.
+All parsing and metadata extraction run in a single **Rust engine** (native, via `flutter_rust_bridge`; see `rust/`). It handles every supported format: EPUB, TXT, CBZ, CBR (via the `rars` crate), and a PDF metadata stub.
 
-## Platform support / known issues
+There is no Dart parser, no engine flag, and no fallback. `LibraryService.epubEngine` always resolves to the Rust engine, and a failed `RustLib.init()` surfaces FFI errors to the caller (placeholder UI, retryable metadata) instead of switching engines.
 
-The native `.so` is currently built for Android only (Gradle `cargo-ndk` task).
-**iOS has no Rust `.so` packaged, so with the fallback removed, reading
-hard-fails on iOS until a cargokit/FFI packaging step lands.**
+## Platform support
 
-## Install via ADB
+The native `.so` is currently built for Android only through the Gradle `cargo-ndk` task. iOS has no Rust `.so` packaged, so reading hard-fails on iOS until a cargokit/FFI packaging step lands. See [ROADMAP.md](ROADMAP.md) for planned work and deliberate non-goals.
 
-```bash
-adb install build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+## Project structure
+
+```text
+lib/
+  screens/      library, reader, settings, onboarding, stats, archive
+  services/     import, backup, read-aloud, dictionary, Rust bridge
+  widgets/      cards, reader chrome, sheets, controls
+  theme/        Material 3 tokens, type, shape, and motion
+rust/           EPUB, TXT, and comic engine plus metadata extraction
+android/        Android shell, Rust NDK build, release signing guard
+docs/           design notes, verification, and screenshots
 ```
