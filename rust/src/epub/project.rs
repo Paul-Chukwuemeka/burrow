@@ -1641,10 +1641,7 @@ fn is_standalone(body: &str, offset: usize) -> bool {
     let right = body[offset + placeholder..]
         .chars()
         .find(|ch| !chars_horizontal_ws(*ch) && *ch != '\u{FFFC}');
-    if right.is_some_and(|ch| ch != '\n') {
-        return false;
-    }
-    true
+    !right.is_some_and(|ch| ch != '\n')
 }
 
 fn chars_horizontal_ws(ch: char) -> bool {
