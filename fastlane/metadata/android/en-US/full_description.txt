@@ -1,0 +1,16 @@
+Burrow is an offline-first Android reader for EPUB, PDF, TXT, CBZ, and CBR books. It keeps your library index, covers, reading positions, highlights, notes, collections, and stats on your device. There is no account, no subscription, and no advertising.
+
+Burrow is free software under the GNU General Public License v3.0 or later. All parsing and metadata extraction run in a native Rust engine, and optional network features run only when you ask for them.
+
+Features:
+
+* Read EPUB, PDF, TXT, CBZ, and CBR books, including comics with zoom and series navigation.
+* Organize a local library with grid and list views, sort, filters, search, collections, archive, trash, and multi-select actions.
+* Highlight passages, add notes, bookmark pages, follow the table of contents, and export highlights and notes as Markdown or JSON.
+* Track reading time, day streaks, pages read, weekly activity, and per-book statistics.
+* Back up and restore your library index, covers, highlights, notes, collections, and stats as a local zip archive.
+* Use light, sepia, dark, and OLED themes, bundled reading fonts, adjustable brightness, and Material 3 Expressive layouts for phones, tablets, and foldables.
+* Look up words in an optional offline dictionary downloaded on first use.
+* Optionally fetch book metadata and covers from Google Books and Open Library when you open the metadata search screen.
+
+Burrow works offline by default. The offline dictionary is downloaded from the project's GitHub releases when you first use it. Metadata and cover searches contact Google Books and Open Library only when you start a search. No tracking or analytics data is sent anywhere.

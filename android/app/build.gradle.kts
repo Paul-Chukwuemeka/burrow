@@ -12,10 +12,15 @@ plugins {
 // Credentials live in android/key.properties (gitignored; see README "Signing").
 // When that file is absent, release builds are refused rather than quietly
 // signed with the debug key — see the packageRelease guard at the bottom.
+// F-Droid and other source-build environments may explicitly request an
+// unsigned release APK with -PburrowAllowUnsignedRelease=true (or the
+// ORG_GRADLE_PROJECT_burrowAllowUnsignedRelease=true environment variable).
 val keystorePropertiesFile = rootProject.file("key.properties")
 val keystoreProperties = Properties().apply {
     if (keystorePropertiesFile.exists()) keystorePropertiesFile.inputStream().use { load(it) }
 }
+val allowUnsignedRelease =
+    providers.gradleProperty("burrowAllowUnsignedRelease").orNull == "true"
 
 configure<ApplicationExtension> {
     namespace = "com.paulchukwuemeka.burrow"
@@ -72,12 +77,14 @@ configure<ApplicationExtension> {
 // are unaffected: this runs only for release packaging tasks.
 tasks.matching { it.name.startsWith("packageRelease") }.configureEach {
     doFirst {
-        if (!keystorePropertiesFile.exists()) {
+        if (!keystorePropertiesFile.exists() && !allowUnsignedRelease) {
             throw GradleException(
                 "Release build refused: android/key.properties is missing. Create it with " +
                     "storeFile, storePassword, keyAlias and keyPassword (see README \"Signing\"). " +
                     "Burrow does not fall back to the debug key: a debug-signed APK cannot " +
-                    "update a release-signed install.",
+                    "update a release-signed install. For an unsigned F-Droid build, pass " +
+                    "-PburrowAllowUnsignedRelease=true or set " +
+                    "ORG_GRADLE_PROJECT_burrowAllowUnsignedRelease=true.",
             )
         }
     }

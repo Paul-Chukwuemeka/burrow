@@ -127,10 +127,13 @@ keyPassword=…
 
 - **Back both up.** If the keystore or its password is lost, no future build can update an installed Burrow. Android only accepts updates signed with the same key, so recovery means uninstalling and losing the reader's library.
 - **No debug-key fallback.** Without `key.properties`, a release build fails with an error rather than producing a debug-signed APK. A debug-signed build shares the `applicationId` but not the signature, so it could never update a signed install. Debug builds and `flutter run` are unaffected.
+- **Unsigned source builds.** F-Droid and other source-build environments can pass `-PburrowAllowUnsignedRelease=true` (or set `ORG_GRADLE_PROJECT_burrowAllowUnsignedRelease=true`) to build an unsigned release APK for external signing.
 
-## Continuous integration
+## Continuous integration and releases
 
-The `android-build` GitHub Actions workflow builds split-per-ABI APKs on every push to `main`, on version tags (`v*`), on pull requests, and on manual runs. Each run uploads its APKs as workflow artifacts.
+The `android-build` GitHub Actions workflow builds split-per-ABI APKs on every push to `main`, on pull requests, and on manual runs. Each run uploads its APKs as workflow artifacts.
+
+Pushing a `v*` tag starts the `release` workflow. It validates that the tag matches `pubspec.yaml`, builds signed release APKs, creates a source tarball and `SHA256SUMS`, and publishes them on the GitHub Release page. See [docs/foss-release.md](docs/foss-release.md) for the release steps and the prepared F-Droid metadata and build recipe.
 
 To build signed release APKs in CI, add these repository secrets under **Settings → Secrets and variables → Actions**:
 
@@ -163,5 +166,10 @@ lib/
   theme/        Material 3 tokens, type, shape, and motion
 rust/           EPUB, TXT, and comic engine plus metadata extraction
 android/        Android shell, Rust NDK build, release signing guard
-docs/           design notes, verification, and screenshots
+fastlane/       F-Droid/Play listing text, changelogs, and screenshots
+docs/           design notes, verification, F-Droid recipe, and screenshots
 ```
+
+## License
+
+Burrow is free software licensed under the GNU General Public License v3.0 or later (`GPL-3.0-or-later`). See [LICENSE](LICENSE). The vendored `vendor/lexicor` package keeps its own MIT license. Bundled fonts are distributed under the SIL Open Font License 1.1. See [docs/foss-release.md](docs/foss-release.md) for third-party notices and F-Droid submission notes.

@@ -2,7 +2,7 @@
 name = "rust_lib_burrow"
 version = "0.1.0"
 edition = "2021"
-license = "MIT"
+license = "GPL-3.0-or-later"
 
 [lib]
 # `rlib` is required for the `tests/` integration tests to link the crate.

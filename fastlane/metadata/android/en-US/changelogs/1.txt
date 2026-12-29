@@ -1,0 +1,1 @@
+Initial FOSS release. Offline library for EPUB, PDF, TXT, CBZ, and CBR books; highlights, notes, bookmarks, collections, and reading stats; backup and restore; optional offline dictionary; optional metadata and cover lookup; Material 3 Expressive interface with light, sepia, dark, and OLED themes.
