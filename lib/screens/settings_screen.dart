@@ -606,85 +606,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               setState(() {});
             },
           ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.book_outlined, color: scheme.onSurfaceVariant),
-            title: const Text('Offline dictionary'),
-            subtitle: _dictReady
-                ? Text(
-                    'Downloaded',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  )
-                : _dictDownloading
-                ? Text(
-                    _dictStatus.isNotEmpty
-                        ? _dictStatus
-                        : _dictProgress > 0
-                        ? 'Downloading… ${(_dictProgress * 100).toStringAsFixed(0)}%'
-                        : 'Connecting…',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  )
-                : Text(
-                    'Tap to download (~50 MB)',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-            trailing: _dictDownloading
-                ? SizedBox(
-                    width: 48,
-                    child: Center(
-                      child: SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          value: _dictProgress > 0 ? _dictProgress : null,
-                          color: scheme.primary,
-                        ),
-                      ),
-                    ),
-                  )
-                : _dictReady
-                ? Icon(Icons.check_circle, color: scheme.primary)
-                : _dictError != null
-                ? IconButton(
-                    icon: Icon(Icons.refresh, color: scheme.error),
-                    onPressed: _startDictDownload,
-                  )
-                : Icon(Icons.download, color: scheme.onSurfaceVariant),
-            onTap: _dictDownloading
-                ? null
-                : _dictReady
-                ? null
-                : _startDictDownload,
+          OfflineDictionaryTile(
+            scheme: scheme,
+            ready: _dictReady,
+            downloading: _dictDownloading,
+            progress: _dictProgress,
+            status: _dictStatus,
+            error: _dictError,
+            onDownload: _startDictDownload,
           ),
-          if (_dictDownloading && _dictProgress > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: BurrowLinearProgressIndicator(
-                value: _dictProgress,
-                height: 10,
-                trackColor: scheme.surfaceContainerHighest,
-                color: scheme.primary,
-                semanticsLabel: 'Dictionary download',
-              ),
-            ),
-          if (_dictError != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                _dictError!,
-                style: TextStyle(fontSize: 12, color: scheme.error),
-              ),
-            ),
           if (Features.readAloud) ...[
             const SizedBox(height: 24),
             _sectionHeader('Read aloud'),
@@ -897,6 +827,104 @@ class _ThemeGrid extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Offline dictionary row and its progress display.
+///
+/// One loader at a time: a circular spinner while the download size is unknown,
+/// then the linear bar below the tile once progress is known. The trailing slot
+/// stays empty during determinate progress so the two never overlap.
+@visibleForTesting
+class OfflineDictionaryTile extends StatelessWidget {
+  const OfflineDictionaryTile({
+    required this.scheme,
+    required this.ready,
+    required this.downloading,
+    required this.progress,
+    required this.status,
+    required this.error,
+    required this.onDownload,
+  });
+
+  final ColorScheme scheme;
+  final bool ready;
+  final bool downloading;
+  final double progress;
+  final String status;
+  final String? error;
+  final VoidCallback onDownload;
+
+  bool get _hasProgress => downloading && progress > 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.book_outlined, color: scheme.onSurfaceVariant),
+          title: const Text('Offline dictionary'),
+          subtitle: Text(
+            ready
+                ? 'Downloaded'
+                : downloading
+                ? _hasProgress
+                    ? 'Downloading… ${(progress * 100).toStringAsFixed(0)}%'
+                    : status.isNotEmpty
+                    ? status
+                    : 'Connecting…'
+                : 'Tap to download (~50 MB)',
+            style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+          ),
+          trailing: downloading
+              ? _hasProgress
+                  ? const SizedBox(width: 48)
+                  : SizedBox(
+                      width: 48,
+                      child: Center(
+                        child: SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: scheme.primary,
+                          ),
+                        ),
+                      ),
+                    )
+              : ready
+              ? Icon(Icons.check_circle, color: scheme.primary)
+              : error != null
+              ? IconButton(
+                  icon: Icon(Icons.refresh, color: scheme.error),
+                  onPressed: onDownload,
+                )
+              : Icon(Icons.download, color: scheme.onSurfaceVariant),
+          onTap: downloading || ready ? null : onDownload,
+        ),
+        if (_hasProgress)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: BurrowLinearProgressIndicator(
+              value: progress,
+              height: 10,
+              trackColor: scheme.surfaceContainerHighest,
+              color: scheme.primary,
+              semanticsLabel: 'Dictionary download',
+            ),
+          ),
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              error!,
+              style: TextStyle(fontSize: 12, color: scheme.error),
+            ),
+          ),
+      ],
     );
   }
 }
