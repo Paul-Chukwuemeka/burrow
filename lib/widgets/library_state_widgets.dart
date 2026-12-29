@@ -37,6 +37,11 @@ class BusyState extends StatelessWidget {
   }
 }
 
+/// Compact notice shown when a search or filter hides every book in scope.
+///
+/// Deliberately not a centred empty-library hero: it sits directly under the
+/// control toolbar as a quiet, left-aligned card so the two empty states read
+/// as different situations.
 class NoResults extends StatelessWidget {
   const NoResults({super.key});
 
@@ -44,46 +49,55 @@ class NoResults extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    // Type spec: M3 roles, tightened title tracking, centred copy and
-    // onSurfaceVariant ink so the hint stays readable at every theme setting.
-    return Center(
+    return Align(
+      alignment: Alignment.topCenter,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 84,
-              height: 84,
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.search_off_rounded,
-                size: 38,
-                color: scheme.outline,
-              ),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLow,
+            border: Border.all(color: scheme.outlineVariant),
+            borderRadius: Burrow.r(Burrow.shapeSm),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.filter_alt_off_outlined,
+                  size: 22,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Nothing matches',
+                        textAlign: TextAlign.start,
+                        style: text.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.1,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Try another word or clear the filters.',
+                        textAlign: TextAlign.start,
+                        style: text.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 18),
-            Text(
-              'Nothing matches',
-              textAlign: TextAlign.center,
-              style: text.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.2,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Try another word or clear the filters.',
-              textAlign: TextAlign.center,
-              style: text.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-                height: 1.4,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -91,10 +105,20 @@ class NoResults extends StatelessWidget {
 }
 
 class EmptyState extends StatelessWidget {
-  const EmptyState({super.key, required this.onPickFile, required this.onScan});
+  const EmptyState({
+    super.key,
+    required this.onPickFile,
+    required this.onScan,
+    this.title = 'Your burrow is empty',
+    this.message = 'Import a file or scan your device\nfor EPUB, TXT and PDF books.',
+    this.scanLabel = 'Scan device',
+  });
 
   final VoidCallback onPickFile;
   final VoidCallback onScan;
+  final String title;
+  final String message;
+  final String scanLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -122,17 +146,18 @@ class EmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             Text(
-              'Your burrow is empty',
+              title,
+              textAlign: TextAlign.center,
               style: Theme.of(
                 context,
               ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 10),
             Text(
-              'Import a file or scan your device\nfor EPUB, TXT and PDF books.',
+              message,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).hintColor,
+                color: scheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(height: 30),
@@ -151,7 +176,7 @@ class EmptyState extends StatelessWidget {
               ),
               onPressed: onScan,
               icon: const Icon(Icons.travel_explore_outlined),
-              label: const Text('Scan device'),
+              label: Text(scanLabel),
             ),
           ],
         ),

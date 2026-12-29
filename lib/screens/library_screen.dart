@@ -526,12 +526,28 @@ class _LibraryScreenState extends State<LibraryScreen>
     }
   }
 
-  List<Book> get _visibleBooks {
+  /// Path prefix that scopes the library in folder mode, or null for all books.
+  String? get _folderScope {
     final settings = widget.library.settings;
-    final folderScope =
-        settings.scanMode == ScanMode.folder && settings.scanFolder.isNotEmpty
+    return settings.scanMode == ScanMode.folder &&
+            settings.scanFolder.isNotEmpty
         ? '${settings.scanFolder}/'
         : null;
+  }
+
+  /// Active, present books inside the current scan scope, ignoring search and
+  /// filters. Distinguishes an empty library/folder from zero filter matches.
+  bool get _hasBooksInScope {
+    final scope = _folderScope;
+    return widget.library.sorted.any((b) {
+      if (b.isArchived || widget.library.isMissing(b.id)) return false;
+      return scope == null || b.path.startsWith(scope);
+    });
+  }
+
+  List<Book> get _visibleBooks {
+    final settings = widget.library.settings;
+    final folderScope = _folderScope;
     final missingCount = widget.library.missingActiveIds.length;
     final key =
         '$_formatFilters:$_statusFilter:$_genreFilter:$_seriesFilter:$_query:$_sort:$_descending:${widget.library.activeBooks.length}:${settings.scanMode.index}:$folderScope:$missingCount';
@@ -1915,7 +1931,6 @@ class _LibraryScreenState extends State<LibraryScreen>
       );
     }
 
-    final allBooks = widget.library.activeBooks;
     final books = _visibleBooks;
     // The continue card must respect the same folder scope as the grid.
     // [LibraryService.mostRecent] searches the whole active library, so in
@@ -1936,7 +1951,10 @@ class _LibraryScreenState extends State<LibraryScreen>
                   best == null || b.lastReadAt > best.lastReadAt ? b : best,
             )
         : null;
-    final hasLibrary = allBooks.isNotEmpty;
+    // Empty-library vs empty-filter: a folder with no books in it is an empty
+    // library for this scope, not a failed search or filter. Only show the
+    // "Nothing matches" notice when books exist in scope and a filter hid them.
+    final hasLibrary = _hasBooksInScope;
 
     return DefaultTabController(
       length: 3,
@@ -2056,6 +2074,15 @@ class _LibraryScreenState extends State<LibraryScreen>
                                     : EmptyState(
                                         onPickFile: _pickFile,
                                         onScan: _scanPreferred,
+                                        title: _folderScope == null
+                                            ? 'Your burrow is empty'
+                                            : 'This folder is empty',
+                                        message: _folderScope == null
+                                            ? 'Import a file or scan your device\nfor EPUB, TXT and PDF books.'
+                                            : 'Import a file or scan ${widget.library.settings.scanFolder.split('/').last}\nto fill your burrow.',
+                                        scanLabel: _folderScope == null
+                                            ? 'Scan device'
+                                            : 'Scan folder',
                                       ),
                               ),
                           ],
