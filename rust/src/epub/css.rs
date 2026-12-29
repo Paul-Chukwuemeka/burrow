@@ -274,10 +274,8 @@ impl Stylesheet {
         let mut sheet = Stylesheet::default();
         {
             let rules = StyleSheetParser::new(&mut input, &mut parser);
-            for item in rules {
-                if let Ok(output) = item {
-                    add_rule_output(output, &mut sheet);
-                }
+            for output in rules.flatten() {
+                add_rule_output(output, &mut sheet);
             }
         }
         sheet
@@ -419,10 +417,8 @@ impl<'i> AtRuleParser<'i> for StylesheetParserImpl {
                 let mut items = Vec::new();
                 {
                     let rules = StyleSheetParser::new(input, self);
-                    for item in rules {
-                        if let Ok(output) = item {
-                            items.push(output);
-                        }
+                    for output in rules.flatten() {
+                        items.push(output);
                     }
                 }
                 Ok(RuleOutput::Many(items))
@@ -634,7 +630,7 @@ fn expand_shorthands(declarations: Vec<Declaration>) -> Vec<Declaration> {
                 continue;
             }
         };
-        for (property, value) in longhands.iter().zip([top, right, bottom, left].into_iter()) {
+        for (property, value) in longhands.iter().zip([top, right, bottom, left]) {
             out.push(Declaration {
                 property: (*property).to_string(),
                 value: value.to_string(),

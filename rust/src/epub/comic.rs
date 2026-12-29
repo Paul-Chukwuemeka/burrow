@@ -753,10 +753,7 @@ impl Write for CacheWriter {
         let next_used = self.used.load(Ordering::Relaxed).saturating_add(len);
         if next_used > self.quota {
             self.quota_hit.store(true, Ordering::Relaxed);
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::Other,
-                "comic cache quota exceeded",
-            ));
+            return Err(std::io::Error::other("comic cache quota exceeded"));
         }
         let n = self.file.write(buf)?;
         if n > 0 {
@@ -817,10 +814,9 @@ fn run_solid_extraction(
             }
             let final_path = cache_dir.join(page_file_name(page_index));
             std::fs::rename(&part_path, &final_path).map_err(|e| {
-                rars::Error::from(std::io::Error::new(
-                    std::io::ErrorKind::Other,
-                    format!("cannot publish cached page: {e}"),
-                ))
+                rars::Error::from(std::io::Error::other(format!(
+                    "cannot publish cached page: {e}"
+                )))
             })?;
             if let Ok(mut inner) = state.inner.lock() {
                 inner.ready[page_index] = true;
@@ -835,10 +831,9 @@ fn run_solid_extraction(
             let part_path = cache_dir.join(format!(".page-{page_index:08}.part"));
             let _ = std::fs::remove_file(&part_path);
             let file = File::create(&part_path).map_err(|e| {
-                rars::Error::from(std::io::Error::new(
-                    std::io::ErrorKind::Other,
-                    format!("cannot create cached page: {e}"),
-                ))
+                rars::Error::from(std::io::Error::other(format!(
+                    "cannot create cached page: {e}"
+                )))
             })?;
             let written = Arc::new(AtomicU64::new(0));
             let writer = CacheWriter {

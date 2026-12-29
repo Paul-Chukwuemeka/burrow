@@ -16,7 +16,10 @@
 use rust_lib_burrow::epub::txt::{decode_txt, parse_txt, parse_txt_bytes};
 
 fn fixture(name: &str) -> String {
-    format!("{}/../test/fixtures/epub/{name}", env!("CARGO_MANIFEST_DIR"))
+    format!(
+        "{}/../test/fixtures/epub/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    )
 }
 
 #[test]

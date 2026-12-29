@@ -260,7 +260,7 @@ fn parse_dom(xml: &str) -> Option<El> {
     root
 }
 
-fn attach(stack: &mut Vec<El>, root: &mut Option<El>, el: El) {
+fn attach(stack: &mut [El], root: &mut Option<El>, el: El) {
     match stack.last_mut() {
         Some(parent) => parent.children.push(el),
         None => *root = Some(el),
@@ -269,7 +269,7 @@ fn attach(stack: &mut Vec<El>, root: &mut Option<El>, el: El) {
 
 /// Appends `s` to the parent's trailing `#text` node, or starts a new one, so
 /// text keeps its position relative to sibling elements.
-fn push_text(stack: &mut Vec<El>, s: &str) {
+fn push_text(stack: &mut [El], s: &str) {
     let Some(top) = stack.last_mut() else { return };
     if let Some(last) = top.children.last_mut() {
         if last.name == TEXT_NODE {

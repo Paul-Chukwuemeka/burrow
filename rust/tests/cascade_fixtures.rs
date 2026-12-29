@@ -19,7 +19,10 @@ use rust_lib_burrow::epub::model::{BlockNode, BlockTree};
 use rust_lib_burrow::epub::opf::{read_metadata, read_navigation_from};
 
 fn fixture(name: &str) -> String {
-    format!("{}/../test/fixtures/epub/{name}", env!("CARGO_MANIFEST_DIR"))
+    format!(
+        "{}/../test/fixtures/epub/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    )
 }
 
 fn styled_tree(epub: &str, doc: &str) -> (BlockTree, ComputedStyleTable) {
@@ -74,7 +77,10 @@ fn element_rule_beats_tag_and_inherits_font_family() {
 
     // `.title` (class) on the h1 beats the UA `h1 { font-size: 2em }`.
     let h1 = node_index(&tree, |node| node.attrs.tag == "h1");
-    assert_eq!(table.style_for(h1).unwrap().font_size.as_deref(), Some("24px"));
+    assert_eq!(
+        table.style_for(h1).unwrap().font_size.as_deref(),
+        Some("24px")
+    );
 
     // `.note` (class) beats `p { font-size: 12px }` on the same element; both
     // repeated paragraphs are styled, not just the first.
@@ -170,8 +176,7 @@ fn unstyled_book_has_no_author_declarations() {
     // projection unchanged for unstyled books).
     let archive = EpubArchive::open(&fixture("minimal.epub")).unwrap();
     let navigation = read_navigation_from(&archive).unwrap();
-    let (tree, inline_styles) =
-        parse_xhtml_document_parts(&archive, "Text/ch1.xhtml").unwrap();
+    let (tree, inline_styles) = parse_xhtml_document_parts(&archive, "Text/ch1.xhtml").unwrap();
     let table = resolve_stylesheets(
         &navigation.manifest,
         |key| archive.read_by_key(key),
@@ -179,12 +184,6 @@ fn unstyled_book_has_no_author_declarations() {
         &tree,
     );
     assert!(table.font_faces.is_empty());
-    assert!(tree
-        .nodes
-        .iter()
-        .all(|node| node.style.declared.is_empty()));
-    assert!(table
-        .styles
-        .iter()
-        .all(|style| style.declared.is_empty()));
+    assert!(tree.nodes.iter().all(|node| node.style.declared.is_empty()));
+    assert!(table.styles.iter().all(|style| style.declared.is_empty()));
 }

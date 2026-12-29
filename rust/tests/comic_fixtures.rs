@@ -12,14 +12,15 @@
 //! `cargo test` runs with `rust/` as the working directory, so fixtures are
 //! resolved via `CARGO_MANIFEST_DIR`.
 
-use rust_lib_burrow::epub::comic::{
-    decode_image_dimensions, is_image_entry, parse_cbz,
-};
+use rust_lib_burrow::epub::comic::{decode_image_dimensions, is_image_entry, parse_cbz};
 use std::io::Write;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 fn fixture(name: &str) -> String {
-    format!("{}/../test/fixtures/epub/{name}", env!("CARGO_MANIFEST_DIR"))
+    format!(
+        "{}/../test/fixtures/epub/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    )
 }
 
 static COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -30,10 +31,11 @@ struct TempFile(std::path::PathBuf);
 impl TempFile {
     fn new(suffix: &str) -> Self {
         let id = COUNTER.fetch_add(1, Ordering::SeqCst);
-        Self(
-            std::env::temp_dir()
-                .join(format!("burrow-comic-test-{}-{}{suffix}", std::process::id(), id)),
-        )
+        Self(std::env::temp_dir().join(format!(
+            "burrow-comic-test-{}-{}{suffix}",
+            std::process::id(),
+            id
+        )))
     }
 
     fn path_str(&self) -> &str {
@@ -69,11 +71,7 @@ fn write_zip(entries: &[(&str, &[u8])]) -> TempFile {
 #[test]
 fn mini_cbz_pages_are_natural_sorted_with_dimensions() {
     let parsed = parse_cbz(&fixture("mini.cbz")).unwrap();
-    let names: Vec<&str> = parsed
-        .pages
-        .iter()
-        .map(|p| p.entry_name.as_str())
-        .collect();
+    let names: Vec<&str> = parsed.pages.iter().map(|p| p.entry_name.as_str()).collect();
     // Archive order is page10, notes.txt, page2, page1: only a natural sort
     // yields page1 < page2 < page10 (Review Focus #3).
     assert_eq!(names, vec!["page1.png", "page2.png", "page10.png"]);

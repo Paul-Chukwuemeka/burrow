@@ -599,10 +599,8 @@ fn handle(out: &mut Opf, frame: &Frame) {
                 out.spine.push(idref.to_string());
             }
         }
-        "spine" => {
-            if out.toc_id.is_none() {
-                out.toc_id = get(&frame.attrs, "toc").map(str::to_string);
-            }
+        "spine" if out.toc_id.is_none() => {
+            out.toc_id = get(&frame.attrs, "toc").map(str::to_string);
         }
         _ => {}
     }
@@ -664,7 +662,7 @@ fn is_isbn13(v: &str) -> bool {
             }
         })
         .sum();
-    sum % 10 == 0
+    sum.is_multiple_of(10)
 }
 
 /// Calibre's `calibre:series` / `calibre:series_index` metas (matched
@@ -708,10 +706,8 @@ fn pick_series(metas: &[Meta]) -> (Option<String>, Option<f64>) {
                     return (Some(t.to_string()), index);
                 }
             }
-            Some(p) if p.eq_ignore_ascii_case("group-position") => {
-                if index.is_none() {
-                    index = m.text.trim().parse().ok();
-                }
+            Some(p) if p.eq_ignore_ascii_case("group-position") && index.is_none() => {
+                index = m.text.trim().parse().ok();
             }
             _ => {}
         }
@@ -757,7 +753,7 @@ fn pick_series(metas: &[Meta]) -> (Option<String>, Option<f64>) {
             series_candidate = Some(m);
         }
     }
-    if let Some(pick) = series_candidate.or_else(|| {
+    if let Some(pick) = series_candidate.or({
         if collection_count == 1 {
             any_collection
         } else {
@@ -786,7 +782,7 @@ fn collection_index(metas: &[Meta], fallback: Option<f64>, series: &Meta) -> Opt
             })
             .unwrap_or(false);
         if m.property.as_deref() == Some("group-position") && matches_refine {
-            if let Some(v) = m.text.trim().parse().ok() {
+            if let Ok(v) = m.text.trim().parse() {
                 return Some(v);
             }
         }
@@ -796,7 +792,7 @@ fn collection_index(metas: &[Meta], fallback: Option<f64>, series: &Meta) -> Opt
             && m.refines.is_none()
             && !m.text.trim().is_empty()
         {
-            if let Some(v) = m.text.trim().parse().ok() {
+            if let Ok(v) = m.text.trim().parse() {
                 return Some(v);
             }
         }

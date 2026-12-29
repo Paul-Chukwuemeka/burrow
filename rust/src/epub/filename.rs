@@ -165,7 +165,7 @@ pub fn parse_comic_series(path: &str) -> (Option<String>, Option<f64>) {
 fn strip_trailing_tags(s: &str) -> String {
     let mut result = s.to_string();
     loop {
-        let next = trim_dart(&trailing_tag_re().replacen(&result, 1, "").into_owned()).to_string();
+        let next = trim_dart(&trailing_tag_re().replacen(&result, 1, "")).to_string();
         if next == result {
             break;
         }

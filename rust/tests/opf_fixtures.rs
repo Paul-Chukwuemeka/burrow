@@ -8,7 +8,10 @@ use rust_lib_burrow::epub::container::{container_rootfile, open};
 use rust_lib_burrow::epub::opf::read_metadata;
 
 fn fixture(name: &str) -> String {
-    format!("{}/../test/fixtures/epub/{name}", env!("CARGO_MANIFEST_DIR"))
+    format!(
+        "{}/../test/fixtures/epub/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    )
 }
 
 #[test]
@@ -45,7 +48,9 @@ fn extracts_all_dublin_core_fields() {
 #[test]
 fn extracts_cover_bytes() {
     let m = read_metadata(&fixture("minimal.epub")).unwrap();
-    let cover = m.cover_bytes.expect("cover should resolve via meta name=cover");
+    let cover = m
+        .cover_bytes
+        .expect("cover should resolve via meta name=cover");
     assert_eq!(&cover[..8], b"\x89PNG\r\n\x1a\n");
 }
 

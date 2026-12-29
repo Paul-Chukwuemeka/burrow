@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use rust_lib_burrow::epub::block::{parse_xhtml_bytes_parts_with_links};
+use rust_lib_burrow::epub::block::parse_xhtml_bytes_parts_with_links;
 use rust_lib_burrow::epub::cascade::{resolve_stylesheets_ordered, ComputedStyleTable};
 use rust_lib_burrow::epub::dom::StyleEvent;
 use rust_lib_burrow::epub::model::BlockTree;
@@ -20,11 +20,7 @@ fn apply(
         .iter()
         .map(|(key, css)| (key.trim_matches('/').to_ascii_lowercase(), *css))
         .collect();
-    let read = |key: &str| {
-        sheet_map
-            .get(key)
-            .map(|css| css.as_bytes().to_vec())
-    };
+    let read = |key: &str| sheet_map.get(key).map(|css| css.as_bytes().to_vec());
     let table = resolve_stylesheets_ordered(manifest, read, &events, "oebps/ch1.xhtml", &tree);
     (tree, table)
 }
@@ -50,14 +46,20 @@ const LINK_TWO_REVERSED: &str = r#"<html><head>
 
 #[test]
 fn linked_sheets_apply_in_document_order() {
-    let sheets = [("oebps/a.css", "p { color: red; }"), ("oebps/b.css", "p { color: blue; }")];
+    let sheets = [
+        ("oebps/a.css", "p { color: red; }"),
+        ("oebps/b.css", "p { color: blue; }"),
+    ];
     let (tree, table) = apply(LINK_TWO, &HashMap::new(), &sheets);
     assert_eq!(p_color(&tree, &table).as_deref(), Some("blue"));
 }
 
 #[test]
 fn linked_sheets_apply_in_document_order_reversed() {
-    let sheets = [("oebps/a.css", "p { color: red; }"), ("oebps/b.css", "p { color: blue; }")];
+    let sheets = [
+        ("oebps/a.css", "p { color: red; }"),
+        ("oebps/b.css", "p { color: blue; }"),
+    ];
     let (tree, table) = apply(LINK_TWO_REVERSED, &HashMap::new(), &sheets);
     assert_eq!(p_color(&tree, &table).as_deref(), Some("red"));
 }
@@ -70,7 +72,10 @@ fn unlinked_manifest_css_is_not_applied() {
     let mut manifest = HashMap::new();
     manifest.insert("a".to_string(), "oebps/a.css".to_string());
     manifest.insert("z".to_string(), "oebps/z.css".to_string());
-    let sheets = [("oebps/a.css", "p { color: red; }"), ("oebps/z.css", "p { color: green; }")];
+    let sheets = [
+        ("oebps/a.css", "p { color: red; }"),
+        ("oebps/z.css", "p { color: green; }"),
+    ];
     let (tree, table) = apply(html, &manifest, &sheets);
     assert_eq!(p_color(&tree, &table).as_deref(), Some("red"));
 }
@@ -262,7 +267,8 @@ fn chapter_scoped_cascade_through_the_full_path() {
         ("OEBPS/style2.css", b".x { color: blue; }"),
     ];
     let path = write_epub(&entries);
-    let archive = rust_lib_burrow::epub::container::EpubArchive::open(path.to_str().unwrap()).unwrap();
+    let archive =
+        rust_lib_burrow::epub::container::EpubArchive::open(path.to_str().unwrap()).unwrap();
     let navigation = rust_lib_burrow::epub::opf::read_navigation_from(&archive).unwrap();
     let p_color = |key: &str| {
         let tree = rust_lib_burrow::epub::cascade::parse_styled_document(

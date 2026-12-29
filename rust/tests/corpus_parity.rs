@@ -50,7 +50,10 @@ fn corpus() -> Vec<&'static str> {
 }
 
 fn fixture(name: &str) -> String {
-    format!("{}/../test/fixtures/epub/{name}", env!("CARGO_MANIFEST_DIR"))
+    format!(
+        "{}/../test/fixtures/epub/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    )
 }
 
 fn utf16_len(s: &str) -> u32 {

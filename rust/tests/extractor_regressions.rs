@@ -43,11 +43,9 @@ fn body_of(tree: &BlockTree) -> String {
 #[test]
 fn windows_1252_declaration_is_honoured() {
     // "Café — “quote”" in windows-1252.
-    let mut bytes =
-        br#"<?xml version="1.0" encoding="windows-1252"?><html><body><p>"#.to_vec();
+    let mut bytes = br#"<?xml version="1.0" encoding="windows-1252"?><html><body><p>"#.to_vec();
     bytes.extend_from_slice(&[
-        b'C', b'a', b'f', 0xE9, b' ', 0x97, b' ', 0x93, b'q', b'u', b'o', b't', b'e',
-        0x94,
+        b'C', b'a', b'f', 0xE9, b' ', 0x97, b' ', 0x93, b'q', b'u', b'o', b't', b'e', 0x94,
     ]);
     bytes.extend_from_slice(b"</p></body></html>");
     let tree = parse_xhtml_bytes(&bytes);
@@ -56,8 +54,7 @@ fn windows_1252_declaration_is_honoured() {
 
 #[test]
 fn utf16_without_bom_is_decoded() {
-    let text =
-        "<?xml version=\"1.0\" encoding=\"utf-16\"?><html><body><p>Hello</p></body></html>";
+    let text = "<?xml version=\"1.0\" encoding=\"utf-16\"?><html><body><p>Hello</p></body></html>";
     let mut bytes = Vec::new();
     for unit in text.encode_utf16() {
         bytes.extend_from_slice(&unit.to_le_bytes());
@@ -85,7 +82,10 @@ fn white_space_pre_preserves_newlines() {
 
 #[test]
 fn cdata_text_is_preserved() {
-    assert_eq!(project("<body><p>a<![CDATA[b<c]]>d</p></body>").body, "ab<cd");
+    assert_eq!(
+        project("<body><p>a<![CDATA[b<c]]>d</p></body>").body,
+        "ab<cd"
+    );
 }
 
 #[test]
@@ -125,8 +125,8 @@ fn table_cells_do_not_merge() {
 
 #[test]
 fn definition_list_entries_do_not_merge() {
-    let body = project("<body><dl><dt>Term</dt><dd>Def</dd><dt>Term2</dt><dd>Def2</dd></dl></body>")
-        .body;
+    let body =
+        project("<body><dl><dt>Term</dt><dd>Def</dd><dt>Term2</dt><dd>Def2</dd></dl></body>").body;
     assert_eq!(body, "Term\nDef\nTerm2\nDef2");
 }
 
@@ -143,8 +143,7 @@ fn figure_captions_do_not_merge() {
 #[test]
 fn ruby_annotation_text_is_excluded() {
     assert_eq!(
-        project("<body><p><ruby>漢<rp>(</rp><rt>kan</rt><rp>)</rp></ruby></p></body>")
-            .body,
+        project("<body><p><ruby>漢<rp>(</rp><rt>kan</rt><rp>)</rp></ruby></p></body>").body,
         "漢"
     );
 }

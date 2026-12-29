@@ -9,7 +9,10 @@ use rust_lib_burrow::api::epub::{chapter_count, chapter_titles, open_epub};
 use rust_lib_burrow::epub::model::TocEntryDto;
 
 fn fixture(name: &str) -> String {
-    format!("{}/../test/fixtures/epub/{name}", env!("CARGO_MANIFEST_DIR"))
+    format!(
+        "{}/../test/fixtures/epub/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    )
 }
 
 fn titles(name: &str) -> Vec<String> {

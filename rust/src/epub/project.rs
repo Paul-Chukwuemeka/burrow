@@ -731,15 +731,17 @@ where
                 // the collapse folded in there, so the tap range starts at the
                 // first linked character. Empty anchors (image-only or pure
                 // whitespace) produce nothing.
-                if tag == "a" && node.href.is_some() {
-                    let bytes = self.body.as_bytes();
-                    let mut first_text = start;
-                    while first_text < bytes.len() && matches!(bytes[first_text], b' ' | b'\n') {
-                        first_text += 1;
-                    }
-                    if first_text < bytes.len() {
-                        self.links
-                            .push((first_text, self.body.len(), node.href.unwrap()));
+                if tag == "a" {
+                    if let Some(href) = node.href {
+                        let bytes = self.body.as_bytes();
+                        let mut first_text = start;
+                        while first_text < bytes.len() && matches!(bytes[first_text], b' ' | b'\n')
+                        {
+                            first_text += 1;
+                        }
+                        if first_text < bytes.len() {
+                            self.links.push((first_text, self.body.len(), href));
+                        }
                     }
                 }
             }
@@ -2624,7 +2626,7 @@ mod tests {
 
     /// UTF-16 offset of `needle` inside `body` (asserting it exists at all).
     fn at(body: &str, needle: &str) -> u32 {
-        utf16_slice(&body, 0, usize::MAX);
+        utf16_slice(body, 0, usize::MAX);
         let idx = body.find(needle).expect(needle);
         units::byte_to_utf16(body, idx)
     }
