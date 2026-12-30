@@ -127,8 +127,8 @@ class _PlaceholderCover extends StatelessWidget {
         // of height. Hero flights, collapsing panels, and tiny thumbnails can
         // hand this cover a near-zero box; draw only the gradient and texture
         // there so the Column never overflows.
-        final showContents = constraints.maxHeight >= 42 &&
-            constraints.maxWidth >= 20;
+        final showContents =
+            constraints.maxHeight >= 42 && constraints.maxWidth >= 20;
 
         return MediaQuery.withNoTextScaling(
           // The placeholder is cover artwork drawn at a fixed aspect ratio. Its
@@ -285,8 +285,7 @@ class _FittedTitle extends StatelessWidget {
     // The author line sits under the title when the box is tall enough, and
     // it takes real height. Checking the title alone let the pair overflow
     // the cover bottom by a few pixels on small fan-sized covers.
-    final authorExtent =
-        author.isNotEmpty && constraints.maxHeight > 40
+    final authorExtent = author.isNotEmpty && constraints.maxHeight > 40
         ? fontSize * 0.58 + 4
         : 0.0;
     final fits =
