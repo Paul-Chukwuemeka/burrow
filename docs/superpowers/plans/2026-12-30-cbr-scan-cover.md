@@ -41,9 +41,10 @@
 - Keep cover downscaling in Dart through `EpubDtoMapper`; Rust returns raw first-page bytes when a scan cover is available.
 - Keep natural-sort order identical to `parse_cbr` and CBZ metadata: index 0 is the first image entry after natural sorting, not the first archive entry.
 - Preserve transient CBR metadata open/read failures as retryable. Only permanent archive conditions become `FormatException` in metadata extraction.
-- Test commit policy: new Dart checks go in the allowed tracked location `tool/cbr_scan_cover_checks.dart`, outside `test/` and not ending in `_test.dart`. The repository owner review explicitly requires resolving the obsolete assertion in the existing `test/epub_engine/non_epub_metadata_test.dart`; this plan records a narrow exception to update and commit that one existing file only. Do not stage any other `test/` file or `_test.dart` file.
+- Test commit policy: new Dart checks go in the allowed tracked location `tool/cbr_scan_cover_checks.dart`, outside `test/` and not ending in `_test.dart`. The repository owner explicitly approved a narrow exception on 2026-12-30, limited to updating and committing `test/epub_engine/non_epub_metadata_test.dart` so its obsolete CBR cover assertions stay correct. Do not stage any other `test/` file or `_test.dart` file.
+- Commit audit: record `BASE=$(git rev-parse HEAD)` before Task 1. Before every task commit, inspect `git diff --cached --name-status` and confirm it matches the exact file list for that task. After all tasks, inspect `git log --oneline "$BASE"..HEAD` and `git diff --name-status "$BASE"..HEAD` so committed files, not just working-tree status, are verified.
 - Host library freshness: every Dart verification command in this plan builds `rust/target/release` explicitly with `cargo build --manifest-path rust/Cargo.toml --release` before `flutter test`. The checks file calls `TestWidgetsFlutterBinding.ensureInitialized()`, sets `blockLibraryForOnboardingTest = false`, and awaits `RustLib.init()` before running checks.
-- Automated durability: add the new tracked checks and the updated metadata test to GitHub Actions in `.github/workflows/rust.yml` on relevant pushes/PRs, and to the release verification job in `.github/workflows/release.yml`. Update README useful checks to include the explicit host build and the tool checks file.
+- Automated durability: add the new tracked checks and the updated metadata test to a new GitHub Actions workflow `.github/workflows/cbr-checks.yml` that runs on all pull requests and pushes to `main` with no path filters, so changes to `EpubDtoMapper`, cover preparation, or any other dependency cannot skip it. Also update the release verification job in `.github/workflows/release.yml`. Update README useful checks to include the explicit host build and the tool checks file.
 - Fixture generation must use the explicit manifest path from the repository root. Add a separate generator for the new fixture and do not modify or regenerate `test/fixtures/epub/mini.cbr`.
 - Solidity and permission checks run on Unix. Skip the permission-denied assertion when the check process can still read a `000` file, such as when running as root.
 
@@ -64,6 +65,8 @@
 
 ### Task 1: Add metadata-only CBR open mapping, bounded scan cover reads, and independent fixture generation
 
+Before editing, record the current commit for the final audit: `BASE=$(git rev-parse HEAD)`.
+
 **Files:**
 - Modify: `rust/src/epub/comic.rs` (`CbrPageSource`, new metadata-only open wrapper, `read_cover_for_scan`, bounded solid read helper, scan-budget outcome helper, new constant, `extract_metadata_cbr`, doc comments, inline Rust unit tests)
 - Modify: `rust/src/api/epub.rs:227-234` (FFI doc comment)
@@ -78,7 +81,7 @@
 - Produces: `pub fn read_cover_for_scan(&self, max_solid_predecessor_bytes: u64) -> Result<Option<Vec<u8>>, String>`.
   - Non-solid archive: returns `Ok(Some(page_0_bytes))` through `read_page(0)`.
   - Solid archive: sums `unpacked_size` for non-directory, non-redirection members whose archive index is less than page 0's `member_index`. If that sum exceeds `max_solid_predecessor_bytes`, returns `Ok(None)` without decoding. Otherwise reads page 0 with `with_max_total_output_bytes(predecessor_sum + page_0.unpacked_size)` through `read_solid_cover_with_total_limit`.
-- Produces: private `read_solid_cover_with_total_limit(&self, page: &PageEntry, total_output_limit: u64) -> Result<Option<Vec<u8>>, String>` which takes the same `read_lock` as `read_page`, calls `archive.read_member_at_with_options(page.member_index, options)`, and passes the `Result<Option<Vec<u8>>, rars::Error>` to `scan_cover_read_outcome`.
+- Produces: private `read_solid_cover_with_total_limit(&self, page: &CbrPageEntry, total_output_limit: u64) -> Result<Option<Vec<u8>>, String>` which takes the same `read_lock` as `read_page`, calls `archive.read_member_at_with_options(page.member_index, options)`, and passes the `Result<Option<Vec<u8>>, rars::Error>` to `scan_cover_read_outcome`.
 - Produces: `fn scan_cover_read_outcome(result: Result<Option<Vec<u8>>, rars::Error>, context: &str) -> Result<Option<Vec<u8>>, String>`:
   - `Ok(Some(bytes)) => Ok(Some(bytes))`.
   - `Ok(None) => Err(format!("INVALID_ARCHIVE: {context}: entry not found"))`.
@@ -323,6 +326,8 @@ Run: `cargo fmt --manifest-path rust/Cargo.toml`
 git add rust/src/epub/comic.rs rust/src/api/epub.rs \
   rust/examples/build_cbr_over_bound_fixture.rs \
   rust/tests/comic_fixtures.rs rust/tests/fixtures/cbr_over_bound_solid.cbr
+git diff --cached --name-status
+# Expected exactly the five files above; nothing under test/ or frb_generated.
 git commit -m "feat(comic): bound CBR scan cover reads"
 ```
 
@@ -374,7 +379,7 @@ test('Rust CBR metadata carries the first page as cover', () async {
 });
 ```
 
-This is the only existing `test/` file authorized for update and commit by this plan, per the owner review requirement.
+This is the only existing `test/` file authorized for update and commit by the owner's explicit narrow exception granted on 2026-12-30.
 
 - [ ] **Step 2: Write the tracked Dart checks in `tool/cbr_scan_cover_checks.dart`**
 
@@ -479,6 +484,8 @@ Expected: No issues.
 git add lib/services/epub/rust_epub_engine.dart lib/services/library_service.dart \
   test/epub_engine/non_epub_metadata_test.dart \
   tool/cbr_scan_cover_checks.dart
+git diff --cached --name-status
+# Expected exactly the four files above, including only the approved _test.dart file.
 git commit -m "fix(metadata): classify CBR scan cover failures"
 ```
 
@@ -488,7 +495,7 @@ git commit -m "fix(metadata): classify CBR scan cover failures"
 
 **Files:**
 - Modify: `tool/cbr_scan_cover_checks.dart` (add the end-to-end fallback check)
-- Modify: `.github/workflows/rust.yml` (setup Flutter/Rust and run tracked Dart checks on relevant changes)
+- Add: `.github/workflows/cbr-checks.yml` (run the CBR metadata test and tracked checks on all PRs and pushes to `main`, with no path filters)
 - Modify: `.github/workflows/release.yml` (build host Rust release library and run tracked Dart checks)
 - Modify: `README.md` (document host build and tracked checks command)
 
@@ -540,13 +547,15 @@ The 30 second timeout allows solid extraction of the over-bound predecessor on s
 
 - [ ] **Step 2: Wire the checks into GitHub Actions and README**
 
-In `.github/workflows/rust.yml`, extend the `push.paths` and `pull_request.paths` filters to include the Dart/Rust files and fixtures this change touches: `lib/services/epub/rust_epub_engine.dart`, `lib/services/library_service.dart`, `lib/controllers/comic_controller.dart`, `tool/cbr_scan_cover_checks.dart`, `test/epub_engine/non_epub_metadata_test.dart`, `test/fixtures/epub/**`, `rust/tests/fixtures/**`, and `pubspec.yaml` (keep existing paths). Add a separate `dart-cbr-checks` job that checks out the repo, sets up Flutter `3.47.7` with `subosito/flutter-action@v2` and stable Rust with `dtolnay/rust-toolchain@stable`, then runs:
+Create `.github/workflows/cbr-checks.yml` with `push` on `main` and `pull_request` triggers and no path filters, so changes to `EpubDtoMapper`, cover preparation, or any other dependency always run the checks. Use a single Ubuntu job that checks out the repo, sets up Flutter `3.47.7` with `subosito/flutter-action@v2` and stable Rust with `dtolnay/rust-toolchain@stable`, then runs:
 
 ```sh
 flutter pub get
 cargo build --manifest-path rust/Cargo.toml --release
 flutter test test/epub_engine/non_epub_metadata_test.dart tool/cbr_scan_cover_checks.dart
 ```
+
+Do not narrow this workflow with path filters. Keep `.github/workflows/rust.yml` unchanged unless a separate Rust-engine path update is needed.
 
 In `.github/workflows/release.yml`'s `verify` job, build the host library before Dart tests:
 
@@ -588,8 +597,10 @@ Check the workflow YAML syntax with the repository's available YAML parser or by
 - [ ] **Step 4: Commit the end-to-end check and automated CI wiring**
 
 ```bash
-git add tool/cbr_scan_cover_checks.dart .github/workflows/rust.yml \
+git add tool/cbr_scan_cover_checks.dart .github/workflows/cbr-checks.yml \
   .github/workflows/release.yml README.md
+git diff --cached --name-status
+# Expected exactly the four files above.
 git commit -m "test(comic): backfill deferred solid CBR covers on open"
 ```
 
@@ -633,8 +644,33 @@ Run: `flutter analyze lib/services/epub/rust_epub_engine.dart lib/services/libra
 
 Expected: No issues.
 
-- [ ] Confirm workflow wiring and staging policy:
+- [ ] Confirm workflow wiring, committed files, and staging policy:
 
 Run: `git status --short`
 
-Expected: Only intended production files, `rust/tests/` files, `tool/cbr_scan_cover_checks.dart`, `.github/workflows/rust.yml`, `.github/workflows/release.yml`, `README.md`, and the one explicitly authorized `test/epub_engine/non_epub_metadata_test.dart` are modified. No other `test/` files, no `_test.dart` files, and no `frb_generated` diff.
+Expected: no task files remain modified or untracked; only the pre-existing untracked `.freebuff/` may remain.
+
+Run: `git log --oneline "$BASE"..HEAD`
+
+Expected: exactly the three implementation commits from Tasks 1, 2, and 3.
+
+Run: `git diff --name-status "$BASE"..HEAD`
+
+Expected exactly these paths:
+
+```text
+M  README.md
+A  .github/workflows/cbr-checks.yml
+M  .github/workflows/release.yml
+M  lib/services/epub/rust_epub_engine.dart
+M  lib/services/library_service.dart
+M  rust/src/api/epub.rs
+M  rust/src/epub/comic.rs
+A  rust/examples/build_cbr_over_bound_fixture.rs
+A  rust/tests/fixtures/cbr_over_bound_solid.cbr
+M  rust/tests/comic_fixtures.rs
+M  test/epub_engine/non_epub_metadata_test.dart
+A  tool/cbr_scan_cover_checks.dart
+```
+
+Expected: the diff contains no `frb_generated` files, no `test/` file other than the explicitly approved `test/epub_engine/non_epub_metadata_test.dart`, and no other `_test.dart` files. If any extra path appears, stop and correct the commit history before finishing.
