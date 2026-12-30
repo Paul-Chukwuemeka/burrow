@@ -387,18 +387,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           final body = Padding(
             padding: EdgeInsets.fromLTRB(bodyInset, 20, bodyInset, 12),
             child: Column(
+              mainAxisSize: needsScroll ? MainAxisSize.min : MainAxisSize.max,
+              mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                title,
-                if (needsScroll) ...[
-                  const SizedBox(height: 24),
-                  art,
-                ] else ...[
-                  const Spacer(flex: 3),
-                  art,
-                  const Spacer(flex: 2),
-                ],
-              ],
+              children: [title, const SizedBox(height: 24), art],
             ),
           );
           return SingleChildScrollView(
@@ -420,14 +412,15 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     final viewportHeight = MediaQuery.sizeOf(context).height;
     if (i == 0 || viewportHeight < 560) return const SizedBox.shrink();
     final compact = viewportHeight < 700;
-    final ringSize = compact ? 120.0 : 168.0;
+    final ringSize = compact ? 144.0 : 202.0;
     return buildStage(
       context,
       progress: _stepProgress(i),
       active: false,
+      isFinal: i == 3,
       showCompletion: i == 3 && _ctrl.scanStatus == ScanStatus.done,
       ringSize: ringSize,
-      strokeWidth: compact ? 12 : 16,
+      strokeWidth: onboardingRingStrokeWidth,
       stepValue: '$i / 3',
       stepLabel: _stepLabel(i),
     );
@@ -619,7 +612,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       scanStatus: _ctrl.scanStatus,
       permissionDenied: false,
       onOpenSettings: _openSettings,
-      recentBooks: added.length <= 3 ? added : added.sublist(added.length - 3),
+      recentBooks: added.length <= 3 ? added : added.sublist(0, 3),
       addedCount: _ctrl.added,
       libraryCount: _lib.books.length,
     );
@@ -658,9 +651,12 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   /// pill; step pages tighten it into round back and forward arrow buttons.
   Widget _controls(BuildContext context) {
     final primary = _primaryAction();
+    final isFinal = _ctrl.currentPageIndex == 3;
     return _BottomControls(
       isWelcome: _ctrl.isFirstPage,
-      primaryLabel: primary.label,
+      isFinal: isFinal,
+      canGoBack: _ctrl.currentPageIndex > 1,
+      primaryLabel: isFinal ? 'Open library' : primary.label,
       onPrimary: primary.onTap,
       onBack: _ctrl.goBack,
     );
@@ -946,12 +942,16 @@ class _PressPillState extends State<_PressPill> {
 class _BottomControls extends StatefulWidget {
   const _BottomControls({
     required this.isWelcome,
+    required this.isFinal,
+    required this.canGoBack,
     required this.primaryLabel,
     required this.onPrimary,
     required this.onBack,
   });
 
   final bool isWelcome;
+  final bool isFinal;
+  final bool canGoBack;
   final String primaryLabel;
   final VoidCallback? onPrimary;
   final VoidCallback onBack;
@@ -1001,6 +1001,7 @@ class _BottomControlsState extends State<_BottomControls>
   @override
   Widget build(BuildContext context) {
     final palette = OnboardingPalette.of(context);
+    final scheme = Theme.of(context).colorScheme;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     return AnimatedBuilder(
       animation: _morph,
@@ -1028,124 +1029,197 @@ class _BottomControlsState extends State<_BottomControls>
                   constraints: const BoxConstraints(maxWidth: 560),
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      const diameter = 56.0;
-                      final pillWidth = _lerp(
-                        constraints.maxWidth,
-                        diameter,
-                        t,
-                      );
-                      final enabled = widget.onPrimary != null;
-                      final pillColor = enabled
-                          ? palette.filledCta
-                          : Color.lerp(
-                              palette.filledCta,
-                              palette.disabledCta,
-                              t,
-                            )!;
-                      final pillInk = enabled
-                          ? palette.filledCtaInk
-                          : Color.lerp(
-                              palette.filledCtaInk,
-                              palette.disabledCtaInk,
-                              t,
-                            )!;
-                      final forward = _PressPill(
-                        onTap: widget.onPrimary,
-                        color: pillColor,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            if (labelFactor > 0)
-                              ClipRect(
-                                child: Align(
-                                  widthFactor: labelFactor,
-                                  child: Opacity(
-                                    opacity: labelFactor,
-                                    child: Text(
-                                      'Get started',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: pillInk,
-                                        fontSize: 16,
-                                        height: 1.2,
-                                        fontWeight: FontWeight.w700,
+                      return TweenAnimationBuilder<double>(
+                        tween: Tween<double>(
+                          begin: 0,
+                          end: widget.isFinal ? 1 : 0,
+                        ),
+                        duration: motionDuration(
+                          context,
+                          const Duration(milliseconds: 240),
+                        ),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, finalT, _) {
+                          const diameter = 56.0;
+                          final finalWidth = constraints.maxWidth < 196.0
+                              ? constraints.maxWidth
+                              : 196.0;
+                          final basePillWidth = _lerp(
+                            constraints.maxWidth,
+                            diameter,
+                            t,
+                          );
+                          final pillWidth = _lerp(
+                            basePillWidth,
+                            finalWidth,
+                            finalT,
+                          );
+                          final enabled = widget.onPrimary != null;
+                          final baseColor = enabled
+                              ? palette.filledCta
+                              : Color.lerp(
+                                  palette.filledCta,
+                                  palette.disabledCta,
+                                  t,
+                                )!;
+                          final baseInk = enabled
+                              ? palette.filledCtaInk
+                              : Color.lerp(
+                                  palette.filledCtaInk,
+                                  palette.disabledCtaInk,
+                                  t,
+                                )!;
+                          final pillColor = Color.lerp(
+                            baseColor,
+                            scheme.primaryContainer,
+                            finalT,
+                          )!;
+                          final pillInk = Color.lerp(
+                            baseInk,
+                            scheme.onPrimaryContainer,
+                            finalT,
+                          )!;
+                          final welcomeLabel = widget.isFinal
+                              ? 0.0
+                              : labelFactor * (1 - finalT);
+                          final finalLabel = finalT;
+                          final gapFactor = welcomeLabel > finalLabel
+                              ? welcomeLabel
+                              : finalLabel;
+                          final forward = _PressPill(
+                            onTap: widget.onPrimary,
+                            color: pillColor,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                if (welcomeLabel > 0.001)
+                                  ClipRect(
+                                    child: Align(
+                                      widthFactor: welcomeLabel,
+                                      child: Opacity(
+                                        opacity: welcomeLabel,
+                                        child: Text(
+                                          'Get started',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: pillInk,
+                                            fontSize: 16,
+                                            height: 1.2,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
+                                if (finalLabel > 0.001)
+                                  ClipRect(
+                                    child: Align(
+                                      widthFactor: finalLabel,
+                                      child: Opacity(
+                                        opacity: finalLabel,
+                                        child: Text(
+                                          'Open library',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: pillInk,
+                                            fontSize: 16,
+                                            height: 1.2,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                if (gapFactor > 0.001)
+                                  SizedBox(width: 8 * gapFactor),
+                                Icon(
+                                  Icons.arrow_forward_rounded,
+                                  color: pillInk,
+                                  size: 20,
                                 ),
-                              ),
-                            if (labelFactor > 0)
-                              SizedBox(width: 8 * labelFactor),
-                            Icon(
-                              Icons.arrow_forward_rounded,
-                              color: pillInk,
-                              size: 20,
+                              ],
                             ),
-                          ],
-                        ),
-                      );
-                      return SizedBox(
-                        height: diameter,
-                        child: Stack(
-                          children: [
-                            if (t > 0.001)
-                              Positioned(
-                                key: const ValueKey<String>('onboarding-back'),
-                                left: 0,
-                                top: 0,
-                                width: diameter,
-                                height: diameter,
-                                child: IgnorePointer(
-                                  ignoring: t < 0.5,
-                                  child: Opacity(
-                                    opacity: backOpacity,
-                                    child: Transform.scale(
-                                      scale: _lerp(0.85, 1, backOpacity),
-                                      child: Semantics(
-                                        button: true,
-                                        label: 'Back',
-                                        child: Tooltip(
-                                          message: 'Back',
-                                          excludeFromSemantics: true,
-                                          child: _PressPill(
-                                            onTap: widget.onBack,
-                                            color: palette.filledCta,
-                                            child: Icon(
-                                              Icons.arrow_back_rounded,
-                                              color: palette.filledCtaInk,
-                                              size: 22,
+                          );
+                          return SizedBox(
+                            height: diameter,
+                            child: Stack(
+                              children: [
+                                if (t > 0.001)
+                                  Positioned(
+                                    key: const ValueKey<String>(
+                                      'onboarding-back',
+                                    ),
+                                    left: 0,
+                                    top: 0,
+                                    width: diameter,
+                                    height: diameter,
+                                    child: IgnorePointer(
+                                      ignoring: t < 0.5 || !widget.canGoBack,
+                                      child: ExcludeSemantics(
+                                        excluding: !widget.canGoBack,
+                                        child: Opacity(
+                                          opacity: widget.canGoBack
+                                              ? backOpacity
+                                              : 0,
+                                          child: Transform.scale(
+                                            scale: _lerp(
+                                              0.85,
+                                              1,
+                                              widget.canGoBack
+                                                  ? backOpacity
+                                                  : 0,
+                                            ),
+                                            child: Semantics(
+                                              button: true,
+                                              label: 'Back',
+                                              child: Tooltip(
+                                                message: 'Back',
+                                                excludeFromSemantics: true,
+                                                child: _PressPill(
+                                                  onTap: widget.onBack,
+                                                  color: palette.filledCta,
+                                                  child: Icon(
+                                                    Icons.arrow_back_rounded,
+                                                    color: palette.filledCtaInk,
+                                                    size: 22,
+                                                  ),
+                                                ),
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              ),
-                            Positioned(
-                              key: const ValueKey<String>('onboarding-forward'),
-                              right: 0,
-                              top: 0,
-                              width: pillWidth,
-                              height: diameter,
-                              child: IgnorePointer(
-                                ignoring: _morph.isAnimating || !enabled,
-                                child: Semantics(
-                                  button: true,
-                                  enabled: enabled,
-                                  label: widget.primaryLabel,
-                                  child: Tooltip(
-                                    message: widget.primaryLabel,
-                                    excludeFromSemantics: true,
-                                    child: forward,
+                                Positioned(
+                                  key: const ValueKey<String>(
+                                    'onboarding-forward',
+                                  ),
+                                  right: 0,
+                                  top: 0,
+                                  width: pillWidth,
+                                  height: diameter,
+                                  child: IgnorePointer(
+                                    ignoring: _morph.isAnimating || !enabled,
+                                    child: Semantics(
+                                      button: true,
+                                      enabled: enabled,
+                                      label: widget.primaryLabel,
+                                      child: Tooltip(
+                                        message: widget.primaryLabel,
+                                        excludeFromSemantics: true,
+                                        child: forward,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
+                              ],
                             ),
-                          ],
-                        ),
+                          );
+                        },
                       );
                     },
                   ),
