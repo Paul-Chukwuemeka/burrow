@@ -13,6 +13,7 @@ import '../theme/expressive_buttons.dart';
 import '../utils/date_format.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/m3_loading_indicator.dart';
+import '../widgets/progressive_blur.dart';
 import '../widgets/toast.dart';
 import 'metadata_fetch_screen.dart';
 
@@ -573,11 +574,18 @@ class _EditBookScreenState extends State<EditBookScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final coverBook = _book;
+    final bottomClearance =
+        14.0 +
+        ExpressiveButtons.mediumHeight +
+        16.0 +
+        MediaQuery.paddingOf(context).bottom +
+        24.0;
 
     return Scaffold(
+      extendBody: true,
       appBar: AppBar(title: const Text('Edit book')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        padding: EdgeInsets.fromLTRB(20, 16, 20, bottomClearance),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -689,17 +697,38 @@ class _EditBookScreenState extends State<EditBookScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: Material(
-        color: theme.scaffoldBackgroundColor,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(
-              top: BorderSide(
-                color: scheme.outlineVariant.withValues(alpha: 0.35),
+      bottomNavigationBar: Stack(
+        children: [
+          Positioned.fill(
+            child: ClipRect(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  const IgnorePointer(
+                    child: ProgressiveBlur(
+                      maxSigma: 16,
+                      direction: ProgressiveBlurDirection.bottomToTop,
+                    ),
+                  ),
+                  IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.bottomCenter,
+                          end: Alignment.topCenter,
+                          colors: [
+                            scheme.surface.withValues(alpha: 0.80),
+                            scheme.surface.withValues(alpha: 0.35),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-          child: SafeArea(
+          SafeArea(
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
@@ -729,7 +758,7 @@ class _EditBookScreenState extends State<EditBookScreen> {
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
