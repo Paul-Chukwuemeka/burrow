@@ -27,6 +27,18 @@ export '../services/onboarding_flow_controller.dart'
 
 enum _BookSource { device, folder }
 
+/// Shared onboarding column and tablet scaling tuning.
+const double onboardingContentMaxWidth = 520;
+const double onboardingContentHorizontalPadding = 24;
+const double onboardingPhoneReferenceWidth = 412;
+const double onboardingTabletMaxScale = 1.4;
+
+double onboardingScaleForWidth(double width) =>
+    (width / onboardingPhoneReferenceWidth).clamp(
+      1.0,
+      onboardingTabletMaxScale,
+    );
+
 /// Welcome screen tuning values.
 const double welcomeWordmarkScale = 1.3;
 const double welcomeHeadlineScale = welcomeWordmarkScale;
@@ -34,6 +46,12 @@ const double welcomeHeaderTopPadding = 56;
 
 /// Vertical space reserved around the hero inside its Expanded region.
 const double welcomeHeroVerticalClearance = 48;
+
+/// Largest hero outer diameter on a phone-width screen.
+const double welcomeHeroPhoneMaxSize = 412;
+
+/// Padding between the safe area and the fixed step progress ring.
+const double onboardingRingTopPadding = 32;
 
 /// First-run welcome flow. Establishes the app's personality, seeds reader
 /// preferences (theme + typeface) and gets the user to their first book with
@@ -75,7 +93,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     with TickerProviderStateMixin {
   late final OnboardingFlowController _ctrl;
   int _shownPage = 0;
-  int _previousPage = 0;
   _BookSource? _bookSource;
   final _analytics = OnboardingAnalytics.instance;
   DateTime? _flowStartedAt;
@@ -114,7 +131,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
   void _onControllerUpdate() {
     if (_shownPage != _ctrl.currentPageIndex) {
-      _previousPage = _shownPage;
       _shownPage = _ctrl.currentPageIndex;
       _analytics.pageViewed(_shownPage, _pageName(_shownPage));
       final shapes = onboardingShapes();
@@ -172,7 +188,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             bottom: false,
             child: Column(
               children: [
-                const SizedBox(height: 4),
                 Expanded(
                   child: Stack(
                     fit: StackFit.expand,
@@ -180,36 +195,32 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     children: [
                       KeyedSubtree(
                         key: const Key('onboarding-step-body'),
-                        // The welcome page and the step stack swap with a fade.
-                        // Inside the step stack the ring stays put while only the
-                        // step content changes, so progress never flickers.
-                        child: AnimatedSwitcher(
-                          duration: motionDuration(
-                            context,
-                            const Duration(milliseconds: 220),
-                          ),
-                          switchInCurve: Curves.easeOutCubic,
-                          switchOutCurve: Curves.easeInCubic,
-                          transitionBuilder: (child, animation) =>
-                              FadeTransition(
-                                opacity: animation,
-                                child: SlideTransition(
-                                  position: Tween<Offset>(
-                                    begin: const Offset(0, 0.02),
-                                    end: Offset.zero,
-                                  ).animate(animation),
-                                  child: child,
+                        // The welcome page and the step stack swap with a
+                        // staged fade. Reduced motion swaps them instantly.
+                        child: shouldReduceMotion(context)
+                            ? _pageBody(context)
+                            : AnimatedSwitcher(
+                                duration: motionDuration(
+                                  context,
+                                  const Duration(milliseconds: 260),
                                 ),
+                                switchInCurve: Curves.linear,
+                                switchOutCurve: Curves.linear,
+                                transitionBuilder: (child, animation) {
+                                  final pageKey = ValueKey<String>(
+                                    _ctrl.currentPageIndex == 0
+                                        ? 'welcome'
+                                        : 'steps',
+                                  );
+                                  return _stagedTransition(
+                                    child,
+                                    animation,
+                                    isIncoming: child.key == pageKey,
+                                    reduceMotion: false,
+                                  );
+                                },
+                                child: _pageBody(context),
                               ),
-                          child: KeyedSubtree(
-                            key: ValueKey<String>(
-                              _ctrl.currentPageIndex == 0 ? 'welcome' : 'steps',
-                            ),
-                            child: _ctrl.currentPageIndex == 0
-                                ? _welcomePage(context)
-                                : _stepLayout(context),
-                          ),
-                        ),
                       ),
                     ],
                   ),
@@ -232,6 +243,50 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     _ => 'unknown',
   };
 
+  Widget _pageBody(BuildContext context) {
+    return KeyedSubtree(
+      key: ValueKey<String>(_ctrl.currentPageIndex == 0 ? 'welcome' : 'steps'),
+      child: _ctrl.currentPageIndex == 0
+          ? _welcomePage(context)
+          : _stepLayout(context),
+    );
+  }
+
+  /// Outgoing content fades out over the first 40% of the transition, then
+  /// incoming content fades in over the last 60% while rising 16dp. The two
+  /// are never visible at the same time.
+  Widget _stagedTransition(
+    Widget child,
+    Animation<double> animation, {
+    required bool isIncoming,
+    required bool reduceMotion,
+  }) {
+    if (reduceMotion) return child;
+    return AnimatedBuilder(
+      animation: animation,
+      child: child,
+      builder: (context, child) {
+        final raw = animation.value.clamp(0.0, 1.0);
+        if (!isIncoming) {
+          final fade = ((raw - 0.6) / 0.4).clamp(0.0, 1.0);
+          return Opacity(
+            opacity: Curves.easeInCubic.transform(fade),
+            child: child,
+          );
+        }
+        final fade = ((raw - 0.4) / 0.6).clamp(0.0, 1.0);
+        final eased = Curves.easeOutCubic.transform(fade);
+        return Opacity(
+          opacity: eased,
+          child: Transform.translate(
+            offset: Offset(0, 16 * (1 - eased)),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+
   // -------------------------------------------------------------------------
   // Page bodies
   // -------------------------------------------------------------------------
@@ -249,11 +304,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           final width = constraints.maxWidth;
           final medium = width >= 600;
           final expanded = width >= 840;
-          final horizontal = expanded
-              ? 48.0
-              : medium
-              ? 32.0
-              : 24.0;
+          final widthScale = onboardingScaleForWidth(width);
           final scale = textScale.clamp(1.0, 2.0);
           final headlineSize =
               (expanded
@@ -313,14 +364,21 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  horizontal,
-                  welcomeHeaderTopPadding,
-                  horizontal,
-                  0,
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: onboardingContentMaxWidth,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      onboardingContentHorizontalPadding,
+                      welcomeHeaderTopPadding,
+                      onboardingContentHorizontalPadding,
+                      0,
+                    ),
+                    child: Align(alignment: Alignment.centerLeft, child: title),
+                  ),
                 ),
-                child: Align(alignment: Alignment.centerLeft, child: title),
               ),
               Expanded(
                 child: LayoutBuilder(
@@ -330,8 +388,11 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     final heroSize = math.max(
                       0.0,
                       math.min(
-                        availableWidth * 1.0,
-                        availableHeight - welcomeHeroVerticalClearance,
+                        math.min(
+                          availableWidth,
+                          availableHeight - welcomeHeroVerticalClearance,
+                        ),
+                        welcomeHeroPhoneMaxSize * widthScale,
                       ),
                     );
                     // Compensate for the outer cookie and its breathing scale
@@ -358,13 +419,12 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     );
   }
 
-  /// The ring is the first item in the step group, so it sits directly above
-  /// the headline instead of floating alone at the top of the screen.
+  /// The progress ring for steps 1-3, anchored above the scrolling content so
+  /// it stays put as the step body changes height.
   Widget _progressHeader(BuildContext context) {
     final i = _ctrl.currentPageIndex;
-    final viewportHeight = MediaQuery.sizeOf(context).height;
-    if (i == 0 || viewportHeight < 560) return const SizedBox.shrink();
-    final compact = viewportHeight < 700;
+    if (i == 0) return const SizedBox.shrink();
+    final compact = MediaQuery.sizeOf(context).height < 700;
     final ringSize = compact ? 144.0 : 202.0;
     return buildStage(
       context,
@@ -391,76 +451,82 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
   Widget _stepLayout(BuildContext context) {
     final i = _ctrl.currentPageIndex;
-    final movingForward = i >= _previousPage;
-    final showRing = MediaQuery.sizeOf(context).height >= 560;
     final transitionDuration = motionDuration(
       context,
       const Duration(milliseconds: 360),
     );
-    return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 28),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: constraints.maxHeight),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: Column(
-                  key: const Key('onboarding-step-group'),
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (showRing) _progressHeader(context),
-                    if (showRing) const SizedBox(height: 18),
-                    if (shouldReduceMotion(context))
-                      _stepContent(context, i)
-                    else
-                      AnimatedSize(
-                        duration: transitionDuration,
-                        curve: Curves.easeInOutCubicEmphasized,
-                        alignment: Alignment.topCenter,
-                        clipBehavior: Clip.hardEdge,
-                        child: AnimatedSwitcher(
-                          duration: transitionDuration,
-                          reverseDuration: transitionDuration,
-                          switchInCurve: Curves.easeOutCubic,
-                          switchOutCurve: Curves.easeInCubic,
-                          layoutBuilder: (currentChild, previousChildren) =>
-                              Stack(
-                                alignment: Alignment.topCenter,
-                                children: [...previousChildren, ?currentChild],
-                              ),
-                          transitionBuilder: (child, animation) {
-                            final isIncoming = child.key == ValueKey<int>(i);
-                            final direction = movingForward ? 1.0 : -1.0;
-                            final start = isIncoming
-                                ? Offset(0, 0.055 * direction)
-                                : Offset(0, -0.035 * direction);
-                            return FadeTransition(
-                              opacity: animation,
-                              child: SlideTransition(
-                                position: Tween<Offset>(
-                                  begin: start,
-                                  end: Offset.zero,
-                                ).animate(animation),
-                                child: child,
-                              ),
-                            );
-                          },
-                          child: KeyedSubtree(
-                            key: ValueKey<int>(i),
-                            child: _stepContent(context, i),
-                          ),
-                        ),
+    final reduceMotion = shouldReduceMotion(context);
+    final content = reduceMotion
+        ? _stepContent(context, i)
+        : AnimatedSize(
+            duration: transitionDuration,
+            curve: Curves.easeInOutCubicEmphasized,
+            alignment: Alignment.topCenter,
+            clipBehavior: Clip.hardEdge,
+            child: AnimatedSwitcher(
+              duration: transitionDuration,
+              reverseDuration: transitionDuration,
+              switchInCurve: Curves.linear,
+              switchOutCurve: Curves.linear,
+              layoutBuilder: (currentChild, previousChildren) => Stack(
+                alignment: Alignment.topCenter,
+                children: [...previousChildren, ?currentChild],
+              ),
+              transitionBuilder: (child, animation) => _stagedTransition(
+                child,
+                animation,
+                isIncoming: child.key == ValueKey<int>(i),
+                reduceMotion: false,
+              ),
+              child: KeyedSubtree(
+                key: ValueKey<int>(i),
+                child: _stepContent(context, i),
+              ),
+            ),
+          );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            onboardingContentHorizontalPadding,
+            onboardingRingTopPadding,
+            onboardingContentHorizontalPadding,
+            0,
+          ),
+          child: Center(child: _progressHeader(context)),
+        ),
+        const SizedBox(height: 18),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: onboardingContentMaxWidth,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        onboardingContentHorizontalPadding,
+                        0,
+                        onboardingContentHorizontalPadding,
+                        16,
                       ),
-                  ],
+                      child: Column(
+                        key: const Key('onboarding-step-group'),
+                        mainAxisSize: MainAxisSize.min,
+                        children: [content],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -776,14 +842,13 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         },
         style: ExpressiveButtons.withPressMorph(
           context,
-          active: selected,
           FilledButton.styleFrom(
             minimumSize: const Size.fromHeight(ExpressiveButtons.mediumHeight),
             backgroundColor: selected ? palette.accent : palette.card,
             foregroundColor: selected ? palette.onAccent : palette.ink,
-            side: selected
-                ? BorderSide.none
-                : BorderSide(color: palette.cardBorder),
+            side: BorderSide(
+              color: selected ? palette.accent : palette.cardBorder,
+            ),
             textStyle: const TextStyle(
               fontSize: 15,
               height: 1.2,
@@ -972,172 +1037,180 @@ class _BottomControlsState extends State<_BottomControls>
             color: palette.panel,
             child: Padding(
               padding: EdgeInsets.fromLTRB(
-                24,
+                0,
                 vertical,
-                24,
+                0,
                 vertical + bottomInset,
               ),
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      return TweenAnimationBuilder<double>(
-                        tween: Tween<double>(
-                          begin: 0,
-                          end: widget.isFinal ? 1 : 0,
-                        ),
-                        duration: motionDuration(
-                          context,
-                          const Duration(milliseconds: 240),
-                        ),
-                        curve: Curves.easeOutCubic,
-                        builder: (context, finalT, _) {
-                          const diameter = 56.0;
-                          final finalWidth = constraints.maxWidth < 196.0
-                              ? constraints.maxWidth
-                              : 196.0;
-                          final basePillWidth = _lerp(
-                            constraints.maxWidth,
-                            diameter,
-                            t,
-                          );
-                          final pillWidth = _lerp(
-                            basePillWidth,
-                            finalWidth,
-                            finalT,
-                          );
-                          final enabled = widget.onPrimary != null;
-                          final baseColor = enabled
-                              ? palette.filledCta
-                              : Color.lerp(
-                                  palette.filledCta,
-                                  palette.disabledCta,
-                                  t,
-                                )!;
-                          final baseInk = enabled
-                              ? palette.filledCtaInk
-                              : Color.lerp(
-                                  palette.filledCtaInk,
-                                  palette.disabledCtaInk,
-                                  t,
-                                )!;
-                          final pillColor = Color.lerp(
-                            baseColor,
-                            scheme.primaryContainer,
-                            finalT,
-                          )!;
-                          final pillInk = Color.lerp(
-                            baseInk,
-                            scheme.onPrimaryContainer,
-                            finalT,
-                          )!;
-                          final welcomeLabel = widget.isFinal
-                              ? 0.0
-                              : labelFactor * (1 - finalT);
-                          final finalLabel = finalT;
-                          final gapFactor = welcomeLabel > finalLabel
-                              ? welcomeLabel
-                              : finalLabel;
-                          final forward = _PressPill(
-                            onTap: widget.onPrimary,
-                            color: pillColor,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                if (welcomeLabel > 0.001)
-                                  ClipRect(
-                                    child: Align(
-                                      widthFactor: welcomeLabel,
-                                      child: Opacity(
-                                        opacity: welcomeLabel,
-                                        child: Text(
-                                          'Get started',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: pillInk,
-                                            fontSize: 16,
-                                            height: 1.2,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                if (finalLabel > 0.001)
-                                  ClipRect(
-                                    child: Align(
-                                      widthFactor: finalLabel,
-                                      child: Opacity(
-                                        opacity: finalLabel,
-                                        child: Text(
-                                          'Open library',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: pillInk,
-                                            fontSize: 16,
-                                            height: 1.2,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                if (gapFactor > 0.001)
-                                  SizedBox(width: 8 * gapFactor),
-                                Icon(
-                                  Icons.arrow_forward_rounded,
-                                  color: pillInk,
-                                  size: 20,
-                                ),
-                              ],
-                            ),
-                          );
-                          return SizedBox(
-                            height: diameter,
-                            child: Stack(
-                              children: [
-                                if (t > 0.001)
-                                  Positioned(
-                                    key: const ValueKey<String>(
-                                      'onboarding-back',
-                                    ),
-                                    left: 0,
-                                    top: 0,
-                                    width: diameter,
-                                    height: diameter,
-                                    child: IgnorePointer(
-                                      ignoring: t < 0.5 || !widget.canGoBack,
-                                      child: ExcludeSemantics(
-                                        excluding: !widget.canGoBack,
+                  constraints: const BoxConstraints(
+                    maxWidth: onboardingContentMaxWidth,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: onboardingContentHorizontalPadding,
+                    ),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        return TweenAnimationBuilder<double>(
+                          tween: Tween<double>(
+                            begin: 0,
+                            end: widget.isFinal ? 1 : 0,
+                          ),
+                          duration: motionDuration(
+                            context,
+                            const Duration(milliseconds: 240),
+                          ),
+                          curve: Curves.easeOutCubic,
+                          builder: (context, finalT, _) {
+                            const diameter = 56.0;
+                            final finalWidth = constraints.maxWidth < 196.0
+                                ? constraints.maxWidth
+                                : 196.0;
+                            final basePillWidth = _lerp(
+                              constraints.maxWidth,
+                              diameter,
+                              t,
+                            );
+                            final pillWidth = _lerp(
+                              basePillWidth,
+                              finalWidth,
+                              finalT,
+                            );
+                            final enabled = widget.onPrimary != null;
+                            final baseColor = enabled
+                                ? palette.filledCta
+                                : Color.lerp(
+                                    palette.filledCta,
+                                    palette.disabledCta,
+                                    t,
+                                  )!;
+                            final baseInk = enabled
+                                ? palette.filledCtaInk
+                                : Color.lerp(
+                                    palette.filledCtaInk,
+                                    palette.disabledCtaInk,
+                                    t,
+                                  )!;
+                            final pillColor = Color.lerp(
+                              baseColor,
+                              scheme.primary,
+                              finalT,
+                            )!;
+                            final pillInk = Color.lerp(
+                              baseInk,
+                              scheme.onPrimary,
+                              finalT,
+                            )!;
+                            final welcomeLabel = widget.isFinal
+                                ? 0.0
+                                : labelFactor * (1 - finalT);
+                            final finalLabel = finalT;
+                            final gapFactor = welcomeLabel > finalLabel
+                                ? welcomeLabel
+                                : finalLabel;
+                            final forward = _PressPill(
+                              onTap: widget.onPrimary,
+                              color: pillColor,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  if (welcomeLabel > 0.001)
+                                    ClipRect(
+                                      child: Align(
+                                        widthFactor: welcomeLabel,
                                         child: Opacity(
-                                          opacity: widget.canGoBack
-                                              ? backOpacity
-                                              : 0,
-                                          child: Transform.scale(
-                                            scale: _lerp(
-                                              0.85,
-                                              1,
-                                              widget.canGoBack
-                                                  ? backOpacity
-                                                  : 0,
+                                          opacity: welcomeLabel,
+                                          child: Text(
+                                            'Get started',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: pillInk,
+                                              fontSize: 16,
+                                              height: 1.2,
+                                              fontWeight: FontWeight.w700,
                                             ),
-                                            child: Semantics(
-                                              button: true,
-                                              label: 'Back',
-                                              child: Tooltip(
-                                                message: 'Back',
-                                                excludeFromSemantics: true,
-                                                child: _PressPill(
-                                                  onTap: widget.onBack,
-                                                  color: palette.filledCta,
-                                                  child: Icon(
-                                                    Icons.arrow_back_rounded,
-                                                    color: palette.filledCtaInk,
-                                                    size: 22,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  if (finalLabel > 0.001)
+                                    ClipRect(
+                                      child: Align(
+                                        widthFactor: finalLabel,
+                                        child: Opacity(
+                                          opacity: finalLabel,
+                                          child: Text(
+                                            'Open library',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: pillInk,
+                                              fontSize: 16,
+                                              height: 1.2,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  if (gapFactor > 0.001)
+                                    SizedBox(width: 8 * gapFactor),
+                                  Icon(
+                                    Icons.arrow_forward_rounded,
+                                    color: pillInk,
+                                    size: 20,
+                                  ),
+                                ],
+                              ),
+                            );
+                            return SizedBox(
+                              height: diameter,
+                              child: Stack(
+                                children: [
+                                  if (t > 0.001)
+                                    Positioned(
+                                      key: const ValueKey<String>(
+                                        'onboarding-back',
+                                      ),
+                                      left: 0,
+                                      top: 0,
+                                      width: diameter,
+                                      height: diameter,
+                                      child: IgnorePointer(
+                                        ignoring: t < 0.5 || !widget.canGoBack,
+                                        child: ExcludeSemantics(
+                                          excluding: !widget.canGoBack,
+                                          child: Opacity(
+                                            opacity: widget.canGoBack
+                                                ? backOpacity
+                                                : 0,
+                                            child: Transform.scale(
+                                              scale: _lerp(
+                                                0.85,
+                                                1,
+                                                widget.canGoBack
+                                                    ? backOpacity
+                                                    : 0,
+                                              ),
+                                              child: Semantics(
+                                                button: true,
+                                                label: 'Back',
+                                                child: Tooltip(
+                                                  message: 'Back',
+                                                  excludeFromSemantics: true,
+                                                  child: _PressPill(
+                                                    onTap: widget.onBack,
+                                                    color: palette.filledCta,
+                                                    child: Icon(
+                                                      Icons.arrow_back_rounded,
+                                                      color:
+                                                          palette.filledCtaInk,
+                                                      size: 22,
+                                                    ),
                                                   ),
                                                 ),
                                               ),
@@ -1146,35 +1219,35 @@ class _BottomControlsState extends State<_BottomControls>
                                         ),
                                       ),
                                     ),
-                                  ),
-                                Positioned(
-                                  key: const ValueKey<String>(
-                                    'onboarding-forward',
-                                  ),
-                                  right: 0,
-                                  top: 0,
-                                  width: pillWidth,
-                                  height: diameter,
-                                  child: IgnorePointer(
-                                    ignoring: _morph.isAnimating || !enabled,
-                                    child: Semantics(
-                                      button: true,
-                                      enabled: enabled,
-                                      label: widget.primaryLabel,
-                                      child: Tooltip(
-                                        message: widget.primaryLabel,
-                                        excludeFromSemantics: true,
-                                        child: forward,
+                                  Positioned(
+                                    key: const ValueKey<String>(
+                                      'onboarding-forward',
+                                    ),
+                                    right: 0,
+                                    top: 0,
+                                    width: pillWidth,
+                                    height: diameter,
+                                    child: IgnorePointer(
+                                      ignoring: _morph.isAnimating || !enabled,
+                                      child: Semantics(
+                                        button: true,
+                                        enabled: enabled,
+                                        label: widget.primaryLabel,
+                                        child: Tooltip(
+                                          message: widget.primaryLabel,
+                                          excludeFromSemantics: true,
+                                          child: forward,
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      );
-                    },
+                                ],
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),
