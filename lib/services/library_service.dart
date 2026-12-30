@@ -1498,26 +1498,55 @@ class LibraryService extends ChangeNotifier {
     String? source,
     String? titleSort,
     String? authorSort,
+    bool replaceFields = false,
+    bool replaceSeries = false,
   }) async {
     final book = _books.where((b) => b.id == id).firstOrNull;
     if (book == null) return;
-    if (title != null) book.title = title;
-    if (author != null) book.author = author;
-    book.description = description ?? book.description;
-    book.annotation = annotation ?? book.annotation;
-    book.genre = genre ?? book.genre;
-    book.seriesName = seriesName ?? book.seriesName;
-    book.seriesIndex = seriesIndex ?? book.seriesIndex;
-    book.publisher = publisher ?? book.publisher;
-    book.isbn = isbn ?? book.isbn;
-    book.language = language ?? book.language;
-    book.review = review ?? book.review;
-    book.publicationDate = publicationDate ?? book.publicationDate;
-    book.rights = rights ?? book.rights;
-    book.type = type ?? book.type;
-    book.source = source ?? book.source;
-    book.titleSort = titleSort ?? book.titleSort;
-    book.authorSort = authorSort ?? book.authorSort;
+    if (replaceFields) {
+      // The edit form owns every metadata field, so clearing a field must
+      // actually clear it instead of leaving the old value behind.
+      if (title != null) book.title = title;
+      if (author != null) book.author = author;
+      book.description = description;
+      book.annotation = annotation;
+      book.genre = genre;
+      book.seriesName = seriesName;
+      book.seriesIndex = seriesIndex;
+      book.publisher = publisher;
+      book.isbn = isbn;
+      book.language = language;
+      book.review = review;
+      book.publicationDate = publicationDate;
+      book.rights = rights;
+      book.type = type;
+      book.source = source;
+      book.titleSort = titleSort;
+      book.authorSort = authorSort;
+    } else {
+      if (title != null) book.title = title;
+      if (author != null) book.author = author;
+      book.description = description ?? book.description;
+      book.annotation = annotation ?? book.annotation;
+      book.genre = genre ?? book.genre;
+      if (replaceSeries) {
+        book.seriesName = seriesName;
+        book.seriesIndex = seriesIndex;
+      } else {
+        book.seriesName = seriesName ?? book.seriesName;
+        book.seriesIndex = seriesIndex ?? book.seriesIndex;
+      }
+      book.publisher = publisher ?? book.publisher;
+      book.isbn = isbn ?? book.isbn;
+      book.language = language ?? book.language;
+      book.review = review ?? book.review;
+      book.publicationDate = publicationDate ?? book.publicationDate;
+      book.rights = rights ?? book.rights;
+      book.type = type ?? book.type;
+      book.source = source ?? book.source;
+      book.titleSort = titleSort ?? book.titleSort;
+      book.authorSort = authorSort ?? book.authorSort;
+    }
     if (_db != null) {
       await _db!.updateBook(db.bookToCompanionForUpdate(book));
     }
@@ -1594,6 +1623,20 @@ class LibraryService extends ChangeNotifier {
   Future<void> setCoverIfMissing(Book book, List<int> bytes) async {
     final target = _books.where((b) => b.id == book.id).firstOrNull ?? book;
     if (target.coverPath != null || bytes.isEmpty) return;
+    final prepared = await prepareCoverAsync(bytes) ?? bytes;
+    final path = await _saveCover(prepared);
+    if (path == null) return;
+    target.coverPath = path;
+    if (_db != null) {
+      await _db!.updateBook(db.bookToCompanionForUpdate(target));
+    }
+    notifyListeners();
+  }
+
+  /// Replaces [book]'s cover with [bytes], downscaling first.
+  Future<void> replaceCover(Book book, List<int> bytes) async {
+    final target = _books.where((b) => b.id == book.id).firstOrNull ?? book;
+    if (bytes.isEmpty) return;
     final prepared = await prepareCoverAsync(bytes) ?? bytes;
     final path = await _saveCover(prepared);
     if (path == null) return;

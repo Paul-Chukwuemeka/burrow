@@ -36,7 +36,9 @@ class ApiBookMetadata {
   ApiBookMetadata merge(ApiBookMetadata other) => ApiBookMetadata(
     title: title ?? other.title,
     author: author ?? other.author,
-    description: description != null && description!.length >= (other.description?.length ?? 0)
+    description:
+        description != null &&
+            description!.length >= (other.description?.length ?? 0)
         ? description
         : other.description ?? description,
     genre: _mergeGenres(genre, other.genre),
@@ -52,9 +54,7 @@ class ApiBookMetadata {
   static String? _mergeGenres(String? a, String? b) {
     if (a == null || a.isEmpty) return b;
     if (b == null || b.isEmpty) return a;
-    final set = {
-      for (final g in a.split(',')) g.trim().toLowerCase(),
-    };
+    final set = {for (final g in a.split(',')) g.trim().toLowerCase()};
     final merged = <String>[...a.split(',').map((s) => s.trim())];
     for (final g in b.split(',')) {
       final trimmed = g.trim();
@@ -88,14 +88,22 @@ class MetadataApiService {
     ApiBookMetadata? result;
 
     try {
-      result = await fetchFromGoogleBooks(isbn: isbn, title: title, author: author);
+      result = await fetchFromGoogleBooks(
+        isbn: isbn,
+        title: title,
+        author: author,
+      );
     } catch (e) {
       debugPrint('MetadataApiService: Google Books fetch failed: $e');
     }
 
     // Try Open Library for anything Google Books didn't return.
     try {
-      final ol = await fetchFromOpenLibrary(isbn: isbn, title: title, author: author);
+      final ol = await fetchFromOpenLibrary(
+        isbn: isbn,
+        title: title,
+        author: author,
+      );
       if (ol != null) {
         result = result?.merge(ol) ?? ol;
       }
@@ -171,10 +179,7 @@ class MetadataApiService {
   /// ISBN-like queries must go through the free-text `q=` parameter: OL's
   /// `title=` field filter never matches an ISBN, which used to make ISBN
   /// auto-fetches return zero results silently.
-  static Uri openLibrarySearchUri({
-    required String query,
-    required int limit,
-  }) {
+  static Uri openLibrarySearchUri({required String query, required int limit}) {
     final isbn = normalizeIsbn(query);
     final params = <String, String>{
       if (isbn != null) 'q': isbn else 'title': query,
@@ -183,8 +188,9 @@ class MetadataApiService {
           'key,title,author_name,subject,publisher,isbn,published_date,number_of_pages_median,cover_i',
     };
 
-    return Uri.parse('$_openLibraryBase/search.json')
-        .replace(queryParameters: params);
+    return Uri.parse(
+      '$_openLibraryBase/search.json',
+    ).replace(queryParameters: params);
   }
 
   /// Searches both Google Books and Open Library, returns merged results.
@@ -213,9 +219,11 @@ class MetadataApiService {
       final ol = await _searchOpenLibraryAll(query: query, limit: maxResults);
       // Deduplicate by title+author.
       for (final item in ol) {
-        final isDupe = results.any((r) =>
-            r.title?.toLowerCase() == item.title?.toLowerCase() &&
-            r.author?.toLowerCase() == item.author?.toLowerCase());
+        final isDupe = results.any(
+          (r) =>
+              r.title?.toLowerCase() == item.title?.toLowerCase() &&
+              r.author?.toLowerCase() == item.author?.toLowerCase(),
+        );
         if (!isDupe) results.add(item);
       }
     } catch (e) {
@@ -234,7 +242,11 @@ class MetadataApiService {
     String? title,
     String? author,
   }) async {
-    final query = _buildGoogleBooksQuery(isbn: isbn, title: title, author: author);
+    final query = _buildGoogleBooksQuery(
+      isbn: isbn,
+      title: title,
+      author: author,
+    );
     if (query == null) return null;
 
     final results = await _searchGoogleBooks(query: query, maxResults: 1);
@@ -262,7 +274,10 @@ class MetadataApiService {
         }
         chunks.add(chunk);
       }
-      return utf8.decode(chunks.expand((c) => c).toList(), allowMalformed: true);
+      return utf8.decode(
+        chunks.expand((c) => c).toList(),
+        allowMalformed: true,
+      );
     }
 
     return read().timeout(_timeout);
@@ -272,10 +287,9 @@ class MetadataApiService {
     required String query,
     int maxResults = 10,
   }) async {
-    final uri = Uri.parse(_googleBooksBase).replace(queryParameters: {
-      'q': query,
-      'maxResults': maxResults.toString(),
-    });
+    final uri = Uri.parse(_googleBooksBase).replace(
+      queryParameters: {'q': query, 'maxResults': maxResults.toString()},
+    );
 
     final client = HttpClient();
     try {
@@ -326,7 +340,9 @@ class MetadataApiService {
 
     final title = info['title'] as String?;
     final subtitle = info['subtitle'] as String?;
-    final fullTitle = subtitle != null && subtitle.isNotEmpty ? '$title: $subtitle' : title;
+    final fullTitle = subtitle != null && subtitle.isNotEmpty
+        ? '$title: $subtitle'
+        : title;
 
     final authors = (info['authors'] as List?)?.cast<String>();
     final author = authors?.join(', ');
@@ -356,7 +372,8 @@ class MetadataApiService {
     // Series info: try volumeInfo.series first, then parse from title.
     String? seriesName;
     double? seriesIndex;
-    final apiSeries = info['series'] as String?;
+    final rawSeries = info['series'];
+    final apiSeries = rawSeries is String ? rawSeries : null;
     if (apiSeries != null && apiSeries.isNotEmpty) {
       seriesName = apiSeries;
     }
@@ -499,7 +516,9 @@ class MetadataApiService {
       final parsed = <ApiBookMetadata>[];
       for (final doc in docs) {
         try {
-          parsed.add(_parseOpenLibrarySearchResult(doc as Map<String, dynamic>));
+          parsed.add(
+            _parseOpenLibrarySearchResult(doc as Map<String, dynamic>),
+          );
         } catch (_) {}
       }
       return parsed;
@@ -530,7 +549,9 @@ class MetadataApiService {
     final publisher = publishers?.isNotEmpty == true ? publishers!.first : null;
 
     final coverId = json['cover'] as Map<String, dynamic>?;
-    final coverUrl = coverId != null ? 'https://covers.openlibrary.org/b/id/${coverId['large'] ?? coverId['medium'] ?? coverId['small']}-L.jpg' : null;
+    final coverUrl = coverId != null
+        ? 'https://covers.openlibrary.org/b/id/${coverId['large'] ?? coverId['medium'] ?? coverId['small']}-L.jpg'
+        : null;
 
     return ApiBookMetadata(
       title: title,
@@ -542,7 +563,9 @@ class MetadataApiService {
     );
   }
 
-  static ApiBookMetadata _parseOpenLibrarySearchResult(Map<String, dynamic> doc) {
+  static ApiBookMetadata _parseOpenLibrarySearchResult(
+    Map<String, dynamic> doc,
+  ) {
     final title = doc['title'] as String?;
     final authors = (doc['author_name'] as List?)?.cast<String>();
     final author = authors?.isNotEmpty == true ? authors!.join(', ') : null;
@@ -557,7 +580,9 @@ class MetadataApiService {
     );
     final pubDate = doc['published_date'] as String?;
     final coverId = doc['cover_i'] as int?;
-    final coverUrl = coverId != null ? 'https://covers.openlibrary.org/b/id/$coverId-L.jpg' : null;
+    final coverUrl = coverId != null
+        ? 'https://covers.openlibrary.org/b/id/$coverId-L.jpg'
+        : null;
 
     return ApiBookMetadata(
       title: title,
