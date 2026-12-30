@@ -3,12 +3,11 @@ import 'package:flutter/material.dart';
 import '../theme/motion.dart';
 import 'progressive_blur.dart';
 
-/// A frosted reading-chrome band.
+/// A short tinted fade at a reading-chrome edge.
 ///
-/// The band blurs the page behind it and tints the result with the reader's
-/// page background so text underneath softens into glass instead of turning
-/// into noise. It only builds the backdrop layer while it is visible (or
-/// fading out), because a backdrop filter is expensive.
+/// The fade keeps the page text underneath the floating controls legible
+/// without blurring or dimming the rest of the page. It only paints while the
+/// chrome is visible (or fading out).
 class ReaderGlassBand extends StatefulWidget {
   const ReaderGlassBand({
     super.key,
@@ -24,10 +23,10 @@ class ReaderGlassBand extends StatefulWidget {
   /// Height including the relevant system-bar inset.
   final double height;
 
-  /// Reader page background colour, used for the frost tint.
+  /// Reader page background colour, used for the fade.
   final Color background;
 
-  /// Which edge stays blurriest.
+  /// Which edge stays most opaque.
   final ProgressiveBlurDirection direction;
 
   @override
@@ -37,7 +36,6 @@ class ReaderGlassBand extends StatefulWidget {
 class _ReaderGlassBandState extends State<ReaderGlassBand>
     with SingleTickerProviderStateMixin {
   static const Duration _fade = Duration(milliseconds: 180);
-  static const double _strongSigma = 16;
 
   late final AnimationController _controller = AnimationController(
     vsync: this,
@@ -80,6 +78,8 @@ class _ReaderGlassBandState extends State<ReaderGlassBand>
     if (!_active) return SizedBox(height: height);
     final topToBottom =
         widget.direction == ProgressiveBlurDirection.topToBottom;
+    final edge = widget.background.withValues(alpha: 0.86);
+    final clear = widget.background.withValues(alpha: 0);
     return FadeTransition(
       opacity: CurvedAnimation(
         parent: _controller,
@@ -89,31 +89,17 @@ class _ReaderGlassBandState extends State<ReaderGlassBand>
         child: IgnorePointer(
           child: SizedBox(
             height: height,
-            child: ClipRect(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ProgressiveBlur(
-                    maxSigma: _strongSigma,
-                    direction: widget.direction,
-                  ),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: topToBottom
-                            ? Alignment.topCenter
-                            : Alignment.bottomCenter,
-                        end: topToBottom
-                            ? Alignment.bottomCenter
-                            : Alignment.topCenter,
-                        colors: [
-                          widget.background.withValues(alpha: 0.80),
-                          widget.background.withValues(alpha: 0.35),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: topToBottom
+                      ? Alignment.topCenter
+                      : Alignment.bottomCenter,
+                  end: topToBottom
+                      ? Alignment.bottomCenter
+                      : Alignment.topCenter,
+                  colors: [edge, clear],
+                ),
               ),
             ),
           ),
