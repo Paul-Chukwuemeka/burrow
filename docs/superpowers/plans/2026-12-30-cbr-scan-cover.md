@@ -4,11 +4,11 @@
 
 **Goal:** Make CBR metadata extraction during scan return the first natural-sorted page as the cover when that read is cheap and bounded, while preserving retryable I/O failures and deferring expensive or over-budget solid-archive covers to the existing open-time fallback.
 
-**Architecture:** `rust/src/epub/comic.rs::extract_metadata_cbr` opens a metadata-specific `CbrPageSource::open_for_metadata` wrapper and asks `read_cover_for_scan` for page index 0. Non-solid archives read page 0 directly. Solid archives read page 0 only when the declared decoded bytes before that member are at most `MAX_SOLID_COVER_PREDECESSOR_BYTES` (4 MiB); above that bound, or when the bounded read itself hits an `rars` resource limit, scan returns no cover and the existing open-time backfill fills it later. `CbrPageSource::open` stays unchanged for reader callers. Metadata-only error mapping keeps I/O and source-change failures under a transient `COMIC_ERROR` prefix, separate from permanent `INVALID_ARCHIVE` failures. Dart uses `isRustCorruptCbrMetadataFailure` for metadata only, leaving the reader's `isRustCorruptCbrFailure` and the shared Rust reader open mapping unchanged.
+**Architecture:** `rust/src/epub/comic.rs::extract_metadata_cbr` opens a metadata-specific `CbrPageSource::open_for_metadata` wrapper and asks `read_cover_for_scan` for page index 0. Non-solid archives read page 0 directly. Solid archives read page 0 only when the declared decoded bytes before that member are at most `MAX_SOLID_COVER_PREDECESSOR_BYTES` (4 MiB); above that bound, or when the bounded read itself hits an `rars` resource limit, scan returns no cover and the existing open-time backfill fills it later. `CbrPageSource::open` stays unchanged for reader callers. Metadata-only error mapping keeps I/O and source-change failures under a transient `COMIC_ERROR` prefix, separate from permanent `INVALID_ARCHIVE` failures. Dart uses `isRustCorruptCbrMetadataFailure` for metadata only, leaving the reader's `isRustCorruptCbrFailure` and the shared Rust reader open mapping unchanged. Tracked Dart checks live outside `test/`, build the release Rust library explicitly, initialize Rust themselves, and run in CI.
 
-**Tech Stack:** Rust, `rars` 0.10.2, flutter_rust_bridge, Dart/Flutter, `flutter_test`, Drift.
+**Tech Stack:** Rust, `rars` 0.10.2, flutter_rust_bridge, Dart/Flutter, `flutter_test`, Drift, GitHub Actions.
 
-**Spec:** The user request is "with the current cbr engine can we extract first page for cover during scan", followed by two plan reviews requiring a bounded scan-budget policy, metadata-scoped Rust error mapping, durable tests in allowed paths, and an end-to-end over-bound solid fallback test. This plan is the revised design record.
+**Spec:** The user request is "with the current cbr engine can we extract first page for cover during scan", followed by three plan reviews requiring a bounded scan-budget policy, metadata-scoped Rust error mapping, durable tests in allowed paths, test-policy resolution for the obsolete metadata expectation, explicit host-library builds, CI integration, and an end-to-end over-bound solid fallback check. This plan is the revised design record.
 
 ## Research Findings
 
@@ -19,8 +19,14 @@
 - `CbrPageSource::open` maps every unrecognized `rars` open error to `INVALID_ARCHIVE: Not a valid CBR/RAR archive: ...`, including `rars::ErrorKind::Io` and `SourceChanged`. Metadata needs a separate open path that preserves those as transient without changing reader behavior.
 - `CbrPageSource::read_page` decodes solid predecessors with the total-output limit removed. Reading page 0 from a solid CBR can decode many earlier members if the natural-first page is late in archive order. Scan needs a declared-size gate before reading.
 - A bounded solid read can still fail with `rars::ErrorKind::ResourceLimit` because of scan-specific output/workspace/filter limits while the reader could open the same archive under its own settings. Those scan-budget failures must return `Ok(None)` and defer to open-time backfill, not become permanent metadata failures.
+- `rars::Archive::read_member_at_with_options` returns `Result<Option<Vec<u8>>, rars::Error>`. `Ok(None)` means the selected index was missing, a directory, or a redirection, so the scan outcome helper must accept `Option` and turn `Ok(None)` into a permanent entry-missing error rather than silently treating it as success.
+- `test/epub_engine/non_epub_metadata_test.dart` currently asserts that both the Dart and raw Rust CBR covers are null. That expectation becomes obsolete and must be updated and verified in the same work.
+- `test/flutter_test_config.dart` only wraps the `test/` tree and only runs `cargo build --release` when the host library is missing. Checks under `tool/` do not get that hook, and even under `test/` an old binary can remain after Rust changes. Every Dart verification path must build the host release library explicitly first.
+- `test/flutter_test_config.dart` also clears `blockLibraryForOnboardingTest`. A `tool/` checks file must do that itself, along with `RustLib.init()`.
 - `EpubDtoMapper.toParsedMetadata` already downscales `MetadataDto.cover_bytes` off the UI isolate. `LibraryService._extractMetadataInto` saves a non-empty cover returned by metadata extraction.
 - `ComicReaderController._backfillComicCover` fills a missing comic cover from page 0 when the comic is opened. That remains the fallback for old library rows and for solid CBRs whose scan cover is deferred.
+- CI has `.github/workflows/rust.yml` (Rust checks on relevant pushes and PRs) and `.github/workflows/release.yml` (Rust and Dart checks on tags/manual dispatch). The release workflow currently runs only `flutter test test/tool`. README lists local useful checks.
+- `rust/examples/build_cbr_fixture.rs` rewrites `test/fixtures/epub/mini.cbr`; a separate example is needed for the new fixture so existing bytes are never touched.
 - No FFI signature changes are needed, so no `flutter_rust_bridge` regeneration is required.
 
 ## Global Constraints
@@ -30,31 +36,38 @@
 - Do not change `CbrPageSource::open` behavior or `isRustCorruptCbrFailure`. The new transient open mapping is exposed only through `CbrPageSource::open_for_metadata`, used by `extract_metadata_cbr`.
 - Do not extract every CBR page during metadata extraction. Non-solid archives read only page 0.
 - For solid archives, scan reads page 0 only when the declared decoded size of all preceding non-directory, non-redirection members is at most `MAX_SOLID_COVER_PREDECESSOR_BYTES = 4 * 1024 * 1024`.
-- If the predecessor declared size is above that bound, or the bounded page-0 read returns an `rars` `ResourceLimit` error, `read_cover_for_scan` returns `Ok(None)`. Metadata then stores no cover and open-time backfill fills it later. This is the explicit tradeoff: some solid CBRs show a placeholder in the library until opened.
+- If the predecessor declared size is above that bound, or the bounded page-0 read returns an `rars` `ResourceLimit` error, the scan outcome returns `Ok(None)`. Metadata stores no cover and open-time backfill fills it later. This is the explicit tradeoff: some solid CBRs show a placeholder in the library until opened.
+- `Ok(None)` from `read_member_at_with_options` for the selected cover member becomes a permanent `INVALID_ARCHIVE: ... entry not found` error, because an indexed image member must be readable by index.
 - Keep cover downscaling in Dart through `EpubDtoMapper`; Rust returns raw first-page bytes when a scan cover is available.
 - Keep natural-sort order identical to `parse_cbr` and CBZ metadata: index 0 is the first image entry after natural sorting, not the first archive entry.
 - Preserve transient CBR metadata open/read failures as retryable. Only permanent archive conditions become `FormatException` in metadata extraction.
-- Repository test policy remains: do not stage files under `test/` or files ending in `_test.dart`. Durable Rust tests go under the existing tracked `rust/tests/` and fixtures under `rust/tests/fixtures/`. Durable Dart checks go in the tracked file `tool/cbr_scan_cover_checks.dart`, which is outside `test/` and does not end in `_test.dart`; run it explicitly with `flutter test tool/cbr_scan_cover_checks.dart`. Do not request or assume an exception to commit `test/` files.
-- Solidity and permissions checks run on Unix. Skip the permission-denied assertion when the test process can still read a `000` file, such as when running as root.
+- Test commit policy: new Dart checks go in the allowed tracked location `tool/cbr_scan_cover_checks.dart`, outside `test/` and not ending in `_test.dart`. The repository owner review explicitly requires resolving the obsolete assertion in the existing `test/epub_engine/non_epub_metadata_test.dart`; this plan records a narrow exception to update and commit that one existing file only. Do not stage any other `test/` file or `_test.dart` file.
+- Host library freshness: every Dart verification command in this plan builds `rust/target/release` explicitly with `cargo build --manifest-path rust/Cargo.toml --release` before `flutter test`. The checks file calls `TestWidgetsFlutterBinding.ensureInitialized()`, sets `blockLibraryForOnboardingTest = false`, and awaits `RustLib.init()` before running checks.
+- Automated durability: add the new tracked checks and the updated metadata test to GitHub Actions in `.github/workflows/rust.yml` on relevant pushes/PRs, and to the release verification job in `.github/workflows/release.yml`. Update README useful checks to include the explicit host build and the tool checks file.
+- Fixture generation must use the explicit manifest path from the repository root. Add a separate generator for the new fixture and do not modify or regenerate `test/fixtures/epub/mini.cbr`.
+- Solidity and permission checks run on Unix. Skip the permission-denied assertion when the check process can still read a `000` file, such as when running as root.
 
 ## Review Focus
 
 - A CBR whose archive order puts `page10.png` before `page1.png` must use `page1.png` as the cover, not the archive-order first entry. Covered by Rust metadata tests and the Dart normal-scan check.
 - A solid CBR with substantial predecessors must not make scan decode the whole archive. Up to the 4 MiB predecessor bound it returns the correct cover; above the bound it returns no cover and open-time backfill fills it. Covered by solid Rust tests and the over-bound solid scan-plus-open check.
-- A real scan-budget `ResourceLimit` from `rars` must return `Ok(None)`, not become a permanent `FormatException`. Covered by unit tests over real `rars::Error` resource-limit variants and the over-bound solid fallback test.
+- A real bounded archive read that hits a `rars` resource limit must return `Ok(None)` and not become a permanent `FormatException`. Covered by inline Rust tests that use a real solid RAR archive and deliberately tiny total-output budget to confirm `rars` returns `ResourceLimit`, then confirm the scan helper returns `Ok(None)`.
+- A real read-limit outcome helper test also covers `Ok(None)` from the selected member, ensuring it becomes a permanent entry-not-found error rather than a deferred cover.
 - A real archive-open I/O failure after the filesystem check, such as `chmod 000` on a readable-by-stat file, must produce a transient error through the metadata-only open path. The metadata worker must keep the book incomplete and retry successfully after permissions are restored. Covered by a Rust `open_for_metadata` test and a Dart worker retry check.
 - A real page-read failure whose message lacks `Not a valid CBR`, by corrupting the stored page payload, must become `FormatException` and mark the worker's book complete without retrying forever. Covered by a Rust error test and a Dart worker permanent-failure check.
 - Reader behavior must stay unchanged: `CbrPageSource::open` keeps its old mapping, and `isRustCorruptCbrFailure` still returns false for a CbrPageSource `INVALID_ARCHIVE` read message while the metadata helper returns true. Covered by scoped-method assertions and helper tests.
-- An existing CBR library row with no cover, including one whose scan cover was deferred by the over-bound solid policy, must get a cover when opened through `ComicReaderController.loadComicPages`. Covered by an end-to-end controller check using the over-bound solid fixture.
+- The existing `test/epub_engine/non_epub_metadata_test.dart` expectations must reflect the new non-null CBR cover and pass in local verification and CI.
+- An existing CBR library row with no cover, including one whose scan cover was deferred by the over-bound solid policy, must get a cover when opened through `ComicReaderController.loadComicPages`. Covered by an end-to-end controller check using the over-bound solid fixture with the listener attached before the call.
+- All new Dart checks must run automatically in CI and must build the host Rust library explicitly before running, so a stale or missing native binary cannot mask results.
 
 ---
 
-### Task 1: Add metadata-only CBR open mapping, bounded scan cover reads, and tracked fixtures
+### Task 1: Add metadata-only CBR open mapping, bounded scan cover reads, and independent fixture generation
 
 **Files:**
-- Modify: `rust/src/epub/comic.rs` (`CbrPageSource`, new metadata-only open wrapper, `read_cover_for_scan`, scan-budget outcome helper, new constant, `extract_metadata_cbr`, doc comments, inline Rust unit tests)
+- Modify: `rust/src/epub/comic.rs` (`CbrPageSource`, new metadata-only open wrapper, `read_cover_for_scan`, bounded solid read helper, scan-budget outcome helper, new constant, `extract_metadata_cbr`, doc comments, inline Rust unit tests)
 - Modify: `rust/src/api/epub.rs:227-234` (FFI doc comment)
-- Modify: `rust/examples/build_cbr_fixture.rs` (also emit the over-bound solid fixture)
+- Add: `rust/examples/build_cbr_over_bound_fixture.rs` (separate generator; do not modify `build_cbr_fixture.rs`)
 - Add: `rust/tests/fixtures/cbr_over_bound_solid.cbr` (checked-in deterministic fixture)
 - Test: `rust/tests/comic_fixtures.rs` (tracked integration tests)
 
@@ -64,32 +77,40 @@
 - Produces: `pub fn CbrPageSource::open_for_metadata(path: &str) -> Result<Self, String>`. It uses the same index/limit logic as `CbrPageSource::open` with no scratch directory, but maps `rars::ErrorKind::Io` and `SourceChanged` during archive open to `COMIC_ERROR: Cannot open CBR: {e}`. `CbrPageSource::open` keeps its existing mapping unchanged.
 - Produces: `pub fn read_cover_for_scan(&self, max_solid_predecessor_bytes: u64) -> Result<Option<Vec<u8>>, String>`.
   - Non-solid archive: returns `Ok(Some(page_0_bytes))` through `read_page(0)`.
-  - Solid archive: sums `unpacked_size` for non-directory, non-redirection members whose archive index is less than page 0's `member_index`. If that sum exceeds `max_solid_predecessor_bytes`, returns `Ok(None)` without decoding. Otherwise reads page 0 with `with_max_total_output_bytes(predecessor_sum + page_0.unpacked_size)`.
-  - Bounded solid read outcome: `Ok(bytes)` returns `Ok(Some(bytes))`; `rars::ErrorKind::ResourceLimit` returns `Ok(None)`; all other read errors map through `map_rars_error` and return `Err`, so corrupt page data remains a permanent error and I/O remains transient `LIMIT_STORAGE`.
+  - Solid archive: sums `unpacked_size` for non-directory, non-redirection members whose archive index is less than page 0's `member_index`. If that sum exceeds `max_solid_predecessor_bytes`, returns `Ok(None)` without decoding. Otherwise reads page 0 with `with_max_total_output_bytes(predecessor_sum + page_0.unpacked_size)` through `read_solid_cover_with_total_limit`.
+- Produces: private `read_solid_cover_with_total_limit(&self, page: &PageEntry, total_output_limit: u64) -> Result<Option<Vec<u8>>, String>` which takes the same `read_lock` as `read_page`, calls `archive.read_member_at_with_options(page.member_index, options)`, and passes the `Result<Option<Vec<u8>>, rars::Error>` to `scan_cover_read_outcome`.
+- Produces: `fn scan_cover_read_outcome(result: Result<Option<Vec<u8>>, rars::Error>, context: &str) -> Result<Option<Vec<u8>>, String>`:
+  - `Ok(Some(bytes)) => Ok(Some(bytes))`.
+  - `Ok(None) => Err(format!("INVALID_ARCHIVE: {context}: entry not found"))`.
+  - `Err(error) if error.kind() == rars::ErrorKind::ResourceLimit => Ok(None)`.
+  - `Err(error) => Err(map_rars_error(&error, context))`.
 - Produces: `extract_metadata_cbr(path: &str) -> Result<MetadataDto, String>` using `CbrPageSource::open_for_metadata(path)` and `read_cover_for_scan(MAX_SOLID_COVER_PREDECESSOR_BYTES)?`, with filename-derived `title`, `series_name`, and `series_index`. It strips the `NOT_FOUND: ` prefix like CBZ metadata. `cover_bytes` is `Some` only when `read_cover_for_scan` returns `Some`.
 
-- [ ] **Step 1: Add deterministic over-bound solid fixture generation**
+- [ ] **Step 1: Add an independent deterministic over-bound solid fixture generator**
 
-Extend `rust/examples/build_cbr_fixture.rs` to also write `rust/tests/fixtures/cbr_over_bound_solid.cbr`. The fixture is a RAR5 `solid(true)` archive with two members in archive order:
+Create `rust/examples/build_cbr_over_bound_fixture.rs` alongside the existing generator. It writes only `rust/tests/fixtures/cbr_over_bound_solid.cbr`; leave `rust/examples/build_cbr_fixture.rs` and `test/fixtures/epub/mini.cbr` untouched. The fixture is a RAR5 `solid(true)` archive with two members in archive order:
 
 ```rust
 ("page10.png", vec![0u8; (4 * 1024 * 1024) + 1]),
 ("page1.png", png(4, 4, (200, 30, 30))),
 ```
 
-Compress the fixture so the checked-in file stays small; do not force stored mode for this second output. `page10.png` is larger than `MAX_SOLID_COVER_PREDECESSOR_BYTES`, and natural sorting puts `page1.png` first, so scan must defer its cover. Run:
+Compress the large zero-filled member so the checked-in file stays small; do not force stored mode. Use no timestamps so output is deterministic. Run from the repository root:
 
 ```sh
-cargo run -p rust_lib_burrow --example build_cbr_fixture
+cargo run --manifest-path rust/Cargo.toml --example build_cbr_over_bound_fixture
+git diff --exit-code test/fixtures/epub/mini.cbr
 ```
+
+Expected: the new fixture is written, `mini.cbr` has no diff, and the new fixture is small compared with 4 MiB.
 
 - [ ] **Step 2: Add failing Rust unit and integration tests**
 
-In `rust/src/epub/comic.rs`'s `#[cfg(test)] mod tests`, add unit tests for the scan-budget outcome helper using real `rars` errors:
+In `rust/src/epub/comic.rs`'s `#[cfg(test)] mod tests`, add unit tests for the scan-budget outcome helper and a real read-limit integration test. Use actual `rars` errors for the pure mapper, and build a real small solid RAR archive for the read-limit test:
 
 ```rust
 #[test]
-fn scan_cover_resource_limits_defer_to_open() {
+fn scan_cover_outcome_defers_resource_limits() {
     let total = rars::Error::TotalOutputLimitExceeded {
         limit: 1024,
         required: 2048,
@@ -99,17 +120,41 @@ fn scan_cover_resource_limits_defer_to_open() {
         limit: 1024,
         required: 2048,
     };
-    assert_eq!(scan_cover_read_outcome(Err(total), "reading page page1.png").unwrap(), None);
-    assert_eq!(scan_cover_read_outcome(Err(dictionary), "reading page page1.png").unwrap(), None);
+    assert_eq!(
+        scan_cover_read_outcome(Err(total), "reading page page1.png").unwrap(),
+        None
+    );
+    assert_eq!(
+        scan_cover_read_outcome(Err(dictionary), "reading page page1.png").unwrap(),
+        None
+    );
 }
 
 #[test]
-fn scan_cover_non_resource_errors_remain_errors() {
+fn scan_cover_outcome_treats_missing_member_as_permanent() {
+    let err = scan_cover_read_outcome(Ok(None), "reading page page1.png").unwrap_err();
+    assert!(err.starts_with("INVALID_ARCHIVE: reading page page1.png"), "{err}");
+    assert!(!err.contains("Not a valid CBR"));
+}
+
+#[test]
+fn scan_cover_outcome_keeps_non_resource_errors() {
     let bad = rars::Error::InvalidHeader("bad page data");
     let err = scan_cover_read_outcome(Err(bad), "reading page page1.png").unwrap_err();
     assert!(err.starts_with("INVALID_ARCHIVE: reading page page1.png"), "{err}");
 }
+
+#[test]
+fn scan_cover_real_bounded_read_reaches_resource_limit_deferral() {
+    // Build a real solid RAR with one stored page, open it as CbrPageSource,
+    // and force a total-output budget smaller than the selected member.
+    // Assert rars itself reports ErrorKind::ResourceLimit, then assert
+    // read_solid_cover_with_total_limit maps that real error to Ok(None).
+    ...
+}
 ```
+
+The real read-limit test must call `archive.read_member_at_with_options` with a deliberately tiny budget (for example `1` byte for a larger page) and assert the returned error's `kind()` is `rars::ErrorKind::ResourceLimit`, then call `read_solid_cover_with_total_limit` with the same tiny budget and assert `Ok(None)`. Use a temporary file under `std::env::temp_dir()` and remove it at the end.
 
 In `rust/tests/comic_fixtures.rs`, add a solid-aware RAR helper using `rars::Builder::new(rars::ArchiveVersion::Rar50).solid(solid)` and these integration tests:
 
@@ -191,12 +236,22 @@ fn cbr_metadata_open_permission_error_stays_transient_and_reader_mapping_is_unch
         return;
     }
 
-    let metadata_err = CbrPageSource::open_for_metadata(&locked).err().expect("metadata open fails");
-    assert!(metadata_err.starts_with("COMIC_ERROR: Cannot open CBR:"), "{metadata_err}");
+    let metadata_err = CbrPageSource::open_for_metadata(&locked)
+        .err()
+        .expect("metadata open fails");
+    assert!(
+        metadata_err.starts_with("COMIC_ERROR: Cannot open CBR:"),
+        "{metadata_err}"
+    );
     assert!(!metadata_err.contains("INVALID_ARCHIVE"));
 
-    let reader_err = CbrPageSource::open(&locked, None).err().expect("reader open fails");
-    assert!(reader_err.starts_with("INVALID_ARCHIVE: Not a valid CBR/RAR archive"), "{reader_err}");
+    let reader_err = CbrPageSource::open(&locked, None)
+        .err()
+        .expect("reader open fails");
+    assert!(
+        reader_err.starts_with("INVALID_ARCHIVE: Not a valid CBR/RAR archive"),
+        "{reader_err}"
+    );
     assert!(!reader_err.starts_with("COMIC_ERROR:"));
 
     std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o644)).unwrap();
@@ -212,7 +267,7 @@ Expected: FAIL because `extract_metadata_cbr` has no bounded cover path, `open_f
 
 Run: `cargo test --manifest-path rust/Cargo.toml --lib epub::comic::tests::scan_cover`
 
-Expected: FAIL because `scan_cover_read_outcome` does not exist.
+Expected: FAIL because the scan helpers do not exist.
 
 - [ ] **Step 4: Implement the Rust changes in `rust/src/epub/comic.rs`**
 
@@ -228,22 +283,23 @@ rars::ErrorKind::Io | rars::ErrorKind::SourceChanged => {
 
 Keep the existing password, resource-limit, invalid-archive, and fallback arms identical. The reader path keeps mapping unrecognized open errors exactly as today.
 
-Add `MAX_SOLID_COVER_PREDECESSOR_BYTES`, `read_cover_for_scan`, and the pure helper:
+Add `MAX_SOLID_COVER_PREDECESSOR_BYTES`, `read_cover_for_scan`, `read_solid_cover_with_total_limit`, and `scan_cover_read_outcome`:
 
 ```rust
 fn scan_cover_read_outcome(
-    result: Result<Vec<u8>, rars::Error>,
+    result: Result<Option<Vec<u8>>, rars::Error>,
     context: &str,
 ) -> Result<Option<Vec<u8>>, String> {
     match result {
-        Ok(bytes) => Ok(Some(bytes)),
+        Ok(Some(bytes)) => Ok(Some(bytes)),
+        Ok(None) => Err(format!("INVALID_ARCHIVE: {context}: entry not found")),
         Err(error) if error.kind() == rars::ErrorKind::ResourceLimit => Ok(None),
         Err(error) => Err(map_rars_error(&error, context)),
     }
 }
 ```
 
-For the solid path, compute the declared predecessor sum from archive member metadata before decoding. Return `Ok(None)` when the predecessor sum exceeds the bound. Otherwise take the same `read_lock` as `read_page`, call `archive.read_member_at_with_options` with the bounded total output, and pass the result through `scan_cover_read_outcome`. Non-solid calls `read_page(0).map(Some)`.
+For the solid path, compute the declared predecessor sum from archive member metadata before decoding. Return `Ok(None)` when the predecessor sum exceeds the bound. Otherwise call `read_solid_cover_with_total_limit(page, predecessor_sum + page.unpacked_size)`. Non-solid calls `read_page(0).map(Some)`. Preserve the existing `read_page` output limit behavior for the reader path.
 
 Change `extract_metadata_cbr` to use `CbrPageSource::open_for_metadata`, call `read_cover_for_scan(MAX_SOLID_COVER_PREDECESSOR_BYTES)?`, and place the resulting `Option<Vec<u8>>` directly in `cover_bytes`.
 
@@ -259,24 +315,25 @@ Run: `cargo test --manifest-path rust/Cargo.toml --lib epub::comic::tests`
 
 Expected: PASS.
 
-- [ ] **Step 6: Format and commit Rust production, fixture, and tracked tests**
+- [ ] **Step 6: Format and commit Rust production, fixture, generator, and tracked tests**
 
 Run: `cargo fmt --manifest-path rust/Cargo.toml`
 
 ```bash
 git add rust/src/epub/comic.rs rust/src/api/epub.rs \
-  rust/examples/build_cbr_fixture.rs \
+  rust/examples/build_cbr_over_bound_fixture.rs \
   rust/tests/comic_fixtures.rs rust/tests/fixtures/cbr_over_bound_solid.cbr
 git commit -m "feat(comic): bound CBR scan cover reads"
 ```
 
 ---
 
-### Task 2: Add metadata-only Dart classification and tracked scan checks
+### Task 2: Add metadata-only Dart classification, update the obsolete test, and add tracked checks
 
 **Files:**
 - Modify: `lib/services/epub/rust_epub_engine.dart` (`_extractCbrMetadata`, new `isRustCorruptCbrMetadataFailure`, doc comments; do not change `isRustCorruptCbrFailure`)
 - Modify: `lib/services/library_service.dart` (`setCoverIfMissing` comment only)
+- Modify: `test/epub_engine/non_epub_metadata_test.dart` (update obsolete CBR cover expectations; narrow test-policy exception)
 - Add: `tool/cbr_scan_cover_checks.dart` (tracked Dart verification checks)
 
 **Interfaces:**
@@ -284,9 +341,59 @@ git commit -m "feat(comic): bound CBR scan cover reads"
 - Produces: `isRustCorruptCbrMetadataFailure(Object error) -> bool`. It returns false for an existing `FormatException`; otherwise true when `isRustCorruptCbrFailure(error)` is true or the message contains `INVALID_ARCHIVE`, `PASSWORD_REQUIRED`, `LIMIT_ARCHIVE`, `LIMIT_METADATA`, `LIMIT_PAGE`, or `LIMIT_WORKSPACE`. It does not match `COMIC_ERROR`, `NOT_FOUND`, `Cannot open CBR`, or `LIMIT_STORAGE`.
 - Produces: `_extractCbrMetadata(String path) -> Future<ParsedMetadata>` that converts `isRustCorruptCbrMetadataFailure(e)` errors to `FormatException` and rethrows all others unchanged.
 
-- [ ] **Step 1: Write the tracked Dart checks in `tool/cbr_scan_cover_checks.dart`**
+- [ ] **Step 1: Update the obsolete existing metadata test**
 
-Use a fake `PathProviderPlatform`, in-memory `AppDatabase.forTesting`, `SharedPreferences.setMockInitialValues({})`, and a `LibraryService` helper that subscribes to the next `MetadataStatusType.completed` before importing. Add checks for:
+In `test/epub_engine/non_epub_metadata_test.dart`, update the file header comment to describe a first-page CBR cover rather than a deferred CBR cover. Rename and update `Rust CBR metadata defers the cover` to expect the first natural-sorted page:
+
+```dart
+test('Rust CBR metadata carries the first page as cover', () async {
+  const path = _cbrFixture;
+  final actual = await const RustEpubEngine().extractMetadata(path);
+
+  expect(actual.title, 'mini');
+  expect(actual.author, isEmpty);
+  expect(actual.coverBytes, isNotNull);
+
+  final raw = await rust.extractMetadataCbr(path: path);
+  expect(raw.title, 'mini', reason: 'FFI title');
+  expect(raw.author, isEmpty, reason: 'FFI author');
+  expect(raw.coverBytes, isNotNull, reason: 'FFI cover present');
+
+  final parsed = await rust.parseCbr(path: path);
+  expect(
+    raw.coverBytes,
+    orderedEquals(parsed.pages.first.imageBytes),
+    reason: 'FFI cover is the natural-first page',
+  );
+  final downscaled = prepareCover(raw.coverBytes);
+  expect(
+    actual.coverBytes,
+    orderedEquals(downscaled!),
+    reason: 'engine cover is the downscaled FFI cover',
+  );
+});
+```
+
+This is the only existing `test/` file authorized for update and commit by this plan, per the owner review requirement.
+
+- [ ] **Step 2: Write the tracked Dart checks in `tool/cbr_scan_cover_checks.dart`**
+
+Use a fake `PathProviderPlatform`, in-memory `AppDatabase.forTesting`, `SharedPreferences.setMockInitialValues({})`, and a `LibraryService` helper that subscribes to the next `MetadataStatusType.completed` before importing. Because `test/flutter_test_config.dart` does not apply to `tool/`, the checks file must initialize the environment itself:
+
+```dart
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    blockLibraryForOnboardingTest = false;
+    await RustLib.init();
+  });
+
+  // checks...
+}
+```
+
+Add checks for:
 
 1. Normal `mini.cbr` metadata through `RustEpubEngine.extractMetadata` returns a non-null downscaled cover equal to `prepareCover(raw.coverBytes)` and raw cover equal to `(await rust.parseCbr(path: path)).pages.first.imageBytes`.
 
@@ -310,21 +417,29 @@ Define `lastPngOffset(List<int> bytes)` in the checks file by scanning for the 8
 const readFailure = 'INVALID_ARCHIVE: reading page page1.png: checksum mismatch';
 expect(isRustCorruptCbrFailure(readFailure), isFalse);
 expect(isRustCorruptCbrMetadataFailure(readFailure), isTrue);
-expect(isRustCorruptCbrMetadataFailure('COMIC_ERROR: Cannot open CBR: Permission denied'), isFalse);
-expect(isRustCorruptCbrMetadataFailure('LIMIT_STORAGE: reading page: disk full'), isFalse);
+expect(
+  isRustCorruptCbrMetadataFailure('COMIC_ERROR: Cannot open CBR: Permission denied'),
+  isFalse,
+);
+expect(
+  isRustCorruptCbrMetadataFailure('LIMIT_STORAGE: reading page: disk full'),
+  isFalse,
+);
 ```
 
 3. Worker permanent-failure outcome: import the corrupted CBR, await the next metadata completed event, and assert `book.metadataComplete == true` and `book.coverPath == null`.
 
 4. Worker retryable I/O outcome on Unix when permissions are enforced: copy `mini.cbr`, `chmod 000`, import, await completed, assert `book.metadataComplete == false` and `book.coverPath == null`. Restore `chmod 644`, call `service.resumeMetadataExtraction()`, await the next completed event, then assert `book.metadataComplete == true`, `book.coverPath != null`, and the cover file exists. Skip this check if opening the `000` file still succeeds, such as when running as root.
 
-- [ ] **Step 2: Run the tracked checks and verify the classification checks fail**
+- [ ] **Step 3: Build the host Rust library and verify the classification checks fail**
+
+Run: `cargo build --manifest-path rust/Cargo.toml --release`
 
 Run: `flutter test tool/cbr_scan_cover_checks.dart`
 
-Expected: The corrupt payload error is rethrown as a raw string instead of `FormatException`. If Task 1 is already applied, the permission retry check should pass.
+Expected: The corrupt payload error is rethrown as a raw string instead of `FormatException`. If Task 1 is already applied, the permission retry check should pass. The existing metadata test may fail until the Dart production classifier and Rust changes are both applied.
 
-- [ ] **Step 3: Implement the Dart metadata classifier in `lib/services/epub/rust_epub_engine.dart`**
+- [ ] **Step 4: Implement the Dart metadata classifier in `lib/services/epub/rust_epub_engine.dart`**
 
 Keep `isRustCorruptCbrFailure` exactly as it is. Add:
 
@@ -346,9 +461,11 @@ Make `_extractCbrMetadata` mirror `_extractCbzMetadata` but call `isRustCorruptC
 
 Update Dart comments that still describe CBR covers as always deferred: CBR covers are extracted when page 0 is within the scan bound, and solid archives above the bound or scans whose cover read hits a scan-budget resource limit fall back to open-time backfill. Update the `LibraryService.setCoverIfMissing` comment to describe it as the fallback for missing covers, including deferred solid CBRs and older CBR imports.
 
-- [ ] **Step 4: Run the tracked checks and analyzer**
+- [ ] **Step 5: Rebuild, run the checks and obsolete test, and run analyzer**
 
-Run: `flutter test tool/cbr_scan_cover_checks.dart`
+Run: `cargo build --manifest-path rust/Cargo.toml --release`
+
+Run: `flutter test test/epub_engine/non_epub_metadata_test.dart tool/cbr_scan_cover_checks.dart`
 
 Expected: PASS.
 
@@ -356,24 +473,28 @@ Run: `flutter analyze lib/services/epub/rust_epub_engine.dart lib/services/libra
 
 Expected: No issues.
 
-- [ ] **Step 5: Commit Dart production plus tracked checks**
+- [ ] **Step 6: Commit Dart production, updated metadata test, and tracked checks**
 
 ```bash
 git add lib/services/epub/rust_epub_engine.dart lib/services/library_service.dart \
+  test/epub_engine/non_epub_metadata_test.dart \
   tool/cbr_scan_cover_checks.dart
 git commit -m "fix(metadata): classify CBR scan cover failures"
 ```
 
 ---
 
-### Task 3: Verify over-bound solid CBR scan deferral and open-time fallback end to end
+### Task 3: Verify over-bound solid CBR scan deferral and open-time fallback end to end, and wire automated checks
 
 **Files:**
-- Modify: `tool/cbr_scan_cover_checks.dart` (add the end-to-end fallback check from Task 2)
+- Modify: `tool/cbr_scan_cover_checks.dart` (add the end-to-end fallback check)
+- Modify: `.github/workflows/rust.yml` (setup Flutter/Rust and run tracked Dart checks on relevant changes)
+- Modify: `.github/workflows/release.yml` (build host Rust release library and run tracked Dart checks)
+- Modify: `README.md` (document host build and tracked checks command)
 
 **Interfaces:**
 - Consumes: `LibraryService.importFileFast`, `MetadataStatusType.completed`, `ComicReaderController.loadComicPages`, `LibraryService.debugAttachDatabase`, `LibraryService.debugAddAll`, and `rust/tests/fixtures/cbr_over_bound_solid.cbr`.
-- Produces: no production changes. The check proves that scan leaves the over-bound solid CBR coverless and that opening it through the controller backfills the cover.
+- Produces: no production changes. The check proves that scan leaves the over-bound solid CBR coverless and that opening it through the controller backfills the cover. CI runs the check automatically after building the host release library.
 
 - [ ] **Step 1: Add the end-to-end over-bound solid check**
 
@@ -415,24 +536,74 @@ expect(File(savedCover!).existsSync(), isTrue);
 ctrl.dispose();
 ```
 
-The 30 second timeout allows solid extraction of the 4 MiB+ predecessor on slower hosts. This check covers the real over-bound solid scan deferral path and the controller's open-time backfill together.
+The 30 second timeout allows solid extraction of the over-bound predecessor on slower hosts. This check covers the real over-bound solid scan deferral path and the controller's open-time backfill together.
 
-- [ ] **Step 2: Run the updated tracked checks**
+- [ ] **Step 2: Wire the checks into GitHub Actions and README**
 
-Run: `flutter test tool/cbr_scan_cover_checks.dart`
+In `.github/workflows/rust.yml`, extend the `push.paths` and `pull_request.paths` filters to include the Dart/Rust files and fixtures this change touches: `lib/services/epub/rust_epub_engine.dart`, `lib/services/library_service.dart`, `lib/controllers/comic_controller.dart`, `tool/cbr_scan_cover_checks.dart`, `test/epub_engine/non_epub_metadata_test.dart`, `test/fixtures/epub/**`, `rust/tests/fixtures/**`, and `pubspec.yaml` (keep existing paths). Add a separate `dart-cbr-checks` job that checks out the repo, sets up Flutter `3.47.7` with `subosito/flutter-action@v2` and stable Rust with `dtolnay/rust-toolchain@stable`, then runs:
+
+```sh
+flutter pub get
+cargo build --manifest-path rust/Cargo.toml --release
+flutter test test/epub_engine/non_epub_metadata_test.dart tool/cbr_scan_cover_checks.dart
+```
+
+In `.github/workflows/release.yml`'s `verify` job, build the host library before Dart tests:
+
+```sh
+cargo build --manifest-path rust/Cargo.toml --release
+```
+
+Update the Dart tests step to run all relevant checks explicitly:
+
+```sh
+flutter test test/tool
+flutter test test/epub_engine/non_epub_metadata_test.dart
+flutter test tool/cbr_scan_cover_checks.dart
+```
+
+In `README.md` under "Useful checks", add the host release build and tracked checks command so the documented local entry point builds a fresh native library:
+
+```sh
+cargo build --manifest-path rust/Cargo.toml --release
+flutter test tool/cbr_scan_cover_checks.dart
+```
+
+Keep the existing `flutter analyze`, `flutter test`, and `cargo test` lines.
+
+- [ ] **Step 3: Rebuild, run the updated tracked checks, and validate CI config**
+
+Run: `cargo build --manifest-path rust/Cargo.toml --release`
+
+Run: `flutter test test/epub_engine/non_epub_metadata_test.dart tool/cbr_scan_cover_checks.dart`
 
 Expected: PASS.
 
-- [ ] **Step 3: Commit the end-to-end check**
+Run: `flutter analyze lib/services/epub/rust_epub_engine.dart lib/services/library_service.dart tool/cbr_scan_cover_checks.dart`
+
+Expected: No issues.
+
+Check the workflow YAML syntax with the repository's available YAML parser or by inspecting the diff for correct indentation and quoting.
+
+- [ ] **Step 4: Commit the end-to-end check and automated CI wiring**
 
 ```bash
-git add tool/cbr_scan_cover_checks.dart
+git add tool/cbr_scan_cover_checks.dart .github/workflows/rust.yml \
+  .github/workflows/release.yml README.md
 git commit -m "test(comic): backfill deferred solid CBR covers on open"
 ```
 
 ---
 
 ## Final Verification
+
+- [ ] Verify the new fixture generator is independent and deterministic:
+
+Run: `cargo run --manifest-path rust/Cargo.toml --example build_cbr_over_bound_fixture`
+
+Run: `git diff --exit-code test/fixtures/epub/mini.cbr rust/tests/fixtures/cbr_over_bound_solid.cbr`
+
+Expected: no diff after regenerating the new fixture; `mini.cbr` is unchanged.
 
 - [ ] Run Rust tests:
 
@@ -444,9 +615,15 @@ Run: `cargo test --manifest-path rust/Cargo.toml --lib epub::comic::tests`
 
 Expected: PASS.
 
-- [ ] Run Dart tracked checks and existing related tests:
+- [ ] Build the fresh host Rust library before any Dart verification:
 
-Run: `flutter test tool/cbr_scan_cover_checks.dart test/comic_controller_test.dart test/library_service_test.dart test/epub_engine/cbr_rust_test.dart`
+Run: `cargo build --manifest-path rust/Cargo.toml --release`
+
+Expected: PASS.
+
+- [ ] Run Dart checks and related tests including the updated existing metadata test:
+
+Run: `flutter test test/epub_engine/non_epub_metadata_test.dart tool/cbr_scan_cover_checks.dart test/comic_controller_test.dart test/library_service_test.dart test/epub_engine/cbr_rust_test.dart`
 
 Expected: PASS.
 
@@ -456,8 +633,8 @@ Run: `flutter analyze lib/services/epub/rust_epub_engine.dart lib/services/libra
 
 Expected: No issues.
 
-- [ ] Confirm no restricted test paths or generated FFI files were staged:
+- [ ] Confirm workflow wiring and staging policy:
 
 Run: `git status --short`
 
-Expected: Only intended production files, `rust/tests/` files, and `tool/cbr_scan_cover_checks.dart` are modified. No `test/` files, no `_test.dart` files, and no `frb_generated` diff.
+Expected: Only intended production files, `rust/tests/` files, `tool/cbr_scan_cover_checks.dart`, `.github/workflows/rust.yml`, `.github/workflows/release.yml`, `README.md`, and the one explicitly authorized `test/epub_engine/non_epub_metadata_test.dart` are modified. No other `test/` files, no `_test.dart` files, and no `frb_generated` diff.
