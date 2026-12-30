@@ -12,6 +12,10 @@ const double kBookStackCardHeight = 140;
 const double kBookStackCardRadius = 12;
 const double kBookStackSpread = 28;
 
+/// Tablet scaling for the final book stack.
+const double kBookStackPhoneReferenceWidth = 412;
+const double kBookStackTabletMaxScale = 1.4;
+
 /// Fan angles in degrees, left to right.
 const List<double> kBookStackAngles = [-8, 0, 8];
 
@@ -122,6 +126,10 @@ class _ImportedBookFanState extends State<ImportedBookFan>
     if (widget.books.isEmpty) return const SizedBox.shrink();
     final shown = widget.books.take(3).toList();
     final count = widget.totalCount ?? widget.books.length;
+    final widthScale =
+        (MediaQuery.sizeOf(context).width / kBookStackPhoneReferenceWidth)
+            .clamp(1.0, kBookStackTabletMaxScale);
+    final spread = kBookStackSpread * widthScale;
 
     // Draw order puts the centre card last so it sits on top of the fan.
     final List<_CardSpec> specs;
@@ -133,13 +141,13 @@ class _ImportedBookFanState extends State<ImportedBookFan>
           book: shown[0],
           delayIndex: 0,
           angle: kBookStackAngles[0],
-          dx: -kBookStackSpread * 0.65,
+          dx: -spread * 0.65,
         ),
         _CardSpec(
           book: shown[1],
           delayIndex: 1,
           angle: kBookStackAngles[2],
-          dx: kBookStackSpread * 0.65,
+          dx: spread * 0.65,
         ),
       ];
     } else {
@@ -148,13 +156,13 @@ class _ImportedBookFanState extends State<ImportedBookFan>
           book: shown[0],
           delayIndex: 0,
           angle: kBookStackAngles[0],
-          dx: -kBookStackSpread,
+          dx: -spread,
         ),
         _CardSpec(
           book: shown[2],
           delayIndex: 2,
           angle: kBookStackAngles[2],
-          dx: kBookStackSpread,
+          dx: spread,
         ),
         _CardSpec(
           book: shown[1],
@@ -170,8 +178,8 @@ class _ImportedBookFanState extends State<ImportedBookFan>
           ? '1 book added to your library'
           : '$count books added to your library',
       child: SizedBox(
-        height: kBookStackCardHeight + 32,
-        width: kBookStackCardWidth + kBookStackSpread * 2 + 36,
+        height: (kBookStackCardHeight + 32) * widthScale,
+        width: (kBookStackCardWidth + kBookStackSpread * 2 + 36) * widthScale,
         child: AnimatedBuilder(
           animation: _controller,
           builder: (context, _) {
@@ -185,7 +193,7 @@ class _ImportedBookFanState extends State<ImportedBookFan>
                       final t = _cardProgress(spec.delayIndex);
                       final opacity = t.clamp(0.0, 1.0);
                       final scale = 0.82 + 0.18 * t;
-                      final lift = 14 * (1 - t);
+                      final lift = 14 * widthScale * (1 - t);
                       return Transform.translate(
                         offset: Offset(spec.dx, lift),
                         child: Opacity(
@@ -194,7 +202,10 @@ class _ImportedBookFanState extends State<ImportedBookFan>
                             scale: scale,
                             child: Transform.rotate(
                               angle: spec.angle * math.pi / 180,
-                              child: _BookCard(book: spec.book),
+                              child: _BookCard(
+                                book: spec.book,
+                                scale: widthScale,
+                              ),
                             ),
                           ),
                         ),
@@ -225,9 +236,10 @@ class _CardSpec {
 }
 
 class _BookCard extends StatelessWidget {
-  const _BookCard({required this.book});
+  const _BookCard({required this.book, required this.scale});
 
   final Book book;
+  final double scale;
 
   bool get _hasCover {
     final path = book.coverPath;
@@ -237,32 +249,36 @@ class _BookCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final width = kBookStackCardWidth * scale;
+    final height = kBookStackCardHeight * scale;
     return SizedBox(
-      width: kBookStackCardWidth,
-      height: kBookStackCardHeight,
+      width: width,
+      height: height,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(kBookStackCardRadius),
+        borderRadius: BorderRadius.circular(kBookStackCardRadius * scale),
         child: _hasCover
             ? Image.file(
                 File(book.coverPath!),
-                width: kBookStackCardWidth,
-                height: kBookStackCardHeight,
+                width: width,
+                height: height,
                 fit: BoxFit.cover,
                 gaplessPlayback: true,
-                cacheWidth: 300,
-                cacheHeight: 450,
-                errorBuilder: (_, _, _) => _LetterCard(book: book),
+                cacheWidth: (300 * scale).round(),
+                cacheHeight: (450 * scale).round(),
+                errorBuilder: (_, _, _) =>
+                    _LetterCard(book: book, scale: scale),
               )
-            : _LetterCard(book: book),
+            : _LetterCard(book: book, scale: scale),
       ),
     );
   }
 }
 
 class _LetterCard extends StatelessWidget {
-  const _LetterCard({required this.book});
+  const _LetterCard({required this.book, required this.scale});
 
   final Book book;
+  final double scale;
 
   String get _letter {
     var title = book.displayTitle.trim();
@@ -284,7 +300,7 @@ class _LetterCard extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: 'Fraunces',
-              fontSize: 52,
+              fontSize: 52 * scale,
               fontWeight: FontWeight.w700,
               height: 1,
               color: scheme.onSecondaryContainer,
