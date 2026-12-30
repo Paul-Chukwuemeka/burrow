@@ -41,7 +41,7 @@
 - `Ok(None)` from `read_member_at_with_options` for the selected cover member becomes a permanent `INVALID_ARCHIVE: ... entry not found` error, because an indexed image member must be readable by index.
 - Keep cover downscaling in Dart through `EpubDtoMapper`; Rust returns raw first-page bytes when a scan cover is available.
 - Keep natural-sort order identical to `parse_cbr` and CBZ metadata: index 0 is the first image entry after natural sorting, not the first archive entry.
-- Preserve transient CBR metadata open/read failures as retryable. Only permanent archive conditions become `FormatException` in metadata extraction. Classify by the actual Rust error prefix after unwrapping `AnyhowException(...)`, never by searching the whole message. Known transient prefixes win before any legacy fallback phrase matching, so filenames containing tokens such as `INVALID_ARCHIVE` or `Not a valid CBR` cannot flip a transient failure.
+- Preserve transient CBR metadata open/read failures as retryable. Only permanent archive conditions become `FormatException` in metadata extraction. Classify by the actual Rust error prefix after unwrapping `AnyhowException(...)`, never by searching the whole message. Known transient prefixes, including the unprefixed-origin `Cannot open CBR:` message from the initial filesystem check, win before any legacy fallback. Legacy phrase matching is limited to recognized message beginnings, so filenames containing tokens such as `INVALID_ARCHIVE` or `Not a valid CBR` cannot flip a transient failure.
 - Test commit policy: new Dart checks go in the allowed tracked location `tool/cbr_scan_cover_checks.dart`, outside `test/` and not ending in `_test.dart`. The repository owner explicitly approved a narrow exception on 2026-12-30, limited to updating and committing `test/epub_engine/non_epub_metadata_test.dart` so its obsolete CBR cover assertions stay correct. Do not stage any other `test/` file or `_test.dart` file.
 - Commit audit: record `BASE=$(git rev-parse HEAD)` before Task 1. Before every task commit, inspect `git diff --cached --name-status` and confirm it matches the exact file list for that task. After all tasks, inspect `git log --oneline "$BASE"..HEAD` and `git diff --name-status "$BASE"..HEAD` so committed files, not just working-tree status, are verified.
 - Host library freshness: every Dart verification command in this plan builds `rust/target/release` explicitly with `cargo build --manifest-path rust/Cargo.toml --release` before `flutter test`. The checks file calls `TestWidgetsFlutterBinding.ensureInitialized()`, sets `blockLibraryForOnboardingTest = false`, and awaits `RustLib.init()` before running checks.
@@ -59,6 +59,7 @@
 - A real page-read failure whose message lacks `Not a valid CBR`, by corrupting the stored page payload, must become `FormatException` and mark the worker's book complete without retrying forever. Covered by a Rust error test and a Dart worker permanent-failure check.
 - Reader behavior must stay unchanged: `CbrPageSource::open` keeps its old mapping, and `isRustCorruptCbrFailure` still returns false for a CbrPageSource `INVALID_ARCHIVE` read message while the metadata helper returns true. Covered by scoped-method assertions and helper tests.
 - A transient error whose filename contains a permanent-looking token must remain transient both raw and wrapped in `AnyhowException(...)`. For example, `LIMIT_STORAGE: reading page INVALID_ARCHIVE.png: disk full` and its `AnyhowException(...)` form must return false, while `AnyhowException(INVALID_ARCHIVE: reading page COMIC_ERROR.png: corrupt)` must return true. Covered by direct classifier checks.
+- An unprefixed `Cannot open CBR: ...` transient message with `Not a valid CBR` in the path must return false in raw and wrapped forms. Legacy permanent phrases match only at the start of the message, not anywhere in the text. Covered by direct classifier checks.
 - The existing `test/epub_engine/non_epub_metadata_test.dart` expectations must reflect the new non-null CBR cover and pass in local verification and CI.
 - An existing CBR library row with no cover, including one whose scan cover was deferred by the over-bound solid policy, must get a cover when opened through `ComicReaderController.loadComicPages`. Covered by an end-to-end controller check using the over-bound solid fixture with the listener attached before the call.
 - All new Dart checks must run automatically in CI and must build the host Rust library explicitly before running, so a stale or missing native binary cannot mask results.
@@ -345,7 +346,7 @@ git commit -m "feat(comic): bound CBR scan cover reads"
 
 **Interfaces:**
 - Consumes: `rust.extractMetadataCbr(path: path)`, which now returns a cover when allowed and throws stable Rust prefixes on failure.
-- Produces: `isRustCorruptCbrMetadataFailure(Object error) -> bool`. It returns false for an existing `FormatException`. Otherwise it unwraps one `AnyhowException(...)` wrapper when present, then checks the actual string prefix. Permanent prefixes are `INVALID_ARCHIVE:`, `PASSWORD_REQUIRED:`, `LIMIT_ARCHIVE:`, `LIMIT_METADATA:`, `LIMIT_PAGE:`, and `LIMIT_WORKSPACE:`. Transient prefixes are `COMIC_ERROR:`, `LIMIT_STORAGE:`, `NOT_FOUND:`, and `CANCELLED:`. If a message has a known prefix, that prefix decides the result and no substring search runs. Only an unprefixed legacy message falls back to `isRustCorruptCbrFailure` phrase matching.
+- Produces: `isRustCorruptCbrMetadataFailure(Object error) -> bool`. It returns false for an existing `FormatException`. Otherwise it unwraps one `AnyhowException(...)` wrapper when present, then checks the actual string prefix. Permanent prefixes are `INVALID_ARCHIVE:`, `PASSWORD_REQUIRED:`, `LIMIT_ARCHIVE:`, `LIMIT_METADATA:`, `LIMIT_PAGE:`, and `LIMIT_WORKSPACE:`. Transient prefixes are `COMIC_ERROR:`, `LIMIT_STORAGE:`, `NOT_FOUND:`, `CANCELLED:`, and `Cannot open CBR:`. If a message has a known prefix, that prefix decides the result and no substring search runs. Only an unprefixed legacy message falls back to matching the recognized legacy phrases at the beginning of the message, never with `contains`.
 - Produces: `_extractCbrMetadata(String path) -> Future<ParsedMetadata>` that converts `isRustCorruptCbrMetadataFailure(e)` errors to `FormatException` and rethrows all others unchanged.
 
 - [ ] **Step 1: Update the obsolete existing metadata test**
@@ -468,6 +469,26 @@ expect(
   ),
   isTrue,
 );
+expect(
+  isRustCorruptCbrMetadataFailure(
+    'Cannot open CBR: /books/Not a valid CBR.png: permission denied',
+  ),
+  isFalse,
+);
+expect(
+  isRustCorruptCbrMetadataFailure(
+    'AnyhowException(Cannot open CBR: /books/Not a valid CBR.png: permission denied)',
+  ),
+  isFalse,
+);
+expect(
+  isRustCorruptCbrMetadataFailure('Not a valid CBR/RAR archive'),
+  isTrue,
+);
+expect(
+  isRustCorruptCbrMetadataFailure('prefix Not a valid CBR message'),
+  isFalse,
+);
 ```
 
 3. Worker permanent-failure outcome: import the corrupted CBR, await the next metadata completed event, and assert `book.metadataComplete == true` and `book.coverPath == null`.
@@ -515,12 +536,20 @@ bool isRustCorruptCbrMetadataFailure(Object error) {
     'LIMIT_STORAGE:',
     'NOT_FOUND:',
     'CANCELLED:',
+    'Cannot open CBR:',
   ];
   for (final prefix in transientPrefixes) {
     if (message.startsWith(prefix)) return false;
   }
-  // Only unprefixed legacy messages use phrase matching.
-  return isRustCorruptCbrFailure(message);
+  // Only unprefixed legacy messages use phrase matching, and only at the start.
+  const legacyPermanentPrefixes = [
+    'CBR file too large',
+    'Not a valid CBR',
+    'Failed to extract CBR archive',
+    'No images found in comic archive',
+    'decompressed size exceeds',
+  ];
+  return legacyPermanentPrefixes.any(message.startsWith);
 }
 ```
 
