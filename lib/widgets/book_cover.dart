@@ -212,19 +212,24 @@ class _FittedTitle extends StatelessWidget {
 
   static const _maxFontSize = 15.0;
   static const _minFontSize = 8.5;
+  static const _lineHeight = 1.22;
+  static const _maxTitleLines = 3;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        var size = _maxFontSize;
-        // Shrink until the wrapped title fits three lines within the box.
-        while (size > _minFontSize && !_fits(size, constraints)) {
-          size -= 0.5;
-        }
         if (constraints.maxHeight < 20 || constraints.maxWidth < 20) {
           return const SizedBox.shrink();
         }
+        final showAuthor = _showAuthor(constraints);
+        var size = _maxFontSize;
+        // Shrink until the wrapped title fits the lines that fit in the box.
+        while (size > _minFontSize && !_fits(size, constraints, showAuthor)) {
+          size -= 0.5;
+        }
+        final maxLines = _titleLines(size, constraints, showAuthor);
+        if (maxLines < 1) return const SizedBox.shrink();
         return SizedBox(
           width: constraints.maxWidth,
           height: constraints.maxHeight,
@@ -235,17 +240,17 @@ class _FittedTitle extends StatelessWidget {
               Text(
                 title,
                 textAlign: TextAlign.center,
-                maxLines: 3,
+                maxLines: maxLines,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: size,
                   fontWeight: FontWeight.w700,
-                  height: 1.22,
+                  height: _lineHeight,
                   letterSpacing: 0.1,
                 ),
               ),
-              if (author.isNotEmpty && constraints.maxHeight > 40)
+              if (showAuthor)
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
@@ -268,7 +273,28 @@ class _FittedTitle extends StatelessWidget {
     );
   }
 
-  bool _fits(double fontSize, BoxConstraints constraints) {
+  bool _showAuthor(BoxConstraints constraints) =>
+      author.isNotEmpty && constraints.maxHeight > 40;
+
+  double _authorExtent(double fontSize) => fontSize * 0.58 + 4;
+
+  int _titleLines(
+    double fontSize,
+    BoxConstraints constraints,
+    bool showAuthor,
+  ) {
+    final available =
+        constraints.maxHeight -
+        (showAuthor ? _authorExtent(fontSize) : 0.0) -
+        0.5;
+    if (available <= 0) return 0;
+    final lines = (available / (fontSize * _lineHeight)).floor();
+    return lines.clamp(0, _maxTitleLines);
+  }
+
+  bool _fits(double fontSize, BoxConstraints constraints, bool showAuthor) {
+    final maxLines = _titleLines(fontSize, constraints, showAuthor);
+    if (maxLines < 1) return false;
     final painter = TextPainter(
       text: TextSpan(
         text: title,
@@ -276,18 +302,13 @@ class _FittedTitle extends StatelessWidget {
           color: Colors.white,
           fontSize: fontSize,
           fontWeight: FontWeight.w700,
-          height: 1.22,
+          height: _lineHeight,
         ),
       ),
-      maxLines: 3,
+      maxLines: maxLines,
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: constraints.maxWidth);
-    // The author line sits under the title when the box is tall enough, and
-    // it takes real height. Checking the title alone let the pair overflow
-    // the cover bottom by a few pixels on small fan-sized covers.
-    final authorExtent = author.isNotEmpty && constraints.maxHeight > 40
-        ? fontSize * 0.58 + 4
-        : 0.0;
+    final authorExtent = showAuthor ? _authorExtent(fontSize) : 0.0;
     final fits =
         painter.height + authorExtent <= constraints.maxHeight &&
         !painter.didExceedMaxLines;
