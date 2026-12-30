@@ -202,11 +202,6 @@ class _EditBookScreenState extends State<EditBookScreen> {
   late final TextEditingController _isbnCtrl;
   late final TextEditingController _pubDateCtrl;
   late final TextEditingController _reviewCtrl;
-  late final TextEditingController _rightsCtrl;
-  late final TextEditingController _typeCtrl;
-  late final TextEditingController _sourceCtrl;
-  late final TextEditingController _titleSortCtrl;
-  late final TextEditingController _authorSortCtrl;
 
   List<String> _genres = [];
   String? _languageCode;
@@ -229,11 +224,6 @@ class _EditBookScreenState extends State<EditBookScreen> {
     _isbnCtrl = TextEditingController();
     _pubDateCtrl = TextEditingController();
     _reviewCtrl = TextEditingController();
-    _rightsCtrl = TextEditingController();
-    _typeCtrl = TextEditingController();
-    _sourceCtrl = TextEditingController();
-    _titleSortCtrl = TextEditingController();
-    _authorSortCtrl = TextEditingController();
     _loadFromBook(widget.book);
   }
 
@@ -257,11 +247,6 @@ class _EditBookScreenState extends State<EditBookScreen> {
     _publisherCtrl.text = b.publisher ?? '';
     _isbnCtrl.text = b.isbn ?? '';
     _reviewCtrl.text = b.review ?? '';
-    _rightsCtrl.text = b.rights ?? '';
-    _typeCtrl.text = b.type ?? '';
-    _sourceCtrl.text = b.source ?? '';
-    _titleSortCtrl.text = b.titleSort ?? '';
-    _authorSortCtrl.text = b.authorSort ?? '';
     _genres = _splitGenres(b.genre);
     final rawLanguage = b.language?.trim() ?? '';
     _languageCode = rawLanguage.isEmpty ? null : rawLanguage;
@@ -285,11 +270,6 @@ class _EditBookScreenState extends State<EditBookScreen> {
     _isbnCtrl.dispose();
     _pubDateCtrl.dispose();
     _reviewCtrl.dispose();
-    _rightsCtrl.dispose();
-    _typeCtrl.dispose();
-    _sourceCtrl.dispose();
-    _titleSortCtrl.dispose();
-    _authorSortCtrl.dispose();
     super.dispose();
   }
 
@@ -319,6 +299,7 @@ class _EditBookScreenState extends State<EditBookScreen> {
     final publicationDate = _publicationDate != null
         ? _formatIsoDate(_publicationDate!)
         : optional(_pubDateCtrl);
+    final stored = _book;
 
     setState(() => _saving = true);
     try {
@@ -336,11 +317,11 @@ class _EditBookScreenState extends State<EditBookScreen> {
         language: _languageCode,
         review: optional(_reviewCtrl),
         publicationDate: publicationDate,
-        rights: optional(_rightsCtrl),
-        type: optional(_typeCtrl),
-        source: optional(_sourceCtrl),
-        titleSort: optional(_titleSortCtrl),
-        authorSort: optional(_authorSortCtrl),
+        rights: stored.rights,
+        type: stored.type,
+        source: stored.source,
+        titleSort: stored.titleSort,
+        authorSort: stored.authorSort,
         replaceFields: true,
       );
 
@@ -376,11 +357,6 @@ class _EditBookScreenState extends State<EditBookScreen> {
         _pubDateCtrl.text = _publicationDate != null
             ? _formatDateOnly(_publicationDate!)
             : (meta.publicationDate ?? '');
-        _rightsCtrl.text = meta.rights ?? '';
-        _typeCtrl.text = meta.type ?? '';
-        _sourceCtrl.text = meta.source ?? '';
-        _titleSortCtrl.text = meta.titleSort ?? '';
-        _authorSortCtrl.text = meta.authorSort ?? '';
       });
       BurrowToast.show(context, 'Metadata refetched');
     } catch (e) {
@@ -705,15 +681,6 @@ class _EditBookScreenState extends State<EditBookScreen> {
                   maxLines: 4,
                 ),
               ],
-            ),
-            const SizedBox(height: 20),
-
-            _AdvancedFields(
-              rightsCtrl: _rightsCtrl,
-              typeCtrl: _typeCtrl,
-              sourceCtrl: _sourceCtrl,
-              titleSortCtrl: _titleSortCtrl,
-              authorSortCtrl: _authorSortCtrl,
             ),
           ],
         ),
@@ -1098,63 +1065,6 @@ class _GenreField extends StatelessWidget {
           ],
         ),
       ],
-    );
-  }
-}
-
-class _AdvancedFields extends StatelessWidget {
-  const _AdvancedFields({
-    required this.rightsCtrl,
-    required this.typeCtrl,
-    required this.sourceCtrl,
-    required this.titleSortCtrl,
-    required this.authorSortCtrl,
-  });
-
-  final TextEditingController rightsCtrl;
-  final TextEditingController typeCtrl;
-  final TextEditingController sourceCtrl;
-  final TextEditingController titleSortCtrl;
-  final TextEditingController authorSortCtrl;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(Burrow.shapeMd),
-    );
-    return Material(
-      color: scheme.surfaceContainerLow,
-      shape: shape,
-      clipBehavior: Clip.antiAlias,
-      child: Theme(
-        data: theme.copyWith(dividerColor: Colors.transparent),
-        child: ExpansionTile(
-          shape: shape,
-          collapsedShape: shape,
-          tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          leading: Icon(Icons.tune_rounded, color: scheme.primary),
-          title: Text(
-            'Advanced fields',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          children: [
-            _Field(label: 'Rights', controller: rightsCtrl),
-            const SizedBox(height: 8),
-            _Field(label: 'Type', controller: typeCtrl),
-            const SizedBox(height: 8),
-            _Field(label: 'Source', controller: sourceCtrl),
-            const SizedBox(height: 8),
-            _Field(label: 'Title sort', controller: titleSortCtrl),
-            const SizedBox(height: 8),
-            _Field(label: 'Author sort', controller: authorSortCtrl),
-          ],
-        ),
-      ),
     );
   }
 }
