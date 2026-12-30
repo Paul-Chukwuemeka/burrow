@@ -160,8 +160,10 @@ class RustEpubEngine implements EpubEngine {
   ///
   /// Every format routes to Rust: EPUBs read the OPF manifest, while TXT/CBZ/
   /// CBR/PDF go through the `extractMetadataTxt/Cbz/Cbr/Pdf` ports
-  /// (filename-derived title, first-page comic cover, deferred CBR cover).
-  /// Corrupt books surface as a [FormatException].
+  /// (filename-derived title, first-page comic cover). A solid CBR whose cover
+  /// is above the scan bound, or whose bounded scan hits a resource limit,
+  /// defers its cover to open-time backfill. Corrupt books surface as a
+  /// [FormatException].
   @override
   Future<ParsedMetadata> extractMetadata(String path) async {
     switch (formatFromExtension(path)) {
@@ -230,15 +232,26 @@ class RustEpubEngine implements EpubEngine {
 
   /// Extracts CBR metadata through the FFI `extractMetadataCbr` port.
   ///
-  /// The archive is never touched: metadata carries only the filename-derived
-  /// title and series, with the cover deferred (null) until the comic is
-  /// opened.
+  /// Page 0 is extracted as the cover when scan can read it within bounds.
+  /// Solid archives above the bound, or bounded scans that hit a resource
+  /// limit, return null and defer the cover to open-time backfill. Permanent
+  /// archive failures surface as a [FormatException]; transient failures
+  /// rethrow and retry.
   Future<ParsedMetadata> _extractCbrMetadata(String path) async {
-    final metadata = await rust.extractMetadataCbr(path: path);
-    return await EpubDtoMapper.toParsedMetadata(
-      metadata,
-      fallbackTitle: titleFromFilename(path),
-    );
+    try {
+      final metadata = await rust.extractMetadataCbr(path: path);
+      return await EpubDtoMapper.toParsedMetadata(
+        metadata,
+        fallbackTitle: titleFromFilename(path),
+      );
+    } on FormatException {
+      rethrow;
+    } catch (e) {
+      if (isRustCorruptCbrMetadataFailure(e)) {
+        throw FormatException(e.toString());
+      }
+      rethrow;
+    }
   }
 
   /// Extracts PDF metadata through the FFI `extractMetadataPdf` port.
@@ -498,6 +511,55 @@ bool isRustCorruptCbrFailure(Object error) {
       message.contains('Failed to extract CBR archive') ||
       message.contains('No images found in comic archive') ||
       message.contains('decompressed size exceeds');
+}
+
+String _unwrapRustErrorMessage(Object error) {
+  final raw = error.toString().trim();
+  const wrapper = 'AnyhowException(';
+  if (raw.startsWith(wrapper) && raw.endsWith(')')) {
+    return raw.substring(wrapper.length, raw.length - 1).trim();
+  }
+  return raw;
+}
+
+/// Whether a Rust CBR metadata failure means "permanently unreadable" and
+/// must be surfaced as a [FormatException]. Metadata classification uses the
+/// actual Rust error prefix after unwrapping `AnyhowException(...)`, never a
+/// substring search over the whole message. Known transient prefixes win, and
+/// legacy phrase matching applies only at the start of an unprefixed message.
+bool isRustCorruptCbrMetadataFailure(Object error) {
+  if (error is FormatException) return false;
+  final message = _unwrapRustErrorMessage(error);
+  const permanentPrefixes = [
+    'INVALID_ARCHIVE:',
+    'PASSWORD_REQUIRED:',
+    'LIMIT_ARCHIVE:',
+    'LIMIT_METADATA:',
+    'LIMIT_PAGE:',
+    'LIMIT_WORKSPACE:',
+  ];
+  for (final prefix in permanentPrefixes) {
+    if (message.startsWith(prefix)) return true;
+  }
+  const transientPrefixes = [
+    'COMIC_ERROR:',
+    'LIMIT_STORAGE:',
+    'NOT_FOUND:',
+    'CANCELLED:',
+    'Cannot open CBR:',
+  ];
+  for (final prefix in transientPrefixes) {
+    if (message.startsWith(prefix)) return false;
+  }
+  // Only unprefixed legacy messages use phrase matching, and only at the start.
+  const legacyPermanentPrefixes = [
+    'CBR file too large',
+    'Not a valid CBR',
+    'Failed to extract CBR archive',
+    'No images found in comic archive',
+    'decompressed size exceeds',
+  ];
+  return legacyPermanentPrefixes.any(message.startsWith);
 }
 
 /// The filename-derived title.

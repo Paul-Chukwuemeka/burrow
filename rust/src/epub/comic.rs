@@ -65,6 +65,9 @@ pub const MAX_ARCHIVE_ENTRIES: usize = 100_000;
 pub const MAX_ARCHIVE_METADATA_BYTES: usize = 32 * 1024 * 1024;
 /// Maximum number of image pages in a lazy comic.
 pub const MAX_COMIC_PAGES: usize = 20_000;
+/// Maximum declared decoded predecessor bytes for reading a solid CBR cover
+/// during scan. Larger solid archives defer the cover to open-time backfill.
+pub const MAX_SOLID_COVER_PREDECESSOR_BYTES: u64 = 4 * 1024 * 1024;
 
 const MAX_RAR_HEADER_COUNT: u64 = 100_000;
 const MAX_RAR_HEADER_BYTES: u64 = 64 * 1024 * 1024;
@@ -242,6 +245,18 @@ pub struct SolidProgress {
 
 impl CbrPageSource {
     pub fn open(path: &str, scratch_dir: Option<&str>) -> Result<Self, String> {
+        Self::open_with_transient_mapping(path, scratch_dir, false)
+    }
+
+    pub fn open_for_metadata(path: &str) -> Result<Self, String> {
+        Self::open_with_transient_mapping(path, None, true)
+    }
+
+    fn open_with_transient_mapping(
+        path: &str,
+        scratch_dir: Option<&str>,
+        metadata_transient_io: bool,
+    ) -> Result<Self, String> {
         let metadata = std::fs::metadata(path).map_err(|e| {
             if e.kind() == std::io::ErrorKind::NotFound {
                 "NOT_FOUND: file not found".to_string()
@@ -265,6 +280,9 @@ impl CbrPageSource {
                 }
                 rars::ErrorKind::ResourceLimit => {
                     format!("LIMIT_ARCHIVE: archive headers exceed limits: {e}")
+                }
+                rars::ErrorKind::Io | rars::ErrorKind::SourceChanged if metadata_transient_io => {
+                    format!("COMIC_ERROR: Cannot open CBR: {e}")
                 }
                 _ => format!("INVALID_ARCHIVE: Not a valid CBR/RAR archive: {e}"),
             },
@@ -411,6 +429,51 @@ impl CbrPageSource {
             .map_err(|e| map_rars_error(&e, &format!("reading page {}", page.name)))?
             .ok_or_else(|| format!("Entry not found: {}", page.name))?;
         Ok(bytes)
+    }
+
+    /// Reads page 0 for scan metadata when that read is cheap and bounded.
+    ///
+    /// Non-solid archives read only page 0. Solid archives read page 0 only
+    /// when the declared decoded bytes of all preceding file-like members fit
+    /// within `max_solid_predecessor_bytes`; larger solid archives defer the
+    /// cover to open-time backfill. A scan-budget `ResourceLimit` also defers.
+    pub fn read_cover_for_scan(
+        &self,
+        max_solid_predecessor_bytes: u64,
+    ) -> Result<Option<Vec<u8>>, String> {
+        let page = self
+            .pages
+            .first()
+            .ok_or_else(|| "No images found in comic archive".to_string())?;
+        if !self.solid {
+            return self.read_page(0).map(Some);
+        }
+        let predecessor_bytes = self
+            .archive
+            .member_refs()
+            .take(page.member_index)
+            .filter(|member| !member.is_directory() && !member.is_redirection())
+            .fold(0u64, |total, member| {
+                total.saturating_add(member.to_owned().meta.unpacked_size)
+            });
+        if predecessor_bytes > max_solid_predecessor_bytes {
+            return Ok(None);
+        }
+        let total_output_limit = predecessor_bytes.saturating_add(page.unpacked_size);
+        self.read_solid_cover_with_total_limit(page, total_output_limit)
+    }
+
+    fn read_solid_cover_with_total_limit(
+        &self,
+        page: &CbrPageEntry,
+        total_output_limit: u64,
+    ) -> Result<Option<Vec<u8>>, String> {
+        let _guard = self.read_lock.lock().map_err(|e| e.to_string())?;
+        let options = self.read_options(Some(total_output_limit));
+        let result = self
+            .archive
+            .read_member_at_with_options(page.member_index, options);
+        scan_cover_read_outcome(result, &format!("reading page {}", page.name))
     }
 
     /// Starts the background sequential extraction pass used for solid CBRs.
@@ -918,6 +981,18 @@ fn run_solid_extraction(
     }
 }
 
+fn scan_cover_read_outcome(
+    result: Result<Option<Vec<u8>>, rars::Error>,
+    context: &str,
+) -> Result<Option<Vec<u8>>, String> {
+    match result {
+        Ok(Some(bytes)) => Ok(Some(bytes)),
+        Ok(None) => Err(format!("INVALID_ARCHIVE: {context}: entry not found")),
+        Err(error) if error.kind() == rars::ErrorKind::ResourceLimit => Ok(None),
+        Err(error) => Err(map_rars_error(&error, context)),
+    }
+}
+
 fn map_rars_error(error: &rars::Error, context: &str) -> String {
     match error.kind() {
         rars::ErrorKind::Cancelled => format!("CANCELLED: {context}: {error}"),
@@ -1140,16 +1215,22 @@ pub fn extract_metadata_cbz(path: &str) -> Result<MetadataDto, String> {
 
 /// Extracts CBR metadata (the `extract_metadata_cbr` behind the FFI).
 ///
-/// Mirrors `_extractMetadataIsolate`'s CBR branch: the `rar` plugin can only
-/// extract whole archives, so a CBR cover is deferred until the comic is
-/// opened — metadata carries only the filename-derived title and series, and
-/// the archive is never touched.
+/// Non-solid archives read only page 0 as the cover. Solid archives read page
+/// 0 only when declared decoded predecessors fit within
+/// [`MAX_SOLID_COVER_PREDECESSOR_BYTES`]; larger solid archives, or bounded
+/// reads that hit a scan-budget resource limit, return no cover and defer it
+/// to open-time backfill. The title is filename-derived and the series comes
+/// from the file name; I/O failures stay transient for retry.
 pub fn extract_metadata_cbr(path: &str) -> Result<MetadataDto, String> {
+    let source = CbrPageSource::open_for_metadata(path)
+        .map_err(|e| e.strip_prefix("NOT_FOUND: ").unwrap_or(&e).to_string())?;
+    let cover_bytes = source.read_cover_for_scan(MAX_SOLID_COVER_PREDECESSOR_BYTES)?;
     let (series_name, series_index) = filename::parse_comic_series(path);
     Ok(MetadataDto {
         title: filename::title_from_filename(path),
         series_name,
         series_index,
+        cover_bytes,
         ..Default::default()
     })
 }
@@ -1498,10 +1579,76 @@ mod tests {
         std::fs::remove_file(&path).ok();
     }
 
+    #[test]
+    fn scan_cover_outcome_defers_resource_limits() {
+        let total = rars::Error::TotalOutputLimitExceeded {
+            limit: 1024,
+            required: 2048,
+            used: 1024,
+        };
+        let dictionary = rars::Error::Rar50DictionaryLimitExceeded {
+            limit: 1024,
+            required: 2048,
+        };
+        assert_eq!(
+            scan_cover_read_outcome(Err(total), "reading page page1.png").unwrap(),
+            None
+        );
+        assert_eq!(
+            scan_cover_read_outcome(Err(dictionary), "reading page page1.png").unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn scan_cover_outcome_treats_missing_member_as_permanent() {
+        let err = scan_cover_read_outcome(Ok(None), "reading page page1.png").unwrap_err();
+        assert!(
+            err.starts_with("INVALID_ARCHIVE: reading page page1.png"),
+            "{err}"
+        );
+        assert!(!err.contains("Not a valid CBR"));
+    }
+
+    #[test]
+    fn scan_cover_outcome_keeps_non_resource_errors() {
+        let bad = rars::Error::InvalidHeader("bad page data");
+        let err = scan_cover_read_outcome(Err(bad), "reading page page1.png").unwrap_err();
+        assert!(
+            err.starts_with("INVALID_ARCHIVE: reading page page1.png"),
+            "{err}"
+        );
+    }
+
+    #[test]
+    fn scan_cover_real_bounded_read_reaches_resource_limit_deferral() {
+        let page = png_bytes(4, 4);
+        let path = write_test_cbr_with_solid(&[("page1.png", &page)], true);
+        let source = CbrPageSource::open(&path, None).expect("solid CBR opens");
+        let entry = source.pages[0].clone();
+        let options = source.read_options(Some(1));
+        let err = source
+            .archive
+            .read_member_at_with_options(entry.member_index, options)
+            .expect_err("tiny total-output budget must fail");
+        assert_eq!(err.kind(), rars::ErrorKind::ResourceLimit);
+        assert_eq!(
+            source
+                .read_solid_cover_with_total_limit(&entry, 1)
+                .expect("resource limit defers cover"),
+            None
+        );
+        std::fs::remove_file(&path).ok();
+    }
+
     /// Writes a synthetic RAR via `rars`' own writer (self-round-trip: no
     /// local RAR encoder exists) and returns the temp path.
     fn write_test_cbr(entries: &[(&str, &[u8])]) -> String {
-        let mut builder = rars::Builder::new(rars::ArchiveVersion::Rar50);
+        write_test_cbr_with_solid(entries, false)
+    }
+
+    fn write_test_cbr_with_solid(entries: &[(&str, &[u8])], solid: bool) -> String {
+        let mut builder = rars::Builder::new(rars::ArchiveVersion::Rar50).solid(solid);
         for (name, data) in entries {
             builder
                 .add_bytes(name.as_bytes().to_vec(), data.to_vec(), None, None)

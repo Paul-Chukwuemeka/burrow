@@ -112,6 +112,8 @@ Useful checks:
 flutter analyze
 flutter test
 cargo test --manifest-path rust/Cargo.toml
+cargo build --manifest-path rust/Cargo.toml --release
+flutter test tool/cbr_scan_cover_checks.dart
 ```
 
 ## Signing
