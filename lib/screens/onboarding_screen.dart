@@ -44,11 +44,19 @@ const double welcomeWordmarkScale = 1.3;
 const double welcomeHeadlineScale = welcomeWordmarkScale;
 const double welcomeHeaderTopPadding = 56;
 
-/// Vertical space reserved around the hero inside its Expanded region.
-const double welcomeHeroVerticalClearance = 48;
+/// Vertical space reserved above and below the hero inside its Expanded region.
+const double welcomeHeroTopGap = 32;
+const double welcomeHeroBottomGap = 24;
 
-/// Largest hero outer diameter on a phone-width screen.
-const double welcomeHeroPhoneMaxSize = 412;
+/// Hero width relative to the available width.
+const double welcomeHeroSizeFactor = 1.05;
+
+/// Base upward anchor for the hero inside its Expanded region.
+const Alignment welcomeHeroAlignment = Alignment(0, -0.35);
+
+/// Largest layout gap allowed between the tagline and the outer cookie.
+/// Slightly under 48 so the lobed visible edge also stays within ~48dp.
+const double welcomeHeroMaxGap = 40;
 
 /// Padding between the safe area and the fixed step progress ring.
 const double onboardingRingTopPadding = 32;
@@ -304,7 +312,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           final width = constraints.maxWidth;
           final medium = width >= 600;
           final expanded = width >= 840;
-          final widthScale = onboardingScaleForWidth(width);
           final scale = textScale.clamp(1.0, 2.0);
           final headlineSize =
               (expanded
@@ -388,25 +395,44 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     final heroSize = math.max(
                       0.0,
                       math.min(
-                        math.min(
-                          availableWidth,
-                          availableHeight - welcomeHeroVerticalClearance,
-                        ),
-                        welcomeHeroPhoneMaxSize * widthScale,
+                        availableWidth * welcomeHeroSizeFactor,
+                        availableHeight -
+                            welcomeHeroTopGap -
+                            welcomeHeroBottomGap,
                       ),
                     );
                     // Compensate for the outer cookie and its breathing scale
-                    // so the largest painted outline stays inside the region.
+                    // so the largest painted outline fits inside heroSize.
                     final innerSize = heroSize / outerCookieMaxScale;
-                    return Center(
-                      child: AnimatedShapeMorph(
-                        radii: onboardingShapes()[0],
-                        icon: Icon(
-                          Icons.menu_book_rounded,
-                          size: innerSize * 0.30,
+                    final free = math.max(0.0, availableHeight - heroSize);
+                    final baseTopGap = free * (1 + welcomeHeroAlignment.y) / 2;
+                    final maxTopGap = math.min(
+                      welcomeHeroMaxGap,
+                      math.max(welcomeHeroTopGap, free - welcomeHeroBottomGap),
+                    );
+                    final topGap = baseTopGap.clamp(
+                      welcomeHeroTopGap,
+                      maxTopGap,
+                    );
+                    final alignmentY = free <= 0
+                        ? welcomeHeroAlignment.y
+                        : 2 * topGap / free - 1;
+                    return Align(
+                      alignment: Alignment(0, alignmentY),
+                      child: SizedBox(
+                        width: heroSize,
+                        height: heroSize,
+                        child: Center(
+                          child: AnimatedShapeMorph(
+                            radii: onboardingShapes()[0],
+                            icon: Icon(
+                              Icons.menu_book_rounded,
+                              size: innerSize * 0.30,
+                            ),
+                            size: innerSize,
+                            motion: _cookieMotion,
+                          ),
                         ),
-                        size: innerSize,
-                        motion: _cookieMotion,
                       ),
                     );
                   },
