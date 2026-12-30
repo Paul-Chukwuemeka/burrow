@@ -60,7 +60,6 @@ import '../widgets/highlight_actions_sheet.dart';
 import '../widgets/linear_progress_indicator.dart';
 import '../widgets/page_scrubber.dart';
 import '../widgets/read_aloud_card.dart';
-import '../widgets/reader_chapter_progress.dart';
 import '../widgets/reader_circle_button.dart';
 import '../widgets/reader_glass_band.dart';
 import '../widgets/m3_loading_indicator.dart';
@@ -4269,6 +4268,7 @@ class ReaderScreenState extends State<ReaderScreen>
   }) {
     final theme = _settings.colors;
     final scheme = readerColorScheme(theme);
+    final landscape = _isLandscape(context);
     // Chrome panels float inside the safe area, so they read as controls over
     // the page instead of full-width bands that fence it in.
     final cutout = displayCutoutInsets(MediaQuery.of(context));
@@ -4294,6 +4294,24 @@ class ReaderScreenState extends State<ReaderScreen>
         : '$centerLabel · $issuesLabel';
     final topInset = math.max(systemPadding.top, cutout.top);
     final bottomInset = math.max(systemPadding.bottom, cutout.bottom);
+    final progressCapsule = _buildReaderProgressCapsule(
+      theme: theme,
+      scheme: scheme,
+      sliderMax: sliderMax,
+      sliderValue: sliderValue,
+      sliderMin: scrubberMin,
+      chapterStarts: scrubberChapterStarts,
+      chapterTitles: scrubberChapterTitles,
+      pageForValue: scrubberPageForValue,
+      semanticLabel: scrubberSemanticLabel,
+      semanticValueLabel: scrubberSemanticValueLabel,
+      onSliderChanged: onSliderChanged,
+    );
+    final toolbar = _buildReaderToolbar(
+      theme: theme,
+      scheme: scheme,
+      marked: _bookmarkCtrl.isCurrentPageBookmarked,
+    );
     return AnimatedOpacity(
       opacity: _chromeVisible ? 1 : 0,
       duration: motionDuration(context, const Duration(milliseconds: 180)),
@@ -4306,7 +4324,7 @@ class ReaderScreenState extends State<ReaderScreen>
             right: 0,
             child: ReaderGlassBand(
               visible: _chromeVisible,
-              height: topInset + 130,
+              height: topInset + 80,
               background: theme.background,
               direction: ProgressiveBlurDirection.topToBottom,
             ),
@@ -4317,7 +4335,7 @@ class ReaderScreenState extends State<ReaderScreen>
             right: 0,
             child: ReaderGlassBand(
               visible: _chromeVisible,
-              height: bottomInset + 240,
+              height: bottomInset + (landscape ? 104 : 144),
               background: theme.background,
               direction: ProgressiveBlurDirection.bottomToTop,
             ),
@@ -4331,29 +4349,14 @@ class ReaderScreenState extends State<ReaderScreen>
                 constraints: const BoxConstraints(
                   maxWidth: kReaderMeasureMaxWidth,
                 ),
-                child: _buildReaderTopBar(theme, scheme),
-              ),
-            ),
-          ),
-          Positioned(
-            left: math.max(systemPadding.left, cutout.left) + 24,
-            right: math.max(systemPadding.right, cutout.right) + 24,
-            top: topInset + 72,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: kReaderMeasureMaxWidth - 24,
-                ),
-                child: ReaderChapterProgress(
-                  scheme: scheme,
-                  active: _tocSheetOpen,
-                  label: chapterLabel,
+                child: _buildReaderTopBar(
+                  theme,
+                  scheme,
+                  chapterLabel: chapterLabel,
                   page: progressPage,
                   total: progressTotal,
-                  onTap: _showToc ? _showTocSheet : null,
-                  semanticLabel: _showToc
-                      ? 'Contents, $chapterLabel'
-                      : chapterLabel,
+                  onSubtitleTap: _showToc ? _showTocSheet : null,
+                  subtitleActive: _tocSheetOpen,
                 ),
               ),
             ),
@@ -4376,32 +4379,50 @@ class ReaderScreenState extends State<ReaderScreen>
                   ),
                   const SizedBox(height: 8),
                 ],
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxWidth: kReaderMeasureMaxWidth,
+                if (landscape)
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: kReaderMeasureMaxWidth,
+                      ),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => Row(
+                          children: [
+                            Expanded(child: progressCapsule),
+                            const SizedBox(width: 12),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: math.min(
+                                  constraints.maxWidth * 0.6,
+                                  340,
+                                ),
+                              ),
+                              child: toolbar,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    child: _buildReaderProgressCapsule(
-                      theme: theme,
-                      scheme: scheme,
-                      sliderMax: sliderMax,
-                      sliderValue: sliderValue,
-                      sliderMin: scrubberMin,
-                      chapterStarts: scrubberChapterStarts,
-                      chapterTitles: scrubberChapterTitles,
-                      pageForValue: scrubberPageForValue,
-                      semanticLabel: scrubberSemanticLabel,
-                      semanticValueLabel: scrubberSemanticValueLabel,
-                      onSliderChanged: onSliderChanged,
+                  )
+                else ...[
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: kReaderMeasureMaxWidth,
+                      ),
+                      child: progressCapsule,
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                _buildReaderToolbar(
-                  theme: theme,
-                  scheme: scheme,
-                  marked: _bookmarkCtrl.isCurrentPageBookmarked,
-                ),
+                  const SizedBox(height: 12),
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: kReaderMeasureMaxWidth,
+                      ),
+                      child: toolbar,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -4441,7 +4462,94 @@ class ReaderScreenState extends State<ReaderScreen>
     );
   }
 
-  Widget _buildReaderTopBar(ReaderTheme theme, ColorScheme scheme) {
+  Widget _buildReaderTopBar(
+    ReaderTheme theme,
+    ColorScheme scheme, {
+    required String chapterLabel,
+    int? page,
+    int? total,
+    VoidCallback? onSubtitleTap,
+    bool subtitleActive = false,
+  }) {
+    final hasPages = page != null && total != null && total > 0;
+    final clampedPage = hasPages ? page.clamp(1, total) : 0;
+    final pageLabel = hasPages ? '$clampedPage / $total' : '';
+    final subtitleLabel = hasPages
+        ? '$chapterLabel, page $clampedPage of $total'
+        : chapterLabel;
+    final semanticLabel = onSubtitleTap != null
+        ? 'Contents, $subtitleLabel'
+        : subtitleLabel;
+    final subtitleStyle = TextStyle(
+      fontSize: 12,
+      height: 1.15,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 0,
+      color: scheme.onSurfaceVariant,
+    );
+    final pageStyle = subtitleStyle.copyWith(
+      fontWeight: FontWeight.w600,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final pill = PressMorphSurface(
+      onTap: onSubtitleTap,
+      active: subtitleActive,
+      color: scheme.secondaryContainer.withValues(alpha: 0.85),
+      restShape: StadiumBorder(
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      builder: (context, shape, pressed) => Container(
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _book.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.15,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0,
+                    color: scheme.onSecondaryContainer,
+                  ),
+                ),
+              ),
+            ),
+            Flexible(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      chapterLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: subtitleStyle,
+                    ),
+                  ),
+                  if (hasPages) ...[
+                    Text(' · ', maxLines: 1, softWrap: false, style: pageStyle),
+                    Text(
+                      pageLabel,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: pageStyle,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
     return Row(
       children: [
         ReaderCircleButton(
@@ -4451,67 +4559,20 @@ class ReaderScreenState extends State<ReaderScreen>
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: Material(
-            color: scheme.secondaryContainer.withValues(alpha: 0.85),
-            shape: StadiumBorder(
-              side: BorderSide(
-                color: scheme.outlineVariant.withValues(alpha: 0.5),
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        _book.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.15,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0,
-                          color: scheme.onSecondaryContainer,
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (_book.author.isNotEmpty)
-                    Flexible(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          _book.author,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            height: 1.15,
-                            letterSpacing: 0,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
+          child: onSubtitleTap == null
+              ? pill
+              : Semantics(
+                  button: true,
+                  label: semanticLabel,
+                  excludeSemantics: true,
+                  child: pill,
+                ),
         ),
         if (_showSearch) ...[
           const SizedBox(width: 8),
           ReaderCircleButton(
             icon: const Icon(Icons.search),
             label: 'Search',
-            filled: true,
             onPressed: _toggleSearch,
           ),
         ],
@@ -4566,11 +4627,11 @@ class ReaderScreenState extends State<ReaderScreen>
     ),
     clipBehavior: Clip.antiAlias,
     child: SizedBox(
-      height: 44,
+      height: 48,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: PageScrubber(
-          height: 44,
+          height: 48,
           value: sliderValue,
           max: sliderMax,
           theme: theme,
@@ -4593,6 +4654,7 @@ class ReaderScreenState extends State<ReaderScreen>
       ReaderCircleButton(
         icon: Icon(_orientationIcon),
         label: 'Rotation: $_orientationLabel',
+        selected: _orientationMode != ReaderOrientationMode.system,
         onPressed: _cycleOrientation,
       ),
       if (_isComic)
@@ -4656,44 +4718,42 @@ class ReaderScreenState extends State<ReaderScreen>
           onPressed: _toggleComicPreview,
         ),
     ];
-    return Center(
-      child: Material(
-        color: scheme.surfaceContainerLow.withValues(alpha: 0.85),
-        elevation: 3,
-        shadowColor: Colors.black.withValues(alpha: 0.18),
-        shape: StadiumBorder(
-          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const ClampingScrollPhysics(),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var i = 0; i < actions.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 4),
-                        actions[i],
-                      ],
+    return Material(
+      color: scheme.surfaceContainerLow.withValues(alpha: 0.85),
+      elevation: 3,
+      shadowColor: Colors.black.withValues(alpha: 0.18),
+      shape: StadiumBorder(
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                physics: const ClampingScrollPhysics(),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < actions.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 4),
+                      actions[i],
                     ],
-                  ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 4),
-              ReaderCircleButton(
-                icon: const Icon(Icons.settings),
-                label: 'Display settings',
-                active: _settingsSheetOpen,
-                onPressed: _showDisplaySettings,
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 4),
+            ReaderCircleButton(
+              icon: const Icon(Icons.settings),
+              label: 'Display settings',
+              active: _settingsSheetOpen,
+              onPressed: _showDisplaySettings,
+            ),
+          ],
         ),
       ),
     );
