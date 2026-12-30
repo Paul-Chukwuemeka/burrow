@@ -973,7 +973,7 @@ InputDecoration _fieldDecoration(
     labelStyle: theme.textTheme.bodyLarge?.copyWith(
       color: scheme.onSurfaceVariant,
     ),
-    floatingLabelBehavior: FloatingLabelBehavior.always,
+    floatingLabelBehavior: FloatingLabelBehavior.auto,
     floatingLabelStyle: theme.textTheme.labelMedium?.copyWith(
       color: scheme.primary,
       fontWeight: FontWeight.w600,
@@ -983,7 +983,7 @@ InputDecoration _fieldDecoration(
     fillColor: scheme.surfaceContainerHighest,
     isDense: false,
     constraints: const BoxConstraints(minHeight: 62),
-    contentPadding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
     prefixIcon: prefixIcon,
     suffixIcon: suffixIcon,
     prefixIconColor: scheme.onSurfaceVariant,
