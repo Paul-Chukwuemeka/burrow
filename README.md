@@ -74,15 +74,19 @@ Burrow works offline by default. Network features start only from a user action.
 | Metadata and cover fetch | Google Books and Open Library | Only when you open Fetch metadata and run a search |
 | Everything else | None | Local only; no account, ads, or tracking |
 
-## Requirements
+## Tech Stack
 
-| Requirement | Version |
+| Area | Technology |
 | --- | --- |
-| Android | 7.0 or newer, API 24+ |
-| Flutter | 3.x with Dart SDK `^3.11.1` |
-| Java | JDK 17 |
-| Rust | Stable toolchain with `cargo-ndk` for Android builds |
-| Android NDK | The NDK version selected by the Flutter SDK |
+| Language | Dart, Rust, Kotlin |
+| UI | Flutter, Material 3 Expressive |
+| State | Flutter controllers built on `ChangeNotifier` |
+| Content engine | Rust via `flutter_rust_bridge`, with `html5ever`, `quick-xml`, `cssparser`, `selectors`, `zip`, and `rars` |
+| Database | Drift (SQLite) |
+| Preferences | `shared_preferences` |
+| PDF | `pdfrx` |
+| System integration | Android TTS, `file_picker`, `archive`, `permission_handler`, `share_plus`, `screen_brightness`, `wakelock_plus` |
+| Build and CI | Gradle with `cargo-ndk`, GitHub Actions, fastlane metadata |
 
 ## Download
 
