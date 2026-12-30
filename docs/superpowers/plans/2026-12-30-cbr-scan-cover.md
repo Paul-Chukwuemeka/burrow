@@ -23,6 +23,7 @@
 - `test/epub_engine/non_epub_metadata_test.dart` currently asserts that both the Dart and raw Rust CBR covers are null. That expectation becomes obsolete and must be updated and verified in the same work.
 - `test/flutter_test_config.dart` only wraps the `test/` tree and only runs `cargo build --release` when the host library is missing. Checks under `tool/` do not get that hook, and even under `test/` an old binary can remain after Rust changes. Every Dart verification path must build the host release library explicitly first.
 - `test/flutter_test_config.dart` also clears `blockLibraryForOnboardingTest`. A `tool/` checks file must do that itself, along with `RustLib.init()`.
+- Rust FFI failures reach Dart through `flutter_rust_bridge` as `AnyhowException(message)`, whose `toString()` is `AnyhowException(<Rust message>)`. Classification must unwrap that single known wrapper before checking the real error prefix. Searching the whole message would mistake a permanent token in a filename inside a transient error for a permanent failure.
 - `EpubDtoMapper.toParsedMetadata` already downscales `MetadataDto.cover_bytes` off the UI isolate. `LibraryService._extractMetadataInto` saves a non-empty cover returned by metadata extraction.
 - `ComicReaderController._backfillComicCover` fills a missing comic cover from page 0 when the comic is opened. That remains the fallback for old library rows and for solid CBRs whose scan cover is deferred.
 - CI has `.github/workflows/rust.yml` (Rust checks on relevant pushes and PRs) and `.github/workflows/release.yml` (Rust and Dart checks on tags/manual dispatch). The release workflow currently runs only `flutter test test/tool`. README lists local useful checks.
@@ -40,7 +41,7 @@
 - `Ok(None)` from `read_member_at_with_options` for the selected cover member becomes a permanent `INVALID_ARCHIVE: ... entry not found` error, because an indexed image member must be readable by index.
 - Keep cover downscaling in Dart through `EpubDtoMapper`; Rust returns raw first-page bytes when a scan cover is available.
 - Keep natural-sort order identical to `parse_cbr` and CBZ metadata: index 0 is the first image entry after natural sorting, not the first archive entry.
-- Preserve transient CBR metadata open/read failures as retryable. Only permanent archive conditions become `FormatException` in metadata extraction.
+- Preserve transient CBR metadata open/read failures as retryable. Only permanent archive conditions become `FormatException` in metadata extraction. Classify by the actual Rust error prefix after unwrapping `AnyhowException(...)`, never by searching the whole message. Known transient prefixes win before any legacy fallback phrase matching, so filenames containing tokens such as `INVALID_ARCHIVE` or `Not a valid CBR` cannot flip a transient failure.
 - Test commit policy: new Dart checks go in the allowed tracked location `tool/cbr_scan_cover_checks.dart`, outside `test/` and not ending in `_test.dart`. The repository owner explicitly approved a narrow exception on 2026-12-30, limited to updating and committing `test/epub_engine/non_epub_metadata_test.dart` so its obsolete CBR cover assertions stay correct. Do not stage any other `test/` file or `_test.dart` file.
 - Commit audit: record `BASE=$(git rev-parse HEAD)` before Task 1. Before every task commit, inspect `git diff --cached --name-status` and confirm it matches the exact file list for that task. After all tasks, inspect `git log --oneline "$BASE"..HEAD` and `git diff --name-status "$BASE"..HEAD` so committed files, not just working-tree status, are verified.
 - Host library freshness: every Dart verification command in this plan builds `rust/target/release` explicitly with `cargo build --manifest-path rust/Cargo.toml --release` before `flutter test`. The checks file calls `TestWidgetsFlutterBinding.ensureInitialized()`, sets `blockLibraryForOnboardingTest = false`, and awaits `RustLib.init()` before running checks.
@@ -57,6 +58,7 @@
 - A real archive-open I/O failure after the filesystem check, such as `chmod 000` on a readable-by-stat file, must produce a transient error through the metadata-only open path. The metadata worker must keep the book incomplete and retry successfully after permissions are restored. Covered by a Rust `open_for_metadata` test and a Dart worker retry check.
 - A real page-read failure whose message lacks `Not a valid CBR`, by corrupting the stored page payload, must become `FormatException` and mark the worker's book complete without retrying forever. Covered by a Rust error test and a Dart worker permanent-failure check.
 - Reader behavior must stay unchanged: `CbrPageSource::open` keeps its old mapping, and `isRustCorruptCbrFailure` still returns false for a CbrPageSource `INVALID_ARCHIVE` read message while the metadata helper returns true. Covered by scoped-method assertions and helper tests.
+- A transient error whose filename contains a permanent-looking token must remain transient both raw and wrapped in `AnyhowException(...)`. For example, `LIMIT_STORAGE: reading page INVALID_ARCHIVE.png: disk full` and its `AnyhowException(...)` form must return false, while `AnyhowException(INVALID_ARCHIVE: reading page COMIC_ERROR.png: corrupt)` must return true. Covered by direct classifier checks.
 - The existing `test/epub_engine/non_epub_metadata_test.dart` expectations must reflect the new non-null CBR cover and pass in local verification and CI.
 - An existing CBR library row with no cover, including one whose scan cover was deferred by the over-bound solid policy, must get a cover when opened through `ComicReaderController.loadComicPages`. Covered by an end-to-end controller check using the over-bound solid fixture with the listener attached before the call.
 - All new Dart checks must run automatically in CI and must build the host Rust library explicitly before running, so a stale or missing native binary cannot mask results.
@@ -343,7 +345,7 @@ git commit -m "feat(comic): bound CBR scan cover reads"
 
 **Interfaces:**
 - Consumes: `rust.extractMetadataCbr(path: path)`, which now returns a cover when allowed and throws stable Rust prefixes on failure.
-- Produces: `isRustCorruptCbrMetadataFailure(Object error) -> bool`. It returns false for an existing `FormatException`; otherwise true when `isRustCorruptCbrFailure(error)` is true or the message contains `INVALID_ARCHIVE`, `PASSWORD_REQUIRED`, `LIMIT_ARCHIVE`, `LIMIT_METADATA`, `LIMIT_PAGE`, or `LIMIT_WORKSPACE`. It does not match `COMIC_ERROR`, `NOT_FOUND`, `Cannot open CBR`, or `LIMIT_STORAGE`.
+- Produces: `isRustCorruptCbrMetadataFailure(Object error) -> bool`. It returns false for an existing `FormatException`. Otherwise it unwraps one `AnyhowException(...)` wrapper when present, then checks the actual string prefix. Permanent prefixes are `INVALID_ARCHIVE:`, `PASSWORD_REQUIRED:`, `LIMIT_ARCHIVE:`, `LIMIT_METADATA:`, `LIMIT_PAGE:`, and `LIMIT_WORKSPACE:`. Transient prefixes are `COMIC_ERROR:`, `LIMIT_STORAGE:`, `NOT_FOUND:`, and `CANCELLED:`. If a message has a known prefix, that prefix decides the result and no substring search runs. Only an unprefixed legacy message falls back to `isRustCorruptCbrFailure` phrase matching.
 - Produces: `_extractCbrMetadata(String path) -> Future<ParsedMetadata>` that converts `isRustCorruptCbrMetadataFailure(e)` errors to `FormatException` and rethrows all others unchanged.
 
 - [ ] **Step 1: Update the obsolete existing metadata test**
@@ -430,6 +432,42 @@ expect(
   isRustCorruptCbrMetadataFailure('LIMIT_STORAGE: reading page: disk full'),
   isFalse,
 );
+expect(
+  isRustCorruptCbrMetadataFailure(
+    'AnyhowException(INVALID_ARCHIVE: reading page page1.png: checksum mismatch)',
+  ),
+  isTrue,
+);
+expect(
+  isRustCorruptCbrMetadataFailure(
+    'LIMIT_STORAGE: reading page INVALID_ARCHIVE.png: disk full',
+  ),
+  isFalse,
+);
+expect(
+  isRustCorruptCbrMetadataFailure(
+    'AnyhowException(LIMIT_STORAGE: reading page INVALID_ARCHIVE.png: disk full)',
+  ),
+  isFalse,
+);
+expect(
+  isRustCorruptCbrMetadataFailure(
+    'LIMIT_STORAGE: reading page Not a valid CBR.png: disk full',
+  ),
+  isFalse,
+);
+expect(
+  isRustCorruptCbrMetadataFailure(
+    'AnyhowException(COMIC_ERROR: reading page INVALID_ARCHIVE.png: permission denied)',
+  ),
+  isFalse,
+);
+expect(
+  isRustCorruptCbrMetadataFailure(
+    'AnyhowException(INVALID_ARCHIVE: reading page COMIC_ERROR.png: corrupt)',
+  ),
+  isTrue,
+);
 ```
 
 3. Worker permanent-failure outcome: import the corrupted CBR, await the next metadata completed event, and assert `book.metadataComplete == true` and `book.coverPath == null`.
@@ -446,19 +484,43 @@ Expected: The corrupt payload error is rethrown as a raw string instead of `Form
 
 - [ ] **Step 4: Implement the Dart metadata classifier in `lib/services/epub/rust_epub_engine.dart`**
 
-Keep `isRustCorruptCbrFailure` exactly as it is. Add:
+Keep `isRustCorruptCbrFailure` exactly as it is. Add a private unwrapper and prefix-first classifier:
 
 ```dart
+String _unwrapRustErrorMessage(Object error) {
+  final raw = error.toString().trim();
+  const wrapper = 'AnyhowException(';
+  if (raw.startsWith(wrapper) && raw.endsWith(')')) {
+    return raw.substring(wrapper.length, raw.length - 1).trim();
+  }
+  return raw;
+}
+
 bool isRustCorruptCbrMetadataFailure(Object error) {
   if (error is FormatException) return false;
-  if (isRustCorruptCbrFailure(error)) return true;
-  final message = error.toString();
-  return message.contains('INVALID_ARCHIVE') ||
-      message.contains('PASSWORD_REQUIRED') ||
-      message.contains('LIMIT_ARCHIVE') ||
-      message.contains('LIMIT_METADATA') ||
-      message.contains('LIMIT_PAGE') ||
-      message.contains('LIMIT_WORKSPACE');
+  final message = _unwrapRustErrorMessage(error);
+  const permanentPrefixes = [
+    'INVALID_ARCHIVE:',
+    'PASSWORD_REQUIRED:',
+    'LIMIT_ARCHIVE:',
+    'LIMIT_METADATA:',
+    'LIMIT_PAGE:',
+    'LIMIT_WORKSPACE:',
+  ];
+  for (final prefix in permanentPrefixes) {
+    if (message.startsWith(prefix)) return true;
+  }
+  const transientPrefixes = [
+    'COMIC_ERROR:',
+    'LIMIT_STORAGE:',
+    'NOT_FOUND:',
+    'CANCELLED:',
+  ];
+  for (final prefix in transientPrefixes) {
+    if (message.startsWith(prefix)) return false;
+  }
+  // Only unprefixed legacy messages use phrase matching.
+  return isRustCorruptCbrFailure(message);
 }
 ```
 
