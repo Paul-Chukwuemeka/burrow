@@ -601,7 +601,7 @@ class _EditBookScreenState extends State<EditBookScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Edit book')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -629,7 +629,6 @@ class _EditBookScreenState extends State<EditBookScreen> {
                 Row(
                   children: [
                     Expanded(
-                      flex: 3,
                       child: _SeriesField(
                         controller: _seriesNameCtrl,
                         focusNode: _seriesNameFocusNode,
@@ -637,10 +636,10 @@ class _EditBookScreenState extends State<EditBookScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Expanded(
-                      flex: 1,
+                    SizedBox(
+                      width: 80,
                       child: _Field(
-                        label: 'Number',
+                        label: '#',
                         controller: _seriesIndexCtrl,
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
@@ -664,26 +663,16 @@ class _EditBookScreenState extends State<EditBookScreen> {
                   keyboardType: TextInputType.number,
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: _LanguageDropdown(
-                        value: _languageCode,
-                        onChanged: (value) =>
-                            setState(() => _languageCode = value),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _DateField(
-                        controller: _pubDateCtrl,
-                        hasDate: _publicationDate != null,
-                        onTap: _pickPublicationDate,
-                        onClear: _clearPublicationDate,
-                      ),
-                    ),
-                  ],
+                _LanguageDropdown(
+                  value: _languageCode,
+                  onChanged: (value) => setState(() => _languageCode = value),
+                ),
+                const SizedBox(height: 8),
+                _DateField(
+                  controller: _pubDateCtrl,
+                  hasDate: _publicationDate != null,
+                  onTap: _pickPublicationDate,
+                  onClear: _clearPublicationDate,
                 ),
                 const SizedBox(height: 8),
                 _GenreField(
@@ -729,31 +718,36 @@ class _EditBookScreenState extends State<EditBookScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-        child: SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: _saving ? null : _save,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(
-                ExpressiveButtons.mediumHeight,
+      bottomNavigationBar: ColoredBox(
+        color: theme.scaffoldBackgroundColor,
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _saving ? null : _save,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(
+                    ExpressiveButtons.mediumHeight,
+                  ),
+                  backgroundColor: scheme.primary,
+                  foregroundColor: scheme.onPrimary,
+                ),
+                icon: _saving
+                    ? SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: M3LoadingIndicator(
+                          size: 20,
+                          color: scheme.onPrimary,
+                        ),
+                      )
+                    : const Icon(Icons.check_rounded, size: 20),
+                label: const Text('Save changes'),
               ),
-              backgroundColor: scheme.primary,
-              foregroundColor: scheme.onPrimary,
             ),
-            icon: _saving
-                ? SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: M3LoadingIndicator(
-                      size: 20,
-                      color: scheme.onPrimary,
-                    ),
-                  )
-                : const Icon(Icons.check_rounded, size: 20),
-            label: const Text('Save changes'),
           ),
         ),
       ),
@@ -1087,6 +1081,7 @@ class _GenreField extends StatelessWidget {
                 onDeleted: () => onRemove(genre),
                 deleteIcon: const Icon(Icons.close_rounded, size: 18),
                 deleteButtonTooltipMessage: 'Remove $genre',
+                visualDensity: VisualDensity.compact,
                 backgroundColor: scheme.secondaryContainer,
                 side: BorderSide.none,
                 labelStyle: theme.textTheme.labelLarge?.copyWith(
@@ -1097,6 +1092,7 @@ class _GenreField extends StatelessWidget {
               avatar: const Icon(Icons.add_rounded, size: 18),
               label: const Text('Add genre'),
               onPressed: onAdd,
+              visualDensity: VisualDensity.compact,
               side: BorderSide(color: scheme.outlineVariant),
             ),
           ],
