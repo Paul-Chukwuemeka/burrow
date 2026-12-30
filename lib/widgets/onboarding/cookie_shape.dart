@@ -21,6 +21,9 @@ const Duration outerRotationDuration = Duration(seconds: 60);
 /// Breathing amplitude of the outer cookie (scale goes 1.0 -> 1 + value).
 const double outerBreathAmplitude = 0.03;
 
+/// Largest possible outer cookie diameter relative to the inner cookie.
+const double outerCookieMaxScale = outerScale * (1 + outerBreathAmplitude);
+
 /// Duration of one outer breathing cycle.
 const Duration outerBreathDuration = Duration(seconds: 7);
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -29,9 +30,10 @@ enum _BookSource { device, folder }
 /// Welcome screen tuning values.
 const double welcomeWordmarkScale = 1.3;
 const double welcomeHeadlineScale = welcomeWordmarkScale;
-const double welcomeHeroScale = 1.15;
-const double welcomeHeaderHeroGap = 16;
-const double welcomeHeroLift = 10;
+const double welcomeHeaderTopPadding = 56;
+
+/// Vertical space reserved around the hero inside its Expanded region.
+const double welcomeHeroVerticalClearance = 48;
 
 /// First-run welcome flow. Establishes the app's personality, seeds reader
 /// preferences (theme + typeface) and gets the user to their first book with
@@ -234,8 +236,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   // Page bodies
   // -------------------------------------------------------------------------
 
-  /// First screen: a left-aligned welcome title and a slowly turning cookie
-  /// shape in the free space above the sheet.
+  /// First screen: a top-pinned left-aligned header, with the slowly turning
+  /// cookie hero centered in the remaining space above the bottom bar.
   Widget _welcomePage(BuildContext context) {
     final palette = OnboardingPalette.of(context);
     final scheme = Theme.of(context).colorScheme;
@@ -245,9 +247,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
-          final height = constraints.maxHeight;
-          final landscape = width > height;
-          final tablet = MediaQuery.sizeOf(context).shortestSide >= 600;
           final medium = width >= 600;
           final expanded = width >= 840;
           final horizontal = expanded
@@ -272,18 +271,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   : 43.0) *
               welcomeWordmarkScale *
               scale;
-          final shapeCap = medium ? 320.0 : 264.0;
-          final shapeSize = (width * 0.6).clamp(0.0, shapeCap);
-          final landscapeWidth = (width * 0.36).clamp(150.0, 280.0);
-          final landscapeHeight = (height * 0.75).clamp(150.0, 280.0);
-          final sideBySide = landscape && !tablet;
-          final baseArtSize = sideBySide
-              ? (landscapeWidth < landscapeHeight
-                    ? landscapeWidth
-                    : landscapeHeight)
-              : shapeSize;
-          final artSize = baseArtSize * welcomeHeroScale;
-          final badgeOverflow = artSize * (outerScale - 1) / 2;
           final title = Semantics(
             header: true,
             child: Column(
@@ -323,116 +310,48 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               ],
             ),
           );
-          final art = AnimatedShapeMorph(
-            radii: onboardingShapes()[0],
-            icon: Icon(
-              Icons.menu_book_rounded,
-              size: (artSize * 0.30).clamp(
-                34.0 * welcomeHeroScale,
-                68.0 * welcomeHeroScale,
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  horizontal,
+                  welcomeHeaderTopPadding,
+                  horizontal,
+                  0,
+                ),
+                child: Align(alignment: Alignment.centerLeft, child: title),
               ),
-            ),
-            size: artSize,
-            motion: _cookieMotion,
-          );
-          // Landscape puts the title beside the shape so a short viewport
-          // does not squeeze them into a scrollable column. The pair stays
-          // centred in a bounded measure instead of hugging the left edge.
-          if (sideBySide) {
-            final gap = medium ? 32.0 : 20.0;
-            return SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: height),
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    horizontal,
-                    24,
-                    horizontal,
-                    24 + welcomeHeroLift * 2,
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 700),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Flexible(child: title),
-                            SizedBox(width: gap),
-                            art,
-                          ],
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, heroConstraints) {
+                    final availableWidth = heroConstraints.maxWidth;
+                    final availableHeight = heroConstraints.maxHeight;
+                    final heroSize = math.max(
+                      0.0,
+                      math.min(
+                        availableWidth * 1.0,
+                        availableHeight - welcomeHeroVerticalClearance,
+                      ),
+                    );
+                    // Compensate for the outer cookie and its breathing scale
+                    // so the largest painted outline stays inside the region.
+                    final innerSize = heroSize / outerCookieMaxScale;
+                    return Center(
+                      child: AnimatedShapeMorph(
+                        radii: onboardingShapes()[0],
+                        icon: Icon(
+                          Icons.menu_book_rounded,
+                          size: innerSize * 0.30,
                         ),
+                        size: innerSize,
+                        motion: _cookieMotion,
                       ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
               ),
-            );
-          }
-
-          if (tablet) {
-            return SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: height),
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    24,
-                    24,
-                    24,
-                    24 + welcomeHeroLift * 2,
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      title,
-                      SizedBox(
-                        // The outer mint cookie overflows the hero box by
-                        // (outerScale - 1) / 2 on each side, so reserve that
-                        // overflow plus a visible gap below the title.
-                        height: badgeOverflow + welcomeHeaderHeroGap,
-                      ),
-                      art,
-                      SizedBox(height: badgeOverflow),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          }
-
-          // A bounded height lets Expanded centre the group in the free
-          // space. Very short screens keep scrolling instead of overflowing.
-          final needsScroll = height < 420;
-          final bodyInset = medium
-              ? ((width - 560).clamp(0.0, width) / 2).clamp(24.0, 160.0)
-              : 24.0;
-          final body = Padding(
-            padding: EdgeInsets.fromLTRB(
-              bodyInset,
-              20,
-              bodyInset,
-              12 + welcomeHeroLift * 2,
-            ),
-            child: Column(
-              mainAxisSize: needsScroll ? MainAxisSize.min : MainAxisSize.max,
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                title,
-                const SizedBox(height: welcomeHeaderHeroGap),
-                art,
-              ],
-            ),
-          );
-          return SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: needsScroll ? 0 : height),
-              child: body,
-            ),
+            ],
           );
         },
       ),
