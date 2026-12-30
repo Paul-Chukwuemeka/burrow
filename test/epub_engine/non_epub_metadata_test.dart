@@ -2,8 +2,7 @@
 //
 // The Dart oracle is retired: `RustEpubEngine.extractMetadata` is pinned
 // directly against committed fixture expectations for every non-EPUB format
-// (TXT/CBZ/CBR/PDF) — filename-derived title, first-page comic cover,
-// deferred CBR cover.
+// (TXT/CBZ/CBR/PDF) — filename-derived title and first-page comic covers.
 //
 // Each case also calls the raw Rust metadata function and pins its
 // title/series/cover, so the suite exercises the FFI path directly.
@@ -77,20 +76,33 @@ void main() {
     );
   });
 
-  test('Rust CBR metadata defers the cover', () async {
+  test('Rust CBR metadata carries the first page as cover', () async {
     const path = _cbrFixture;
     final actual = await const RustEpubEngine().extractMetadata(path);
 
     expect(actual.title, 'mini');
     expect(actual.author, isEmpty);
-    expect(actual.coverBytes, isNull);
+    expect(actual.coverBytes, isNotNull);
 
-    // The FFI path itself: like the parse path, the CBR cover is deferred
-    // (null) and only the filename-derived title crosses the boundary.
+    // The FFI path itself: raw Rust cover is the natural-first page's bytes
+    // (the engine downscales it on the metadata path).
     final raw = await rust.extractMetadataCbr(path: path);
     expect(raw.title, 'mini', reason: 'FFI title');
     expect(raw.author, isEmpty, reason: 'FFI author');
-    expect(raw.coverBytes, isNull, reason: 'FFI cover deferred');
+    expect(raw.coverBytes, isNotNull, reason: 'FFI cover present');
+
+    final parsed = await rust.parseCbr(path: path);
+    expect(
+      raw.coverBytes,
+      orderedEquals(parsed.pages.first.imageBytes),
+      reason: 'FFI cover is the natural-first page',
+    );
+    final downscaled = prepareCover(raw.coverBytes);
+    expect(
+      actual.coverBytes,
+      orderedEquals(downscaled!),
+      reason: 'engine cover is the downscaled FFI cover',
+    );
   });
 
   test('Rust PDF metadata is the filename title with no cover', () async {

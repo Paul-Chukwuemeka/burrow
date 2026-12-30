@@ -1585,8 +1585,9 @@ class LibraryService extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   /// Saves [bytes] as [book]'s cover if it has none yet, downscaling first.
-  /// Used to backfill covers that metadata extraction intentionally defers
-  /// (e.g. CBR, whose archive cannot be read entry-by-entry).
+  /// Used to backfill covers missing after metadata extraction, including
+  /// solid CBRs above the scan bound, bounded scans that hit a resource limit,
+  /// and older CBR imports whose covers were deferred.
   ///
   /// The downscale runs off the UI isolate ([prepareCoverAsync]): comic pages
   /// are multi-megapixel, and re-encoding one inline froze the reader.
