@@ -4,9 +4,12 @@
 //
 //   cargo build --manifest-path rust/Cargo.toml --release
 //   flutter test tool/cbr_scan_cover_checks.dart
+import 'dart:async';
 import 'dart:io';
 
+import 'package:burrow/controllers/comic_controller.dart';
 import 'package:burrow/db/database.dart';
+import 'package:burrow/models/reader_settings.dart';
 import 'package:burrow/screens/library_screen.dart';
 import 'package:burrow/services/epub/rust_epub_engine.dart';
 import 'package:burrow/services/library_service.dart';
@@ -226,5 +229,48 @@ void main() {
     expect(book.metadataComplete, isTrue);
     expect(book.coverPath, isNotNull);
     expect(File(book.coverPath!).existsSync(), isTrue);
+  });
+
+  test('over-bound solid CBR defers scan cover and backfills on open', () async {
+    final tmp = Directory.systemTemp.createTempSync('burrow_cbr_solid_');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final cbr = File('${tmp.path}/Saga #054.cbr')
+      ..writeAsBytesSync(
+        File('rust/tests/fixtures/cbr_over_bound_solid.cbr').readAsBytesSync(),
+      );
+
+    final service = await createService(tmp);
+    final firstCompleted = waitForNextMetadataCompleted(service);
+    final book = await service.importFileFast(cbr.path);
+    await firstCompleted;
+
+    expect(book, isNotNull);
+    expect(book!.metadataComplete, isTrue);
+    expect(book.coverPath, isNull);
+
+    final ctrl = ComicReaderController(
+      book: book,
+      settings: ReaderSettings(),
+      library: service,
+    );
+    final coverReady = Completer<void>();
+    void onChange() {
+      if ((service.bookById(book.id) ?? book).coverPath != null &&
+          !coverReady.isCompleted) {
+        coverReady.complete();
+      }
+    }
+    service.addListener(onChange);
+    addTearDown(() => service.removeListener(onChange));
+
+    await ctrl.loadComicPages();
+    expect(ctrl.comicError, isNull);
+    onChange();
+    await coverReady.future.timeout(const Duration(seconds: 30));
+
+    final savedCover = (service.bookById(book.id) ?? book).coverPath;
+    expect(savedCover, isNotNull);
+    expect(File(savedCover!).existsSync(), isTrue);
+    ctrl.dispose();
   });
 }

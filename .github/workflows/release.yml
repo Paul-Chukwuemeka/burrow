@@ -53,8 +53,14 @@ jobs:
           cargo test
           cargo deny check
 
+      - name: Build host Rust library
+        run: cargo build --manifest-path rust/Cargo.toml --release
+
       - name: Dart tests
-        run: flutter test test/tool
+        run: |
+          flutter test test/tool
+          flutter test test/epub_engine/non_epub_metadata_test.dart
+          flutter test tool/cbr_scan_cover_checks.dart
 
   publish:
     name: Build and publish GitHub Release
