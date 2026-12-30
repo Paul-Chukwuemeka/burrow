@@ -26,6 +26,13 @@ export '../services/onboarding_flow_controller.dart'
 
 enum _BookSource { device, folder }
 
+/// Welcome screen tuning values.
+const double welcomeWordmarkScale = 1.3;
+const double welcomeHeadlineScale = welcomeWordmarkScale;
+const double welcomeHeroScale = 1.15;
+const double welcomeHeaderHeroGap = 16;
+const double welcomeHeroLift = 10;
+
 /// First-run welcome flow. Establishes the app's personality, seeds reader
 /// preferences (theme + typeface) and gets the user to their first book with
 /// as little friction as possible. Every step is completed in order; the whole
@@ -231,6 +238,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   /// shape in the free space above the sheet.
   Widget _welcomePage(BuildContext context) {
     final palette = OnboardingPalette.of(context);
+    final scheme = Theme.of(context).colorScheme;
     final textScale = MediaQuery.textScalerOf(context).scale(1);
     return ColoredBox(
       color: palette.surface,
@@ -254,6 +262,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   : medium
                   ? 26.0
                   : 24.0) *
+              welcomeHeadlineScale *
               scale;
           final wordmarkSize =
               (expanded
@@ -261,30 +270,29 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   : medium
                   ? 50.0
                   : 43.0) *
+              welcomeWordmarkScale *
               scale;
           final shapeCap = medium ? 320.0 : 264.0;
           final shapeSize = (width * 0.6).clamp(0.0, shapeCap);
           final landscapeWidth = (width * 0.36).clamp(150.0, 280.0);
           final landscapeHeight = (height * 0.75).clamp(150.0, 280.0);
           final sideBySide = landscape && !tablet;
-          final artSize = sideBySide
+          final baseArtSize = sideBySide
               ? (landscapeWidth < landscapeHeight
                     ? landscapeWidth
                     : landscapeHeight)
               : shapeSize;
+          final artSize = baseArtSize * welcomeHeroScale;
           final badgeOverflow = artSize * (outerScale - 1) / 2;
-          final titleAlignment = tablet
-              ? CrossAxisAlignment.center
-              : CrossAxisAlignment.start;
           final title = Semantics(
             header: true,
             child: Column(
-              crossAxisAlignment: titleAlignment,
+              crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   'Welcome to your',
-                  textAlign: tablet ? TextAlign.center : TextAlign.start,
+                  textAlign: TextAlign.start,
                   style: TextStyle(
                     color: palette.ink,
                     fontSize: headlineSize,
@@ -294,7 +302,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 ),
                 Text(
                   'burrow',
-                  textAlign: tablet ? TextAlign.center : TextAlign.start,
+                  textAlign: TextAlign.start,
                   style: TextStyle(
                     fontFamily: 'Fraunces',
                     color: palette.ink,
@@ -304,6 +312,14 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     letterSpacing: -wordmarkSize * 0.014,
                   ),
                 ),
+                const SizedBox(height: 8),
+                Text(
+                  'a cozy den for all your books.',
+                  textAlign: TextAlign.start,
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
               ],
             ),
           );
@@ -311,7 +327,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             radii: onboardingShapes()[0],
             icon: Icon(
               Icons.menu_book_rounded,
-              size: (artSize * 0.30).clamp(34.0, 68.0),
+              size: (artSize * 0.30).clamp(
+                34.0 * welcomeHeroScale,
+                68.0 * welcomeHeroScale,
+              ),
             ),
             size: artSize,
             motion: _cookieMotion,
@@ -325,9 +344,11 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: height),
                 child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: horizontal,
-                    vertical: 24,
+                  padding: EdgeInsets.fromLTRB(
+                    horizontal,
+                    24,
+                    horizontal,
+                    24 + welcomeHeroLift * 2,
                   ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -357,7 +378,12 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               child: ConstrainedBox(
                 constraints: BoxConstraints(minHeight: height),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+                  padding: EdgeInsets.fromLTRB(
+                    24,
+                    24,
+                    24,
+                    24 + welcomeHeroLift * 2,
+                  ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.center,
@@ -367,7 +393,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                         // The outer mint cookie overflows the hero box by
                         // (outerScale - 1) / 2 on each side, so reserve that
                         // overflow plus a visible gap below the title.
-                        height: badgeOverflow + 24,
+                        height: badgeOverflow + welcomeHeaderHeroGap,
                       ),
                       art,
                       SizedBox(height: badgeOverflow),
@@ -385,18 +411,26 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               ? ((width - 560).clamp(0.0, width) / 2).clamp(24.0, 160.0)
               : 24.0;
           final body = Padding(
-            padding: EdgeInsets.fromLTRB(bodyInset, 20, bodyInset, 12),
+            padding: EdgeInsets.fromLTRB(
+              bodyInset,
+              20,
+              bodyInset,
+              12 + welcomeHeroLift * 2,
+            ),
             child: Column(
               mainAxisSize: needsScroll ? MainAxisSize.min : MainAxisSize.max,
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [title, const SizedBox(height: 24), art],
+              children: [
+                title,
+                const SizedBox(height: welcomeHeaderHeroGap),
+                art,
+              ],
             ),
           );
           return SingleChildScrollView(
-            child: SizedBox(
-              width: width,
-              height: needsScroll ? null : height,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: needsScroll ? 0 : height),
               child: body,
             ),
           );

@@ -24,6 +24,9 @@ const double outerBreathAmplitude = 0.03;
 /// Duration of one outer breathing cycle.
 const Duration outerBreathDuration = Duration(seconds: 7);
 
+/// Opacity of the outer cookie in dark mode so it stays subtle but visible.
+const double outerCookieDarkOpacity = 0.35;
+
 /// Paints a polar curve from a sampled radius list, centred in [size].
 class CookiePainter extends CustomPainter {
   CookiePainter({required this.radii, required this.color, super.repaint});
@@ -285,6 +288,10 @@ class _AnimatedCookieState extends State<AnimatedCookie>
   @override
   Widget build(BuildContext context) {
     final palette = OnboardingPalette.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final outerColor = scheme.brightness == Brightness.dark
+        ? scheme.primary.withValues(alpha: outerCookieDarkOpacity)
+        : scheme.primaryContainer;
     final reduceMotion =
         MediaQuery.disableAnimationsOf(context) ||
         !enableContinuousOnboardingMotion;
@@ -342,7 +349,7 @@ class _AnimatedCookieState extends State<AnimatedCookie>
             child: _OuterCookie(
               radii: widget.radii,
               size: widget.size,
-              color: Theme.of(context).colorScheme.primaryContainer,
+              color: outerColor,
             ),
           ),
           rotating,
