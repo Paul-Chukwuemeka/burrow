@@ -224,11 +224,15 @@ pub fn extract_metadata_cbz(path: String) -> Result<MetadataDto, String> {
     comic::extract_metadata_cbz(&path)
 }
 
-/// Extracts CBR metadata without touching the archive (the CBR leg of
-/// non-EPUB metadata parity).
+/// Extracts CBR metadata, reading page 0 as the cover when scan can do so
+/// cheaply and within bounds.
 ///
-/// Ports `_extractMetadataIsolate`'s CBR branch: filename-derived title plus
-/// the inferred series, with the cover deferred (null) exactly like Dart.
+/// Non-solid archives read only page 0. Solid archives read page 0 only when
+/// declared decoded predecessors are within the scan bound; larger solid
+/// archives, or reads that hit a scan-budget resource limit, return no cover
+/// and the reader's open-time backfill fills it later. Errors keep transient
+/// I/O failures retryable while permanent archive failures become metadata
+/// format failures in the Dart adapter.
 pub fn extract_metadata_cbr(path: String) -> Result<MetadataDto, String> {
     comic::extract_metadata_cbr(&path)
 }
