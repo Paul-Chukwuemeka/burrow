@@ -8,10 +8,15 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/Paul-Chukwuemeka/burrow/releases/latest">
+    <img src="https://img.shields.io/github/v/release/Paul-Chukwuemeka/burrow?logo=github&style=for-the-badge&label=Latest%20Release" alt="Latest release">
+  </a>
+  <a href="https://github.com/Paul-Chukwuemeka/burrow/releases">
+    <img src="https://img.shields.io/github/downloads/Paul-Chukwuemeka/burrow/total?logo=github&style=for-the-badge" alt="Total downloads">
+  </a>
   <img src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android 7.0+">
-  <img src="https://img.shields.io/badge/Flutter-02569B?style=for-the-badge&logo=flutter&logoColor=white" alt="Flutter">
+  <img src="https://img.shields.io/badge/License-GPLv3-blue?style=for-the-badge" alt="GPLv3 license">
   <img src="https://img.shields.io/badge/Engine-Rust-000000?style=for-the-badge&logo=rust&logoColor=white" alt="Rust engine">
-  <img src="https://img.shields.io/badge/Design-Material%203%20Expressive-6750A4?style=for-the-badge" alt="Material 3 Expressive">
 </p>
 
 <p align="center">
@@ -33,27 +38,30 @@ Android application ID: `com.paulchukwuemeka.burrow`
 
 | Area | Highlights |
 | --- | --- |
-| Formats | EPUB reflow, PDF native rendering, TXT pagination, and CBZ/CBR comics with zoom and series navigation |
+| Formats | EPUB reflow, PDF native rendering, TXT pagination, and CBZ/CBR comics with zoom, vertical scrolling, fit-to-width default, landscape spreads, and series navigation |
 | Library | Grid and list views, sort, filters, search, multi-select, collections, built-in Reading/Finished/New groups, archive, and trash |
-| Import | Two-phase import shows books at once, then fills title, author, cover, and description in the background; folder scan with duplicate skipping and missing-file repair |
-| Reading | Light, sepia, dark, and OLED themes; brightness; bundled fonts including Atkinson Hyperlegible; font size, line height, justification, margins, EPUB style respect, and keep screen on |
+| Import | Two-phase import shows books at once, then fills title, author, cover, and description in the background; folder scan with duplicate skipping, missing-file repair, and bounded CBR cover extraction with deferred cover backfill |
+| Reading | Light, sepia, dark, and OLED themes; brightness; bundled fonts including Atkinson Hyperlegible; font size, line height, justification, margins, EPUB style respect, keep screen on, in-place rotation, and optional landscape spreads for PDFs and comics |
 | Highlights and notes | Select text to highlight or annotate; quotes/notes tab, bookmarks, table of contents, jump back to a highlight, and export as Markdown or JSON |
 | Read aloud | Android system TTS in a foreground service with sentence highlight, play/pause, sentence skip, sleep timer, speech rate, pitch, voice choice, and screen-off playback |
 | Dictionary | Offline Wiktionary lookup with a one-time ~50 MB download, external dictionary app routing, and native Android Define support |
 | Stats | Day streak, reading time, pages read, sessions, longest session, books started and finished, weekly heatmap, and per-book stats |
 | Backup and restore | Local index-only `.zip` backup and previewed merge restore, covering covers, highlights, notes, collections, and stats; books relink after a folder scan |
 | Metadata | On-demand metadata and cover fetch from Google Books and Open Library, plus manual editing |
-| Interface | Material 3 Expressive, adaptive compact/medium/expanded layouts, tablet and foldable layouts, spring chip motion, and reduced-motion support |
+| Interface | Material 3 Expressive, adaptive compact/medium/expanded layouts, tablet and foldable layouts, press-morph buttons and controls, spring chip motion, and reduced-motion support |
 
 ## Release notes
 
 ### Recent additions
 
-- Highlights, notes, and quotes now live in each book, jump back to the passage, and export as Markdown or JSON.
+- Reader layout: rotate in place, use optional two-page landscape spreads for PDFs and comics, and switch comics to vertical scrolling with fit-to-width as the default.
+- Comics: extract CBR covers during scan, bound large cover reads, and backfill deferred covers when a comic opens.
+- Controls: buttons, chips, FABs, settings rows, and selection controls morph on press and stay morphed while active or selected.
+- Reader chrome: keep controls on one line with horizontal scrolling, add edge fades, and cycle reader rotation from one button.
+- Highlights, notes, and quotes live in each book, jump back to the passage, and export as Markdown or JSON.
 - Backup and restore: export a local `.zip`, preview the merge, and relink book files with a folder scan.
 - Read aloud: listen with Android system TTS, follow the sentence highlight, set a sleep timer, and keep playing with the screen off.
 - Library tools: archive, trash, multi-select actions, duplicate skipping, and missing-file repair.
-- Comics: zoom and navigation across a comic series.
 - Onboarding: a redesigned first-run flow for folder scanning and theme choice.
 
 ## Offline and network use
@@ -75,6 +83,12 @@ Burrow works offline by default. Network features start only from a user action.
 | Java | JDK 17 |
 | Rust | Stable toolchain with `cargo-ndk` for Android builds |
 | Android NDK | The NDK version selected by the Flutter SDK |
+
+## Download
+
+Use [Burrow releases](https://github.com/Paul-Chukwuemeka/burrow/releases). Pick `burrow-<tag>-arm64-v8a.apk` for most devices, `burrow-<tag>-armeabi-v7a.apk` for older 32-bit devices, or `burrow-<tag>-x86_64.apk` for x86_64 emulators. Each release also includes a source tarball, release notes, and `SHA256SUMS`.
+
+GitHub release APKs are signed with Burrow's release key. F-Droid builds use F-Droid's own key, so moving between the two channels requires an uninstall that clears app data. Back up the library before switching. The F-Droid recipe is prepared at [docs/fdroid/com.paulchukwuemeka.burrow.yml](docs/fdroid/com.paulchukwuemeka.burrow.yml) and is not yet submitted.
 
 ## Build From Source
 
