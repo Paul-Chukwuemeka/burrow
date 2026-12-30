@@ -133,7 +133,7 @@ keyPassword=…
 
 The `android-build` GitHub Actions workflow builds split-per-ABI APKs on every push to `main`, on pull requests, and on manual runs. Each run uploads its APKs as workflow artifacts.
 
-Pushing a `v*` tag starts the `release` workflow. It validates that the tag matches `pubspec.yaml`, builds signed release APKs, creates a source tarball and `SHA256SUMS`, and publishes them on the GitHub Release page. See [docs/foss-release.md](docs/foss-release.md) for the release steps and the prepared F-Droid metadata and build recipe.
+Pushing a `v*` tag starts the `release` workflow. It runs Rust and Dart checks, validates that the tag matches `pubspec.yaml` and that the version changelog exists, builds and verifies signed release APKs, and publishes them with a source tarball, release notes, and `SHA256SUMS` on the GitHub Release page. You can also run the workflow manually with **Run workflow**, which builds the current `pubspec.yaml` version without needing a tag. See [docs/foss-release.md](docs/foss-release.md) for the release steps and the prepared F-Droid metadata and build recipe.
 
 To build signed release APKs in CI, add these repository secrets under **Settings → Secrets and variables → Actions**:
 

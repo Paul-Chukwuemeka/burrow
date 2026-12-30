@@ -5,7 +5,7 @@ Burrow is released under `GPL-3.0-or-later`. The root `LICENSE` file contains th
 ## GitHub Releases
 
 1. Update the version in `pubspec.yaml` (`version: X.Y.Z+N`).
-2. Add a release note at `fastlane/metadata/android/en-US/changelogs/N.txt` for F-Droid.
+2. Add a release note at `fastlane/metadata/android/en-US/changelogs/N.txt` for F-Droid and the GitHub Release description.
 3. Commit the changes and tag the release with the matching version:
 
    ```sh
@@ -13,7 +13,7 @@ Burrow is released under `GPL-3.0-or-later`. The root `LICENSE` file contains th
    git push origin vX.Y.Z
    ```
 
-The `release` workflow checks that the tag matches `pubspec.yaml`, builds signed split-per-ABI APKs, creates a source tarball, writes `SHA256SUMS`, and publishes all four files on the GitHub Release page. The four Android signing secrets documented in the README must be present.
+The `release` workflow runs Rust and Dart checks first, then checks that the tag matches `pubspec.yaml` and the changelog is present. It builds and verifies signed split-per-ABI APKs, creates a source tarball, copies the release notes, writes `SHA256SUMS`, and publishes all files on the GitHub Release page. The four Android signing secrets documented in the README must be present. You can also trigger the workflow manually from **Actions → release → Run workflow** to publish the current `pubspec.yaml` version under a run-numbered tag.
 
 ## F-Droid
 

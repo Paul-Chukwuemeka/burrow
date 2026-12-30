@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -19,21 +20,78 @@ env:
   CARGO_NDK_VERSION: 4.1.2
 
 jobs:
-  publish:
-    name: Build and publish GitHub Release
+  verify:
+    name: Verify release source
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Validate release tag
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --locked
+
+      - name: Fetch Dart dependencies
+        run: flutter pub get
+
+      - name: Rust checks
+        working-directory: rust
         run: |
-          version="$(sed -n 's/^version: \([^+]*\)+.*/\1/p' pubspec.yaml)"
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match pubspec version v$version"
-            exit 1
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo test
+          cargo deny check
+
+      - name: Dart tests
+        run: flutter test test/tool
+
+  publish:
+    name: Build and publish GitHub Release
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF_NAME" == v* ]]; then
+            tag="${GITHUB_REF_NAME#v}"
+            version="$(sed -n 's/^version: \([^+]*\)+.*/\1/p' pubspec.yaml)"
+            build="$(sed -n 's/^version: .*+\(.*\)$/\1/p' pubspec.yaml)"
+            if [ "$tag" != "$version" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match pubspec version v$version"
+              exit 1
+            fi
+            changelog="fastlane/metadata/android/en-US/changelogs/${build}.txt"
+            if [ ! -s "$changelog" ] || grep -qi 'Replace with' "$changelog"; then
+              echo "::error::Missing or placeholder changelog at $changelog"
+              exit 1
+            fi
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+            echo "build=$build" >> "$GITHUB_OUTPUT"
+            echo "changelog=$changelog" >> "$GITHUB_OUTPUT"
+          else
+            version="$(sed -n 's/^version: \([^+]*\)+.*/\1/p' pubspec.yaml)"
+            build="$(sed -n 's/^version: .*+\(.*\)$/\1/p' pubspec.yaml)"
+            echo "tag=v${version}-manual-${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+            echo "version=$version" >> "$GITHUB_OUTPUT"
+            echo "build=$build" >> "$GITHUB_OUTPUT"
+            echo "changelog=fastlane/metadata/android/en-US/changelogs/${build}.txt" >> "$GITHUB_OUTPUT"
           fi
-          echo "Releasing Burrow $version"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -104,32 +162,50 @@ jobs:
       - name: Build signed release APKs
         run: flutter build apk --release --split-per-abi
 
+      - name: Verify APK signatures
+        run: |
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            apk="build/app/outputs/flutter-apk/app-${abi}-release.apk"
+            "$apksigner" verify --print-certs "$apk" | grep -q "CN=Burrow Release"
+          done
+
       - name: Prepare release assets
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          CHANGELOG: ${{ steps.version.outputs.changelog }}
         run: |
           mkdir -p dist
           for abi in arm64-v8a armeabi-v7a x86_64; do
             cp "build/app/outputs/flutter-apk/app-${abi}-release.apk" \
-              "dist/Burrow-${GITHUB_REF_NAME}-${abi}.apk"
+              "dist/burrow-${RELEASE_TAG}-${abi}.apk"
           done
           git archive --format=tar.gz \
-            --prefix="burrow-${GITHUB_REF_NAME}/" \
-            -o "dist/burrow-${GITHUB_REF_NAME}-source.tar.gz" \
+            --prefix="burrow-${RELEASE_TAG}/" \
+            -o "dist/burrow-${RELEASE_TAG}-source.tar.gz" \
             HEAD
-          (cd dist && sha256sum *.apk *.tar.gz > SHA256SUMS)
+          cp "$CHANGELOG" dist/RELEASE_NOTES.txt
+          (cd dist && sha256sum *.apk *.tar.gz RELEASE_NOTES.txt > SHA256SUMS)
 
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          assets=(dist/*)
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          assets=(dist/burrow-"${RELEASE_TAG}"-*.apk dist/burrow-"${RELEASE_TAG}"-source.tar.gz dist/RELEASE_NOTES.txt dist/SHA256SUMS)
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+            extra_args=()
+            if [[ "$GITHUB_REF_NAME" == v* ]]; then
+              extra_args+=(--target "$GITHUB_SHA")
+            fi
+            gh release create "$RELEASE_TAG" "${assets[@]}" \
               --repo "$GITHUB_REPOSITORY" \
-              --title "Burrow $GITHUB_REF_NAME" \
-              --generate-notes \
-              --verify-tag
+              --title "Burrow $RELEASE_VERSION" \
+              --notes-file dist/RELEASE_NOTES.txt \
+              "${extra_args[@]}"
           fi
 
       - name: Remove signing files
