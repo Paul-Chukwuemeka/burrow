@@ -655,7 +655,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     return _BottomControls(
       isWelcome: _ctrl.isFirstPage,
       isFinal: isFinal,
-      canGoBack: _ctrl.currentPageIndex > 1,
+      canGoBack: !_ctrl.isFirstPage,
       primaryLabel: isFinal ? 'Open library' : primary.label,
       onPrimary: primary.onTap,
       onBack: _ctrl.goBack,
