@@ -533,37 +533,26 @@ class _EditBookScreenState extends State<EditBookScreen> {
     final controller = TextEditingController();
     final value = await showDialog<String>(
       context: context,
-      builder: (dialogContext) {
-        final dialogTheme = Theme.of(dialogContext);
-        return Theme(
-          data: dialogTheme.copyWith(
-            inputDecorationTheme: _editInputDecorationTheme(
-              dialogTheme.colorScheme,
-            ),
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Add genre'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: _fieldDecoration(dialogContext, 'Genre'),
+          onSubmitted: (text) => Navigator.of(dialogContext).pop(text),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
           ),
-          child: AlertDialog(
-            title: const Text('Add genre'),
-            content: TextField(
-              controller: controller,
-              autofocus: true,
-              textCapitalization: TextCapitalization.words,
-              decoration: _fieldDecoration('Genre'),
-              onSubmitted: (text) => Navigator.of(dialogContext).pop(text),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: () =>
-                    Navigator.of(dialogContext).pop(controller.text),
-                child: const Text('Add'),
-              ),
-            ],
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+            child: const Text('Add'),
           ),
-        );
-      },
+        ],
+      ),
     );
     controller.dispose();
     if (value == null || !mounted) return;
@@ -585,49 +574,48 @@ class _EditBookScreenState extends State<EditBookScreen> {
     final scheme = theme.colorScheme;
     final coverBook = _book;
 
-    return Theme(
-      data: theme.copyWith(
-        inputDecorationTheme: _editInputDecorationTheme(scheme),
-      ),
-      child: Scaffold(
-        appBar: AppBar(title: const Text('Edit book')),
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _HeaderRow(
-                book: coverBook,
-                titleController: _titleCtrl,
-                authorController: _authorCtrl,
-                onCoverTap: _pickCover,
-                onFetchTap: _showFetchSheet,
-              ),
-              const SizedBox(height: 24),
+    return Scaffold(
+      appBar: AppBar(title: const Text('Edit book')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _HeaderRow(
+              book: coverBook,
+              titleController: _titleCtrl,
+              authorController: _authorCtrl,
+              onCoverTap: _pickCover,
+              onFetchTap: _showFetchSheet,
+            ),
+            const SizedBox(height: 32),
 
-              _Section(
-                title: 'Basics',
-                children: [
-                  _Field(
-                    label: 'Title',
-                    controller: _titleCtrl,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  const SizedBox(height: 12),
-                  _Field(label: 'Author', controller: _authorCtrl),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _SeriesField(
-                          controller: _seriesNameCtrl,
-                          focusNode: _seriesNameFocusNode,
-                          series: widget.library.uniqueSeries,
-                        ),
+            _Section(
+              title: 'Basics',
+              children: [
+                _Field(
+                  label: 'Title',
+                  controller: _titleCtrl,
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 16),
+                _Field(label: 'Author', controller: _authorCtrl),
+                const SizedBox(height: 16),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: _SeriesField(
+                        controller: _seriesNameCtrl,
+                        focusNode: _seriesNameFocusNode,
+                        series: widget.library.uniqueSeries,
                       ),
-                      const SizedBox(width: 12),
-                      SizedBox(
+                    ),
+                    const SizedBox(width: 12),
+                    Semantics(
+                      label: 'Series number',
+                      child: SizedBox(
                         width: 80,
                         child: _Field(
                           label: '#',
@@ -637,75 +625,84 @@ class _EditBookScreenState extends State<EditBookScreen> {
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 32),
 
-              _Section(
-                title: 'Details',
-                children: [
-                  _Field(label: 'Publisher', controller: _publisherCtrl),
-                  const SizedBox(height: 12),
-                  _Field(
-                    label: 'ISBN',
-                    controller: _isbnCtrl,
-                    keyboardType: TextInputType.number,
-                  ),
-                  const SizedBox(height: 12),
-                  _LanguageDropdown(
-                    value: _languageCode,
-                    onChanged: (value) => setState(() => _languageCode = value),
-                  ),
-                  const SizedBox(height: 12),
-                  _DateField(
-                    controller: _pubDateCtrl,
-                    hasDate: _publicationDate != null,
-                    onTap: _pickPublicationDate,
-                    onClear: _clearPublicationDate,
-                  ),
-                  const SizedBox(height: 12),
-                  _GenreField(
-                    genres: _genres,
-                    onAdd: _addGenre,
-                    onRemove: _removeGenre,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
+            _Section(
+              title: 'Details',
+              children: [
+                _Field(label: 'Publisher', controller: _publisherCtrl),
+                const SizedBox(height: 16),
+                _Field(
+                  label: 'ISBN',
+                  controller: _isbnCtrl,
+                  keyboardType: TextInputType.number,
+                ),
+                const SizedBox(height: 16),
+                _LanguageDropdown(
+                  value: _languageCode,
+                  onChanged: (value) => setState(() => _languageCode = value),
+                ),
+                const SizedBox(height: 16),
+                _DateField(
+                  controller: _pubDateCtrl,
+                  hasDate: _publicationDate != null,
+                  onTap: _pickPublicationDate,
+                  onClear: _clearPublicationDate,
+                ),
+                const SizedBox(height: 20),
+                _GenreField(
+                  genres: _genres,
+                  onAdd: _addGenre,
+                  onRemove: _removeGenre,
+                ),
+              ],
+            ),
+            const SizedBox(height: 32),
 
-              _Section(
-                title: 'Notes',
-                children: [
-                  _Field(
-                    label: 'Description',
-                    controller: _descCtrl,
-                    maxLines: 4,
-                  ),
-                  const SizedBox(height: 12),
-                  _Field(
-                    label: 'Annotation',
-                    controller: _annotationCtrl,
-                    maxLines: 3,
-                  ),
-                  const SizedBox(height: 12),
-                  _Field(
-                    label: 'Review & notes',
-                    controller: _reviewCtrl,
-                    maxLines: 4,
-                  ),
-                ],
-              ),
-            ],
-          ),
+            _Section(
+              title: 'Notes',
+              children: [
+                _Field(
+                  label: 'Description',
+                  controller: _descCtrl,
+                  maxLines: 4,
+                ),
+                const SizedBox(height: 16),
+                _Field(
+                  label: 'Annotation',
+                  controller: _annotationCtrl,
+                  maxLines: 3,
+                ),
+                const SizedBox(height: 16),
+                _Field(
+                  label: 'Review & notes',
+                  controller: _reviewCtrl,
+                  maxLines: 4,
+                ),
+              ],
+            ),
+          ],
         ),
-        bottomNavigationBar: ColoredBox(
-          color: theme.scaffoldBackgroundColor,
+      ),
+      bottomNavigationBar: Material(
+        color: theme.scaffoldBackgroundColor,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(
+                color: scheme.outlineVariant.withValues(alpha: 0.35),
+              ),
+            ),
+          ),
           child: SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
               child: SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
@@ -762,101 +759,149 @@ class _HeaderRow extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Semantics(
-          button: true,
-          label: 'Change cover',
-          child: SizedBox(
-            width: 112,
-            height: 168,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Material(
-                  color: scheme.surfaceContainerHighest,
-                  borderRadius: Burrow.r(Burrow.shapeMd),
-                  clipBehavior: Clip.antiAlias,
-                  child: InkWell(
-                    onTap: onCoverTap,
-                    child: BookCover(
-                      book: book,
-                      borderRadius: Burrow.shapeMd,
-                      enforceAspect: false,
+    final cover = Semantics(
+      button: true,
+      label: 'Change cover',
+      child: SizedBox(
+        width: 108,
+        height: 162,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Material(
+              color: scheme.surfaceContainerHighest,
+              elevation: 2,
+              shadowColor: scheme.shadow.withValues(alpha: 0.35),
+              borderRadius: Burrow.r(Burrow.shapeMd),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onCoverTap,
+                child: BookCover(
+                  book: book,
+                  borderRadius: Burrow.shapeMd,
+                  enforceAspect: false,
+                ),
+              ),
+            ),
+            Positioned(
+              right: 8,
+              bottom: 8,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: scheme.shadow.withValues(alpha: 0.24),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
                     ),
+                  ],
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(7),
+                  child: Icon(
+                    Icons.edit_rounded,
+                    size: 18,
+                    color: scheme.onPrimaryContainer,
                   ),
                 ),
-                Positioned(
-                  right: 8,
-                  bottom: 8,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: scheme.shadow.withValues(alpha: 0.24),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(7),
-                      child: Icon(
-                        Icons.edit_rounded,
-                        size: 18,
-                        color: scheme.onPrimaryContainer,
-                      ),
-                    ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: scheme.outlineVariant.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final largeText = MediaQuery.textScalerOf(context).scale(14) > 17;
+            final stacked = largeText || constraints.maxWidth < 250;
+            final title = ValueListenableBuilder<TextEditingValue>(
+              valueListenable: titleController,
+              builder: (context, value, _) => Text(
+                value.text.trim().isEmpty ? 'Untitled' : value.text.trim(),
+                maxLines: stacked ? 2 : 3,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  height: 1.2,
+                ),
+              ),
+            );
+            final author = ValueListenableBuilder<TextEditingValue>(
+              valueListenable: authorController,
+              builder: (context, value, _) => Text(
+                value.text.trim().isEmpty
+                    ? 'Unknown author'
+                    : value.text.trim(),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            );
+            final fetchButton = FilledButton.tonalIcon(
+              onPressed: onFetchTap,
+              style: FilledButton.styleFrom(
+                minimumSize: stacked
+                    ? const Size.fromHeight(44)
+                    : const Size(0, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                visualDensity: VisualDensity.compact,
+              ),
+              icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
+              label: const Text('Fetch metadata'),
+            );
+
+            if (stacked) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(alignment: Alignment.centerLeft, child: cover),
+                  const SizedBox(height: 16),
+                  title,
+                  const SizedBox(height: 6),
+                  author,
+                  const SizedBox(height: 16),
+                  fetchButton,
+                ],
+              );
+            }
+
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                cover,
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      title,
+                      const SizedBox(height: 6),
+                      author,
+                      const SizedBox(height: 16),
+                      fetchButton,
+                    ],
                   ),
                 ),
               ],
-            ),
-          ),
+            );
+          },
         ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: titleController,
-                builder: (context, value, _) => Text(
-                  value.text.trim().isEmpty ? 'Untitled' : value.text.trim(),
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    height: 1.15,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: authorController,
-                builder: (context, value, _) => Text(
-                  value.text.trim().isEmpty
-                      ? 'Unknown author'
-                      : value.text.trim(),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              FilledButton.tonalIcon(
-                onPressed: onFetchTap,
-                icon: const Icon(Icons.auto_fix_high_rounded, size: 20),
-                label: const Text('Fetch metadata'),
-              ),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -879,14 +924,26 @@ class _Section extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 10),
-          child: Text(
-            title,
-            style: theme.textTheme.titleSmall?.copyWith(
-              color: scheme.primary,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.4,
-            ),
+          padding: const EdgeInsets.only(left: 4, bottom: 14),
+          child: Row(
+            children: [
+              Text(
+                title,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  color: scheme.primary,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.6,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: scheme.outlineVariant.withValues(alpha: 0.35),
+                ),
+              ),
+            ],
           ),
         ),
         ...children,
@@ -895,41 +952,47 @@ class _Section extends StatelessWidget {
   }
 }
 
-InputDecorationTheme _editInputDecorationTheme(ColorScheme scheme) {
-  final radius = BorderRadius.circular(12);
-  UnderlineInputBorder border({Color? color, double width = 0}) =>
-      UnderlineInputBorder(
-        borderRadius: radius,
-        borderSide: width == 0
-            ? BorderSide.none
-            : BorderSide(color: color!, width: width),
-      );
-
-  return InputDecorationTheme(
-    filled: true,
-    fillColor: scheme.surfaceContainerHighest,
-    isDense: true,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-    prefixIconColor: scheme.onSurfaceVariant,
-    suffixIconColor: scheme.onSurfaceVariant,
-    border: border(),
-    enabledBorder: border(),
-    disabledBorder: border(),
-    focusedBorder: border(color: scheme.primary, width: 2),
-    errorBorder: border(color: scheme.error, width: 2),
-    focusedErrorBorder: border(color: scheme.error, width: 2),
-  );
-}
-
 InputDecoration _fieldDecoration(
+  BuildContext context,
   String label, {
   Widget? prefixIcon,
   Widget? suffixIcon,
 }) {
+  final theme = Theme.of(context);
+  final scheme = theme.colorScheme;
+  final radius = BorderRadius.circular(Burrow.shapeMd);
+  OutlineInputBorder border(Color color, [double width = 1]) =>
+      OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide(color: color, width: width),
+        gapPadding: 6,
+      );
+
   return InputDecoration(
     labelText: label,
+    labelStyle: theme.textTheme.bodyLarge?.copyWith(
+      color: scheme.onSurfaceVariant,
+    ),
+    floatingLabelBehavior: FloatingLabelBehavior.always,
+    floatingLabelStyle: theme.textTheme.labelMedium?.copyWith(
+      color: scheme.primary,
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0.2,
+    ),
+    filled: true,
+    fillColor: scheme.surfaceContainerHighest,
+    isDense: false,
+    constraints: const BoxConstraints(minHeight: 62),
+    contentPadding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
     prefixIcon: prefixIcon,
     suffixIcon: suffixIcon,
+    prefixIconColor: scheme.onSurfaceVariant,
+    suffixIconColor: scheme.onSurfaceVariant,
+    border: border(Colors.transparent, 0),
+    enabledBorder: border(scheme.outlineVariant.withValues(alpha: 0.55)),
+    focusedBorder: border(scheme.primary, 1.5),
+    errorBorder: border(scheme.error),
+    focusedErrorBorder: border(scheme.error, 1.5),
   );
 }
 
@@ -955,7 +1018,7 @@ class _Field extends StatelessWidget {
       maxLines: maxLines,
       keyboardType: keyboardType,
       onChanged: onChanged,
-      decoration: _fieldDecoration(label),
+      decoration: _fieldDecoration(context, label),
       textCapitalization: TextCapitalization.sentences,
     );
   }
@@ -991,7 +1054,7 @@ class _LanguageDropdown extends StatelessWidget {
       key: ValueKey('language-$selected'),
       initialValue: selected,
       isExpanded: true,
-      decoration: _fieldDecoration('Language'),
+      decoration: _fieldDecoration(context, 'Language'),
       items: items,
       onChanged: onChanged,
     );
@@ -1018,6 +1081,7 @@ class _DateField extends StatelessWidget {
       readOnly: true,
       onTap: onTap,
       decoration: _fieldDecoration(
+        context,
         'Publication date',
         prefixIcon: const Icon(Icons.event_outlined, size: 20),
         suffixIcon: hasDate
@@ -1048,10 +1112,10 @@ class _GenreField extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          padding: const EdgeInsets.only(left: 4, bottom: 10),
           child: Text(
             'Genre',
             style: theme.textTheme.labelLarge?.copyWith(
@@ -1059,31 +1123,37 @@ class _GenreField extends StatelessWidget {
             ),
           ),
         ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final genre in genres)
-              InputChip(
-                label: Text(genre),
-                onDeleted: () => onRemove(genre),
-                deleteIcon: const Icon(Icons.close_rounded, size: 18),
-                deleteButtonTooltipMessage: 'Remove $genre',
-                visualDensity: VisualDensity.compact,
-                backgroundColor: scheme.secondaryContainer,
-                side: BorderSide.none,
-                labelStyle: theme.textTheme.labelLarge?.copyWith(
-                  color: scheme.onSecondaryContainer,
+        if (genres.isNotEmpty) ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final genre in genres)
+                InputChip(
+                  label: Text(genre),
+                  onDeleted: () => onRemove(genre),
+                  deleteIcon: const Icon(Icons.close_rounded, size: 18),
+                  deleteButtonTooltipMessage: 'Remove $genre',
+                  visualDensity: VisualDensity.compact,
+                  backgroundColor: scheme.secondaryContainer,
+                  side: BorderSide.none,
+                  labelStyle: theme.textTheme.labelLarge?.copyWith(
+                    color: scheme.onSecondaryContainer,
+                  ),
                 ),
-              ),
-            ActionChip(
-              avatar: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Add genre'),
-              onPressed: onAdd,
-              visualDensity: VisualDensity.compact,
-              side: BorderSide(color: scheme.outlineVariant),
-            ),
-          ],
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
+        Align(
+          alignment: Alignment.centerLeft,
+          child: ActionChip(
+            avatar: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('Add genre'),
+            onPressed: onAdd,
+            visualDensity: VisualDensity.compact,
+            side: BorderSide(color: scheme.outlineVariant),
+          ),
         ),
       ],
     );
@@ -1116,7 +1186,7 @@ class _SeriesField extends StatelessWidget {
             return TextField(
               controller: textEditingController,
               focusNode: fieldFocusNode,
-              decoration: _fieldDecoration('Series'),
+              decoration: _fieldDecoration(context, 'Series'),
               textCapitalization: TextCapitalization.sentences,
               onSubmitted: (_) => onFieldSubmitted(),
             );
