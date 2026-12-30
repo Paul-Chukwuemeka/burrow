@@ -73,6 +73,14 @@ vendor/lexicor/test/
 
 # Agent work artifacts
 docs/superpowers/
-
 **/design/*.md
 PLAN.md
+PLAN.md.save
+ROADMAP.md
+dt3_head.txt
+qa/
+spike/
+recon_extract.py
+.opencode.jsonc
+build-release-per-abi.log
+*.log

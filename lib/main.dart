@@ -51,16 +51,6 @@ Future<void> main() async {
     debugPrint('Rust engine unavailable: $e');
     setRustEngineAvailable(false);
   }
-  // The speech libraries are optional and downloaded on first launch. Asking
-  // for them after the reading engine is ready keeps a slow or offline pack
-  // server from blocking or breaking document opens.
-  try {
-    await const MethodChannel(
-      'burrow/engine_pack',
-    ).invokeMapMethod<String, String>('ensure');
-  } catch (e) {
-    debugPrint('Speech engine pack unavailable: $e');
-  }
   // file_picker stages picked files in the app cache dir on Android; the OS
   // can clear that at any time, leaving every imported book pointing at a
   // dead path (the recurring "Storage unavailable" banner). Register the

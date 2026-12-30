@@ -51,7 +51,6 @@ import '../utils/comic_issues.dart';
 import '../utils/book_title.dart';
 import '../utils/display_cutout.dart';
 import '../utils/highlight_locator.dart';
-import '../utils/open_trace.dart';
 import '../utils/page_spans.dart';
 import '../utils/pdf_highlight_geometry.dart';
 import '../utils/text_selection.dart';
@@ -485,10 +484,8 @@ class ReaderScreenState extends State<ReaderScreen>
 
   Future<void> _loadDocument() async {
     try {
-      final sw = Stopwatch()..start();
       final engine = createEpubEngine(widget.library.epubEngine);
       var doc = await engine.parse(_book.path);
-      OpenTrace.span('parse', sw.elapsed);
       // Engines that defer font bytes across the parse boundary (Rust defers
       // them across the FFI, D15) materialise them here before
       // `loadEmbeddedFonts`, or embedded fonts silently never load. Engines
@@ -496,9 +493,7 @@ class ReaderScreenState extends State<ReaderScreen>
       doc = await engine.hydrateFonts(doc, _book.path);
       // Load embedded fonts (e.g. from @font-face rules in EPUB stylesheets).
       if (doc.fontFaces.isNotEmpty) {
-        sw.reset();
         await EpubCssParser.loadEmbeddedFonts(doc.fontFaces);
-        OpenTrace.span('fonts', sw.elapsed);
       }
       var cumulative = 0;
       _charsBefore.clear();
@@ -1200,7 +1195,6 @@ class ReaderScreenState extends State<ReaderScreen>
     // view stays up while the full pass below runs; when it completes,
     // _applyReflow swaps the complete layout in atomically and only then is the
     // controller created. There is no anchor-chapter early paint.
-    OpenTrace.dump();
     _paginationRunning = true;
 
     // Build every chapter into the reflow buffer and swap when done. The buffer
