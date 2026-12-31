@@ -64,16 +64,10 @@ class LibraryRail extends StatelessWidget {
                   label: 'Books',
                 ),
                 _destination(
-                  index: LibraryTab.authors.index,
-                  icon: Icons.people_outline_rounded,
-                  selectedIcon: Icons.people_rounded,
-                  label: 'Authors',
-                ),
-                _destination(
-                  index: LibraryTab.collections.index,
+                  index: LibraryTab.shelves.index,
                   icon: Icons.collections_bookmark_outlined,
                   selectedIcon: Icons.collections_bookmark_rounded,
-                  label: 'Collections',
+                  label: 'Shelves',
                 ),
               ]
             : const [
@@ -83,14 +77,9 @@ class LibraryRail extends StatelessWidget {
                   label: Text('Books'),
                 ),
                 NavigationRailDestination(
-                  icon: Icon(Icons.people_outline_rounded),
-                  selectedIcon: Icon(Icons.people_rounded),
-                  label: Text('Authors'),
-                ),
-                NavigationRailDestination(
                   icon: Icon(Icons.collections_bookmark_outlined),
                   selectedIcon: Icon(Icons.collections_bookmark_rounded),
-                  label: Text('Collections'),
+                  label: Text('Shelves'),
                 ),
               ],
       ),

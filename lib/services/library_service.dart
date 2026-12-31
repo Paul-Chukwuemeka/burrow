@@ -50,6 +50,16 @@ enum MetadataStatusType { started, progress, completed }
 /// stay in SharedPreferences (tiny, synchronously readable at startup).
 /// Cover images are written to the app documents directory; their path is
 /// stored in the database.
+/// Count and first few books used by a collection card preview.
+class CollectionPreview {
+  const CollectionPreview({required this.count, required this.books});
+
+  static const empty = CollectionPreview(count: 0, books: []);
+
+  final int count;
+  final List<Book> books;
+}
+
 class LibraryService extends ChangeNotifier {
   static const _settingsKey = 'burrow.settings.v1';
   static const _layoutKey = 'burrow.library.layout.v1';
@@ -1979,6 +1989,26 @@ class LibraryService extends ChangeNotifier {
     final links = await _db!.getBooksForCollection(collectionId);
     final archived = _books.where((b) => b.isArchived).map((b) => b.id).toSet();
     return links.where((l) => !archived.contains(l.bookId)).length;
+  }
+
+  /// Count and up to [limit] preview books for a collection card.
+  Future<CollectionPreview> getCollectionPreview(
+    String collectionId, {
+    int limit = 3,
+  }) async {
+    final database = _db;
+    if (database == null) return CollectionPreview.empty;
+    final count = await database.getCollectionActiveBookCount(collectionId);
+    final ids = await database.getCollectionPreviewBookIds(
+      collectionId,
+      limit: limit,
+    );
+    final books = <Book>[];
+    for (final id in ids) {
+      final book = bookById(id);
+      if (book != null && !book.isArchived) books.add(book);
+    }
+    return CollectionPreview(count: count, books: books);
   }
 
   Future<List<db.Collection>> getCollectionsForBook(String bookId) async {

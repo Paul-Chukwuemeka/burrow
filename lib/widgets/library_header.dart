@@ -30,9 +30,8 @@ class BurrowHeader extends StatelessWidget {
   final VoidCallback? onArchive;
   final int archiveCount;
 
-  /// Whether the header owns the Books/Authors/Collections tabs. Adaptive
-  /// rail layouts turn this off and put the destinations in a navigation
-  /// rail instead.
+  /// Whether the header owns the Books/Shelves tabs. Adaptive rail layouts
+  /// turn this off and put the destinations in a navigation rail instead.
   final bool showTabs;
 
   /// Whether the overflow menu is shown. Adaptive layouts move these actions
@@ -115,8 +114,7 @@ class BurrowHeader extends StatelessWidget {
               onTap: (i) => onTabChanged(LibraryTab.values[i]),
               tabs: const [
                 Tab(child: _AdaptiveTabLabel('Books')),
-                Tab(child: _AdaptiveTabLabel('Authors')),
-                Tab(child: _AdaptiveTabLabel('Collections')),
+                Tab(child: _AdaptiveTabLabel('Shelves')),
               ],
               labelColor: scheme.primary,
               unselectedLabelColor: scheme.onSurfaceVariant,
@@ -182,10 +180,9 @@ class FabMenuItem extends StatelessWidget {
 
 /// A tab label that keeps every character visible at large text scales.
 ///
-/// The three library tabs split the bar into equal thirds. At a 2.0 text
-/// scale "Collections" is wider than its third, so the bar faded the last
-/// letters. Shrinking to fit only kicks in when the label would overflow, so
-/// normal scales keep the full size.
+/// At large text scales a long tab label can be wider than its share of the
+/// bar, so the bar fades the last letters. Shrinking to fit only kicks in when
+/// the label would overflow, so normal scales keep the full size.
 class _AdaptiveTabLabel extends StatelessWidget {
   const _AdaptiveTabLabel(this.label);
 

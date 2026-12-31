@@ -27,6 +27,7 @@ import '../widgets/expressive_fab.dart';
 import '../widgets/book_card.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/book_grid.dart';
+import '../widgets/collection_carousel.dart';
 import '../widgets/book_supporting_pane.dart';
 import '../widgets/burrow_refresh_indicator.dart';
 import '../widgets/library_control_button.dart';
@@ -44,9 +45,9 @@ import 'archive_screen.dart';
 import 'author_screen.dart';
 import 'book_info_screen.dart';
 import 'collection_screen.dart';
+import 'collections_screen.dart';
 import 'reader_screen.dart';
 import 'settings_screen.dart';
-import 'smart_group_screen.dart';
 import 'stats_screen.dart';
 
 /// Opt-in guard for manual onboarding testing. The library is open by
@@ -1944,12 +1945,12 @@ class _LibraryScreenState extends State<LibraryScreen>
             _genreFilter == null &&
             _seriesFilter == null)
         ? books
-            .where((b) => b.isStarted && !b.isFinished)
-            .fold<Book?>(
-              null,
-              (best, b) =>
-                  best == null || b.lastReadAt > best.lastReadAt ? b : best,
-            )
+              .where((b) => b.isStarted && !b.isFinished)
+              .fold<Book?>(
+                null,
+                (best, b) =>
+                    best == null || b.lastReadAt > best.lastReadAt ? b : best,
+              )
         : null;
     // Empty-library vs empty-filter: a folder with no books in it is an empty
     // library for this scope, not a failed search or filter. Only show the
@@ -1957,7 +1958,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     final hasLibrary = _hasBooksInScope;
 
     return DefaultTabController(
-      length: 3,
+      length: 2,
       initialIndex: _tab.index,
       child: PopScope(
         // Back clears the selection or the supporting pane first instead of
@@ -2185,8 +2186,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                   !_selection.isSelecting && !_selectionExiting && !_searchOpen
                   ? switch (_tab) {
                       LibraryTab.books => _buildFab(context),
-                      LibraryTab.collections => _buildCollectionsFab(context),
-                      LibraryTab.authors => null,
+                      LibraryTab.shelves => _buildCollectionsFab(context),
                     }
                   : null,
             );
@@ -2282,8 +2282,7 @@ class _LibraryScreenState extends State<LibraryScreen>
   ) {
     return switch (_tab) {
       LibraryTab.books => _libraryContent(context, books, recent),
-      LibraryTab.authors => _authorsContent(),
-      LibraryTab.collections => _collectionsContent(),
+      LibraryTab.shelves => _shelvesContent(context),
     };
   }
 
@@ -2350,95 +2349,45 @@ class _LibraryScreenState extends State<LibraryScreen>
     ];
   }
 
-  List<Widget> _authorsContent() {
-    final authors = widget.library.uniqueAuthors;
-    if (authors.isEmpty) {
-      return [
-        const SliverFillRemaining(
-          hasScrollBody: false,
-          child: EmptyTabState(
-            icon: Icons.person_outline_rounded,
-            message: 'No authors yet',
-            detail: 'Books with author metadata will appear here',
-          ),
-        ),
-      ];
-    }
-    return [
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        sliver: SliverList.builder(
-          itemCount: authors.length,
-          itemBuilder: (context, i) {
-            final author = authors[i];
-            final count = widget.library.authorBookCount(author);
-            return AuthorTile(
-              name: author,
-              bookCount: count,
-              coverPath: widget.library.coverPathForAuthor(author),
-              onTap: () => _openAuthorScreen(author),
-            );
-          },
-        ),
-      ),
-      const SliverPadding(
-        padding: EdgeInsets.only(bottom: Burrow.fabClearance),
-      ),
-    ];
-  }
-
-  List<Widget> _collectionsContent() {
+  List<Widget> _shelvesContent(BuildContext context) {
     final collections = widget.library.collections;
-    final activeBooks = widget.library.activeBooks;
-    final readingCount = activeBooks
-        .where((b) => b.isStarted && !b.isFinished)
-        .length;
-    final finishedCount = activeBooks.where((b) => b.isFinished).length;
-    final newCount = activeBooks.where((b) => !b.isStarted).length;
-    final hasSmartGroups =
-        readingCount > 0 || finishedCount > 0 || newCount > 0;
+    final authors = widget.library.uniqueAuthors;
     return [
-      if (hasSmartGroups)
+      SliverToBoxAdapter(
+        child: _ShelvesSectionHeader(
+          title: 'Collections',
+          actionLabel: 'See all',
+          onAction: _openCollectionsScreen,
+        ),
+      ),
+      if (collections.isEmpty)
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          sliver: SliverList(
-            delegate: SliverChildListDelegate([
-              if (readingCount > 0)
-                SmartGroupTile(
-                  icon: Icons.auto_stories_outlined,
-                  label: 'Reading',
-                  count: readingCount,
-                  onTap: () => _openSmartGroup('Reading'),
-                ),
-              if (finishedCount > 0)
-                SmartGroupTile(
-                  icon: Icons.check_circle_outline_rounded,
-                  label: 'Finished',
-                  count: finishedCount,
-                  onTap: () => _openSmartGroup('Finished'),
-                ),
-              if (newCount > 0)
-                SmartGroupTile(
-                  icon: Icons.fiber_new_outlined,
-                  label: 'New',
-                  count: newCount,
-                  onTap: () => _openSmartGroup('New'),
-                ),
-            ]),
+          sliver: SliverToBoxAdapter(
+            child: CreateCollectionCard(
+              onTap: () => showCreateCollectionDialog(context, widget.library),
+            ),
+          ),
+        )
+      else
+        SliverToBoxAdapter(
+          child: CollectionsCarousel(
+            collections: collections,
+            library: widget.library,
+            onOpen: _openCollectionScreen,
+            onLongPress: (collection) =>
+                showCollectionActionsSheet(context, widget.library, collection),
           ),
         ),
-      if (collections.isEmpty)
-        const SliverPadding(
-          padding: EdgeInsets.symmetric(horizontal: 20),
-          sliver: SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 32),
-              child: EmptyTabState(
-                icon: Icons.collections_bookmark_outlined,
-                message: 'No collections yet',
-                detail:
-                    'Use the button below to create one and organize your books',
-              ),
+      const SliverToBoxAdapter(child: _ShelvesSectionHeader(title: 'Authors')),
+      if (authors.isEmpty)
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: 32),
+            child: EmptyTabState(
+              icon: Icons.person_outline_rounded,
+              message: 'No authors yet',
+              detail: 'Books with author metadata will appear here',
             ),
           ),
         )
@@ -2446,14 +2395,15 @@ class _LibraryScreenState extends State<LibraryScreen>
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           sliver: SliverList.builder(
-            itemCount: collections.length,
+            itemCount: authors.length,
             itemBuilder: (context, i) {
-              final c = collections[i];
-              return CollectionTile(
-                collection: c,
-                library: widget.library,
-                onTap: () => _openCollectionScreen(c),
-                onLongPress: () => _showCollectionActions(c),
+              final author = authors[i];
+              final count = widget.library.authorBookCount(author);
+              return AuthorTile(
+                name: author,
+                bookCount: count,
+                coverPath: widget.library.coverPathForAuthor(author),
+                onTap: () => _openAuthorScreen(author),
               );
             },
           ),
@@ -2462,6 +2412,15 @@ class _LibraryScreenState extends State<LibraryScreen>
         padding: EdgeInsets.only(bottom: Burrow.fabClearance),
       ),
     ];
+  }
+
+  Future<void> _openCollectionsScreen() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CollectionsScreen(library: widget.library),
+      ),
+    );
+    if (mounted) setState(() {});
   }
 
   Future<void> _openAuthorScreen(String author) async {
@@ -2501,232 +2460,6 @@ class _LibraryScreenState extends State<LibraryScreen>
       ),
     );
     if (mounted) setState(() {});
-  }
-
-  Future<void> _openSmartGroup(String group) async {
-    List<Book> books;
-    switch (group) {
-      case 'Reading':
-        books = widget.library.activeBooks
-            .where((b) => b.isStarted && !b.isFinished)
-            .toList();
-      case 'Finished':
-        books = widget.library.activeBooks.where((b) => b.isFinished).toList();
-      case 'New':
-        books = widget.library.activeBooks.where((b) => !b.isStarted).toList();
-      default:
-        books = [];
-    }
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => SmartGroupScreen(
-          title: group,
-          books: books,
-          library: widget.library,
-        ),
-      ),
-    );
-    if (mounted) setState(() {});
-  }
-
-  void _showCreateCollectionSheet() {
-    final controller = TextEditingController();
-    final scheme = Theme.of(context).colorScheme;
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => DisposeOnUnmount(
-        onDispose: controller.dispose,
-        child: Dialog(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'New collection',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: scheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                TextField(
-                  controller: controller,
-                  autofocus: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Name',
-                    border: OutlineInputBorder(),
-                  ),
-                  textCapitalization: TextCapitalization.words,
-                  onSubmitted: (_) async {
-                    final name = controller.text.trim();
-                    if (name.isNotEmpty) {
-                      await widget.library.createCollection(name);
-                      if (dialogContext.mounted) {
-                        Navigator.pop(dialogContext);
-                      }
-                    }
-                  },
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.tonal(
-                        onPressed: () => Navigator.pop(dialogContext),
-                        child: const Text('Cancel'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () async {
-                          final name = controller.text.trim();
-                          if (name.isNotEmpty) {
-                            await widget.library.createCollection(name);
-                            if (dialogContext.mounted) {
-                              Navigator.pop(dialogContext);
-                            }
-                          }
-                        },
-                        child: const Text('Create'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showCollectionActions(db.Collection collection) {
-    final scheme = Theme.of(context).colorScheme;
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        minimum: const EdgeInsets.only(bottom: 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
-              child: Text(
-                collection.name,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: scheme.onSurface,
-                ),
-              ),
-            ),
-            SheetAction(
-              icon: Icons.edit_outlined,
-              label: 'Rename',
-              iconColor: scheme.onTertiaryContainer,
-              iconBg: scheme.tertiaryContainer,
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _showRenameCollectionSheet(collection);
-              },
-            ),
-            SheetAction(
-              icon: Icons.delete_outline_rounded,
-              label: 'Delete collection',
-              iconColor: scheme.onErrorContainer,
-              iconBg: scheme.errorContainer,
-              labelColor: scheme.error,
-              onTap: () {
-                Navigator.pop(sheetContext);
-                widget.library.deleteCollection(collection.id);
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showRenameCollectionSheet(db.Collection collection) {
-    final controller = TextEditingController(text: collection.name);
-    final scheme = Theme.of(context).colorScheme;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) => DisposeOnUnmount(
-        onDispose: controller.dispose,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            24,
-            24,
-            24,
-            MediaQuery.of(sheetContext).viewInsets.bottom + 24,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Rename collection',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: scheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Name',
-                  border: OutlineInputBorder(),
-                ),
-                textCapitalization: TextCapitalization.words,
-                onSubmitted: (_) async {
-                  final name = controller.text.trim();
-                  if (name.isNotEmpty) {
-                    await widget.library.renameCollection(collection.id, name);
-                    if (sheetContext.mounted) Navigator.pop(sheetContext);
-                  }
-                },
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(sheetContext),
-                      child: const Text('Cancel'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: () async {
-                        final name = controller.text.trim();
-                        if (name.isNotEmpty) {
-                          await widget.library.renameCollection(
-                            collection.id,
-                            name,
-                          );
-                          if (sheetContext.mounted) Navigator.pop(sheetContext);
-                        }
-                      },
-                      child: const Text('Save'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   Widget _bookGrid(double width, List<Book> books) {
@@ -3118,7 +2851,7 @@ class _LibraryScreenState extends State<LibraryScreen>
   Widget _buildCollectionsFab(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return ExpressiveFab(
-      onPressed: _showCreateCollectionSheet,
+      onPressed: () => showCreateCollectionDialog(context, widget.library),
       tooltip: 'Create collection',
       backgroundColor: scheme.primaryContainer,
       foregroundColor: scheme.onPrimaryContainer,
@@ -3203,6 +2936,50 @@ class _LibraryScreenState extends State<LibraryScreen>
 }
 
 /// Shows scan progress when a background scan (from onboarding) is running.
+class _ShelvesSectionHeader extends StatelessWidget {
+  const _ShelvesSectionHeader({
+    required this.title,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final String title;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final action = actionLabel;
+    return Padding(
+      padding: EdgeInsetsDirectional.only(
+        start: 20,
+        end: action == null ? 20 : 8,
+        top: 16,
+        bottom: 8,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          if (action != null && onAction != null)
+            TextButton(
+              onPressed: onAction,
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+              child: Text(action),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ScanningBanner extends StatelessWidget {
   const _ScanningBanner({required this.library});
 

@@ -1,4 +1,4 @@
-enum LibraryTab { books, authors, collections }
+enum LibraryTab { books, shelves }
 
 enum SortMode { recent, added, title }
 

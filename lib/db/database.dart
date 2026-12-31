@@ -729,6 +729,42 @@ class AppDatabase extends _$AppDatabase {
     return result.read(count) ?? 0;
   }
 
+  /// Counts non-archived books in a collection without loading every link.
+  Future<int> getCollectionActiveBookCount(String collectionId) async {
+    final count = collectionBooks.bookId.count();
+    final query =
+        select(
+            collectionBooks,
+          ).join([innerJoin(books, books.id.equalsExp(collectionBooks.bookId))])
+          ..addColumns([count])
+          ..where(
+            collectionBooks.collectionId.equals(collectionId) &
+                books.archiveTier.equals(ArchiveTier.none.index),
+          );
+    final row = await query.getSingle();
+    return row.read(count) ?? 0;
+  }
+
+  /// Returns at most [limit] non-archived book ids from a collection, in
+  /// collection order.
+  Future<List<String>> getCollectionPreviewBookIds(
+    String collectionId, {
+    int limit = 3,
+  }) async {
+    final query =
+        select(
+            collectionBooks,
+          ).join([innerJoin(books, books.id.equalsExp(collectionBooks.bookId))])
+          ..where(
+            collectionBooks.collectionId.equals(collectionId) &
+                books.archiveTier.equals(ArchiveTier.none.index),
+          )
+          ..orderBy([OrderingTerm.asc(collectionBooks.sortPosition)])
+          ..limit(limit);
+    final rows = await query.get();
+    return [for (final row in rows) row.readTable(collectionBooks).bookId];
+  }
+
   Future<List<Collection>> getCollectionsForBook(String bookId) async {
     final query = select(collections).join([
       innerJoin(
