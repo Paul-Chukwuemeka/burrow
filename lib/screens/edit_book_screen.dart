@@ -457,10 +457,12 @@ class _EditBookScreenState extends State<EditBookScreen> {
         if (result.author != null) _authorCtrl.text = result.author!;
         if (result.description != null) _descCtrl.text = result.description!;
         if (result.genre != null) _genres = _splitGenres(result.genre);
-        // A metadata result is authoritative for series, including the absence
-        // of a series. Otherwise an old/wrong series survives every refetch.
-        _seriesNameCtrl.text = result.seriesName ?? '';
-        _seriesIndexCtrl.text = result.seriesIndex?.toString() ?? '';
+        // Series updates only when the user kept it in the fetched selection;
+        // an empty string means clear an existing series.
+        if (result.seriesName != null || result.seriesIndex != null) {
+          _seriesNameCtrl.text = result.seriesName ?? '';
+          _seriesIndexCtrl.text = result.seriesIndex?.toString() ?? '';
+        }
         if (result.publisher != null) _publisherCtrl.text = result.publisher!;
         if (result.isbn != null) _isbnCtrl.text = result.isbn!;
         if (result.language != null) {

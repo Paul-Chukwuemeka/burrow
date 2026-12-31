@@ -71,7 +71,7 @@ Burrow works offline by default. Network features start only from a user action.
 | Feature | Service | When it runs |
 | --- | --- | --- |
 | Offline dictionary | Wiktionary data prepared from kaikki.org and hosted as a Burrow release asset | On first dictionary use; one download of about 50 MB, then verified and cached locally |
-| Metadata and cover fetch | Google Books and Open Library | Only when you open Fetch metadata and run a search |
+| Metadata and cover fetch | Google Books and Open Library | Only when you open Fetch metadata (auto-fetches the book, then manual search) |
 | Everything else | None | Local only; no account, ads, or tracking |
 
 ## Tech Stack

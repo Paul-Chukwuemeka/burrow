@@ -123,7 +123,7 @@ class _BookInfoScreenState extends State<BookInfoScreen>
         isbn: result.isbn,
         language: result.language,
         publicationDate: result.publicationDate,
-        replaceSeries: true,
+        replaceSeries: result.seriesName != null || result.seriesIndex != null,
       );
 
       if (result.coverUrl != null) {
