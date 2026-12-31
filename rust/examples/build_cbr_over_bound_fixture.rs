@@ -38,7 +38,7 @@ fn crc32(data: &[u8]) -> u32 {
 fn png(width: u32, height: u32, rgb: (u8, u8, u8)) -> Vec<u8> {
     let mut raw = Vec::new();
     for _ in 0..height {
-        raw.push(0);
+        raw.extend_from_slice(&[0]);
         for _ in 0..width {
             raw.extend_from_slice(&[rgb.0, rgb.1, rgb.2]);
         }
