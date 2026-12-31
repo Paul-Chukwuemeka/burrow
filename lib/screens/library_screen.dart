@@ -48,6 +48,7 @@ import 'collection_screen.dart';
 import 'collections_screen.dart';
 import 'reader_screen.dart';
 import 'settings_screen.dart';
+import 'smart_group_screen.dart';
 import 'stats_screen.dart';
 
 /// Opt-in guard for manual onboarding testing. The library is open by
@@ -2363,6 +2364,16 @@ class _LibraryScreenState extends State<LibraryScreen>
   List<Widget> _shelvesContent(BuildContext context) {
     final collections = widget.library.collections;
     final authors = widget.library.uniqueAuthors;
+    final active = widget.library.activeBooks;
+    final reading = active.where((b) => b.isStarted && !b.isFinished).toList();
+    final finished = active.where((b) => b.isFinished).toList();
+    final fresh = active.where((b) => !b.isStarted).toList();
+    final smartGroups = <({String title, List<Book> books})>[
+      if (reading.isNotEmpty) (title: 'Reading', books: reading),
+      if (finished.isNotEmpty) (title: 'Finished', books: finished),
+      if (fresh.isNotEmpty) (title: 'New', books: fresh),
+    ];
+    final hasCarousel = smartGroups.isNotEmpty || collections.isNotEmpty;
     return [
       SliverToBoxAdapter(
         child: _ShelvesSectionHeader(
@@ -2371,7 +2382,7 @@ class _LibraryScreenState extends State<LibraryScreen>
           onAction: _openCollectionsScreen,
         ),
       ),
-      if (collections.isEmpty)
+      if (!hasCarousel)
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           sliver: SliverToBoxAdapter(
@@ -2388,6 +2399,22 @@ class _LibraryScreenState extends State<LibraryScreen>
             onOpen: _openCollectionScreen,
             onLongPress: (collection) =>
                 showCollectionActionsSheet(context, widget.library, collection),
+            leading: [
+              for (final group in smartGroups)
+                SmartGroupCarouselCard(
+                  key: ValueKey('smart-${group.title}'),
+                  title: group.title,
+                  books: group.books,
+                  onTap: () => _openSmartGroup(group.title, group.books),
+                ),
+            ],
+            trailing: [
+              if (collections.isEmpty)
+                CreateCollectionCard(
+                  onTap: () =>
+                      showCreateCollectionDialog(context, widget.library),
+                ),
+            ],
           ),
         ),
       const SliverToBoxAdapter(child: _ShelvesSectionHeader(title: 'Authors')),
@@ -2423,6 +2450,19 @@ class _LibraryScreenState extends State<LibraryScreen>
         padding: EdgeInsets.only(bottom: Burrow.fabClearance),
       ),
     ];
+  }
+
+  Future<void> _openSmartGroup(String title, List<Book> books) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SmartGroupScreen(
+          title: title,
+          books: books,
+          library: widget.library,
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
   }
 
   Future<void> _openCollectionsScreen() async {

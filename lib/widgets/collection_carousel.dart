@@ -13,12 +13,16 @@ class CollectionsCarousel extends StatelessWidget {
     required this.library,
     required this.onOpen,
     this.onLongPress,
+    this.leading = const [],
+    this.trailing = const [],
   });
 
   final List<db.Collection> collections;
   final LibraryService library;
   final ValueChanged<db.Collection> onOpen;
   final ValueChanged<db.Collection>? onLongPress;
+  final List<Widget> leading;
+  final List<Widget> trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +36,11 @@ class CollectionsCarousel extends StatelessWidget {
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
         enableSplash: false,
         children: [
+          for (final item in leading)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: item,
+            ),
           for (final collection in collections)
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 8),
@@ -44,6 +53,11 @@ class CollectionsCarousel extends StatelessWidget {
                     ? null
                     : () => onLongPress!(collection),
               ),
+            ),
+          for (final item in trailing)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              child: item,
             ),
         ],
       ),
@@ -113,8 +127,6 @@ class _CollectionCarouselCardState extends State<CollectionCarouselCard> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     final preview = _preview;
     final books = preview?.books ?? const <Book>[];
     final count = preview?.count;
@@ -127,6 +139,64 @@ class _CollectionCarouselCardState extends State<CollectionCarouselCard> {
         '${widget.collection.name} collection, '
         '${count == null ? 'loading' : '$count book${count == 1 ? '' : 's'}'}';
 
+    return _CarouselCard(
+      title: widget.collection.name,
+      subtitle: subtitle,
+      books: books,
+      semanticsLabel: semanticsLabel,
+      onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
+    );
+  }
+}
+
+/// Card for a smart group (Reading, Finished, New) shown before collections.
+class SmartGroupCarouselCard extends StatelessWidget {
+  const SmartGroupCarouselCard({
+    super.key,
+    required this.title,
+    required this.books,
+    required this.onTap,
+  });
+
+  final String title;
+  final List<Book> books;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = books.length;
+    return _CarouselCard(
+      title: title,
+      subtitle: '$count book${count == 1 ? '' : 's'}',
+      books: books,
+      semanticsLabel: '$title group, $count book${count == 1 ? '' : 's'}',
+      onTap: onTap,
+    );
+  }
+}
+
+class _CarouselCard extends StatelessWidget {
+  const _CarouselCard({
+    required this.title,
+    required this.subtitle,
+    required this.books,
+    required this.semanticsLabel,
+    required this.onTap,
+    this.onLongPress,
+  });
+
+  final String title;
+  final String subtitle;
+  final List<Book> books;
+  final String semanticsLabel;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Semantics(
       button: true,
       label: semanticsLabel,
@@ -136,8 +206,8 @@ class _CollectionCarouselCardState extends State<CollectionCarouselCard> {
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         child: InkWell(
-          onTap: widget.onTap,
-          onLongPress: widget.onLongPress,
+          onTap: onTap,
+          onLongPress: onLongPress,
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(
@@ -161,7 +231,7 @@ class _CollectionCarouselCardState extends State<CollectionCarouselCard> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  widget.collection.name,
+                  title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium?.copyWith(
