@@ -43,6 +43,7 @@ class BurrowHeader extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return SliverAppBar(
       pinned: true,
+      titleSpacing: 16,
       title: Text(
         'burrow',
         style: Theme.of(context).textTheme.headlineSmall?.copyWith(

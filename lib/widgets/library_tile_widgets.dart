@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
 import '../db/database.dart' as db;
@@ -8,7 +6,8 @@ import '../theme/component_tokens.dart';
 import 'book_card.dart';
 
 class AuthorTile extends StatelessWidget {
-  const AuthorTile({super.key, 
+  const AuthorTile({
+    super.key,
     required this.name,
     required this.bookCount,
     required this.onTap,
@@ -19,7 +18,7 @@ class AuthorTile extends StatelessWidget {
   final int bookCount;
   final VoidCallback onTap;
 
-  /// Cover of the alphabetically first book with a real image, when any.
+  /// Kept for source compatibility. Author avatars always use initials.
   final String? coverPath;
 
   ({Color container, Color ink}) _avatarColors(ColorScheme scheme) {
@@ -34,12 +33,45 @@ class AuthorTile extends StatelessWidget {
     return palette[name.hashCode % palette.length];
   }
 
-  Widget _authorInitial(Color ink) => Center(
-    child: Text(
-      name.isNotEmpty ? name[0].toUpperCase() : '?',
-      style: TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 18),
-    ),
-  );
+  static String _initialsFor(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return '?';
+    final first = String.fromCharCode(trimmed.runes.first).toUpperCase();
+    if (_containsCjk(trimmed)) return first;
+    final parts = trimmed
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.length == 1) return first;
+    final last = String.fromCharCode(parts.last.runes.first).toUpperCase();
+    return '$first$last';
+  }
+
+  static bool _containsCjk(String value) {
+    for (final rune in value.runes) {
+      if ((rune >= 0x4E00 && rune <= 0x9FFF) ||
+          (rune >= 0x3400 && rune <= 0x4DBF) ||
+          (rune >= 0x3040 && rune <= 0x30FF) ||
+          (rune >= 0xAC00 && rune <= 0xD7AF)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Widget _authorInitial(Color ink) {
+    final initials = _initialsFor(name);
+    return Center(
+      child: Text(
+        initials,
+        style: TextStyle(
+          color: ink,
+          fontWeight: FontWeight.w700,
+          fontSize: initials.length > 1 ? 16 : 18,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +80,7 @@ class AuthorTile extends StatelessWidget {
     return PressableScale(
       child: ListTile(
         minTileHeight: 56,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 0, vertical: 4),
         leading: Container(
           width: 48,
           height: 48,
@@ -57,18 +89,7 @@ class AuthorTile extends StatelessWidget {
             color: avatar.container,
             shape: BurrowComponents.authorAvatarShape,
           ),
-          child: coverPath != null && coverPath!.isNotEmpty
-              ? Image.file(
-                  File(coverPath!),
-                  width: 48,
-                  height: 48,
-                  fit: BoxFit.cover,
-                  gaplessPlayback: true,
-                  cacheWidth: 96,
-                  cacheHeight: 96,
-                  errorBuilder: (_, _, _) => _authorInitial(avatar.ink),
-                )
-              : _authorInitial(avatar.ink),
+          child: _authorInitial(avatar.ink),
         ),
         title: Text(
           name,
@@ -91,7 +112,8 @@ class AuthorTile extends StatelessWidget {
 }
 
 class CollectionTile extends StatefulWidget {
-  const CollectionTile({super.key, 
+  const CollectionTile({
+    super.key,
     required this.collection,
     required this.library,
     required this.onTap,
@@ -162,7 +184,8 @@ class CollectionTileState extends State<CollectionTile> {
 }
 
 class SmartGroupTile extends StatelessWidget {
-  const SmartGroupTile({super.key, 
+  const SmartGroupTile({
+    super.key,
     required this.icon,
     required this.label,
     required this.count,

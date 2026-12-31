@@ -29,7 +29,7 @@ class CollectionsCarousel extends StatelessWidget {
     return SizedBox(
       height: 200,
       child: Padding(
-        padding: const EdgeInsets.only(left: 20),
+        padding: const EdgeInsets.only(left: 16),
         child: CarouselView(
           itemExtent: 256,
           padding: EdgeInsets.zero,
@@ -139,6 +139,7 @@ class _CollectionCarouselCardState extends State<CollectionCarouselCard> {
 
     return _CarouselCard(
       title: widget.collection.name,
+      count: count,
       books: books,
       semanticsLabel: semanticsLabel,
       onTap: widget.onTap,
@@ -165,6 +166,7 @@ class SmartGroupCarouselCard extends StatelessWidget {
     final count = books.length;
     return _CarouselCard(
       title: title,
+      count: count,
       books: books,
       semanticsLabel: '$title group, $count book${count == 1 ? '' : 's'}',
       onTap: onTap,
@@ -175,6 +177,7 @@ class SmartGroupCarouselCard extends StatelessWidget {
 class _CarouselCard extends StatelessWidget {
   const _CarouselCard({
     required this.title,
+    required this.count,
     required this.books,
     required this.semanticsLabel,
     required this.onTap,
@@ -182,6 +185,7 @@ class _CarouselCard extends StatelessWidget {
   });
 
   final String title;
+  final int? count;
   final List<Book> books;
   final String semanticsLabel;
   final VoidCallback onTap;
@@ -198,30 +202,63 @@ class _CarouselCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(_radius),
     );
 
+    final countText = count == null
+        ? null
+        : '$count book${count == 1 ? '' : 's'}';
     final Widget card;
     if (covers.isEmpty) {
       card = Card.filled(
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         shape: shape,
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Align(
-              alignment: Alignment.bottomLeft,
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  color: scheme.onSurface,
-                  fontWeight: FontWeight.w600,
-                ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Center(
+              child: Icon(
+                Icons.collections_bookmark_outlined,
+                size: 44,
+                color: scheme.onSurfaceVariant.withValues(alpha: 0.55),
               ),
             ),
-          ),
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 16,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: scheme.onSurface,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (countText != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      countText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Positioned.fill(
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(onTap: onTap, onLongPress: onLongPress),
+              ),
+            ),
+          ],
         ),
       );
     } else {
@@ -242,6 +279,7 @@ class _CarouselCard extends StatelessWidget {
                       borderRadius: 0,
                       spine: false,
                       enforceAspect: false,
+                      showPlaceholderText: false,
                     ),
                   ),
               ],
@@ -251,14 +289,31 @@ class _CarouselCard extends StatelessWidget {
               left: 16,
               right: 16,
               bottom: 16,
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (countText != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      countText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: Colors.white.withValues(alpha: 0.8),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
             Positioned.fill(
@@ -291,8 +346,8 @@ class _BottomScrim extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          stops: const [0.42, 1.0],
-          colors: [Colors.transparent, Colors.black.withValues(alpha: 0.85)],
+          stops: const [0.45, 1.0],
+          colors: [Colors.transparent, Colors.black.withValues(alpha: 0.80)],
         ),
       ),
     );

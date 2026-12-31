@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -18,6 +19,7 @@ class BookCover extends StatelessWidget {
     this.borderRadius = 12,
     this.spine = true,
     this.enforceAspect = true,
+    this.showPlaceholderText = true,
   });
 
   final Book book;
@@ -28,6 +30,10 @@ class BookCover extends StatelessWidget {
 
   /// Force the 2:3 book frame regardless of parent constraints.
   final bool enforceAspect;
+
+  /// Whether a generated placeholder shows its title, author and format
+  /// label. Card thumbnails turn this off so only the gradient and icon show.
+  final bool showPlaceholderText;
 
   @override
   Widget build(BuildContext context) {
@@ -45,10 +51,11 @@ class BookCover extends StatelessWidget {
             gaplessPlayback: true,
             cacheWidth: 300,
             cacheHeight: 450,
-            errorBuilder: (_, _, _) => _PlaceholderCover(book: book),
+            errorBuilder: (_, _, _) =>
+                _PlaceholderCover(book: book, showText: showPlaceholderText),
           )
         else
-          _PlaceholderCover(book: book),
+          _PlaceholderCover(book: book, showText: showPlaceholderText),
         if (spine)
           const DecoratedBox(
             decoration: BoxDecoration(
@@ -105,9 +112,10 @@ const _formatIcons = <BookFormat, IconData>{
 };
 
 class _PlaceholderCover extends StatelessWidget {
-  const _PlaceholderCover({required this.book});
+  const _PlaceholderCover({required this.book, required this.showText});
 
   final Book book;
+  final bool showText;
 
   @override
   Widget build(BuildContext context) {
@@ -129,6 +137,13 @@ class _PlaceholderCover extends StatelessWidget {
         // there so the Column never overflows.
         final showContents =
             constraints.maxHeight >= 42 && constraints.maxWidth >= 20;
+        final shortestSide = math.min(
+          constraints.maxWidth,
+          constraints.maxHeight,
+        );
+        final iconSize = shortestSide.isFinite
+            ? (shortestSide * 0.28).clamp(12.0, 32.0)
+            : 24.0;
 
         return MediaQuery.withNoTextScaling(
           // The placeholder is cover artwork drawn at a fixed aspect ratio. Its
@@ -145,8 +160,16 @@ class _PlaceholderCover extends StatelessWidget {
               ),
             ),
             child: CustomPaint(
-              foregroundPainter: _PlaceholderTexture(),
-              child: showContents
+              foregroundPainter: _PlaceholderTexture(showRule: showText),
+              child: !showText
+                  ? Center(
+                      child: Icon(
+                        _formatIcons[book.format],
+                        size: iconSize,
+                        color: Colors.white.withValues(alpha: 0.6),
+                      ),
+                    )
+                  : showContents
                   ? Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 8,
@@ -325,6 +348,10 @@ class _FittedTitle extends StatelessWidget {
 /// Subtle paper texture: fine diagonal hatching plus a soft highlight and
 /// vignette so placeholders feel printed rather than flat.
 class _PlaceholderTexture extends CustomPainter {
+  const _PlaceholderTexture({this.showRule = true});
+
+  final bool showRule;
+
   @override
   void paint(Canvas canvas, Size size) {
     final hatch = Paint()
@@ -360,17 +387,20 @@ class _PlaceholderTexture extends CustomPainter {
         ).createShader(Offset.zero & size),
     );
 
-    // Gilt rule above the title block, like a classic cloth binding.
-    final rule = Paint()
-      ..color = Colors.white.withValues(alpha: 0.28)
-      ..strokeWidth = 1;
-    canvas.drawLine(
-      Offset(size.width * 0.30, size.height * 0.16),
-      Offset(size.width * 0.70, size.height * 0.16),
-      rule,
-    );
+    if (showRule) {
+      // Gilt rule above the title block, like a classic cloth binding.
+      final rule = Paint()
+        ..color = Colors.white.withValues(alpha: 0.28)
+        ..strokeWidth = 1;
+      canvas.drawLine(
+        Offset(size.width * 0.30, size.height * 0.16),
+        Offset(size.width * 0.70, size.height * 0.16),
+        rule,
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(_PlaceholderTexture oldDelegate) => false;
+  bool shouldRepaint(_PlaceholderTexture oldDelegate) =>
+      oldDelegate.showRule != showRule;
 }

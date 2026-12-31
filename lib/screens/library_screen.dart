@@ -2384,7 +2384,7 @@ class _LibraryScreenState extends State<LibraryScreen>
       ),
       if (!hasCarousel)
         SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           sliver: SliverToBoxAdapter(
             child: CreateCollectionCard(
               onTap: () => showCreateCollectionDialog(context, widget.library),
@@ -2431,7 +2431,7 @@ class _LibraryScreenState extends State<LibraryScreen>
         )
       else
         SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           sliver: SliverList.builder(
             itemCount: authors.length,
             itemBuilder: (context, i) {
@@ -2440,14 +2440,15 @@ class _LibraryScreenState extends State<LibraryScreen>
               return AuthorTile(
                 name: author,
                 bookCount: count,
-                coverPath: widget.library.coverPathForAuthor(author),
                 onTap: () => _openAuthorScreen(author),
               );
             },
           ),
         ),
-      const SliverPadding(
-        padding: EdgeInsets.only(bottom: Burrow.fabClearance),
+      SliverPadding(
+        padding: EdgeInsets.only(
+          bottom: 88 + MediaQuery.paddingOf(context).bottom,
+        ),
       ),
     ];
   }
@@ -3004,8 +3005,8 @@ class _ShelvesSectionHeader extends StatelessWidget {
     final action = actionLabel;
     return Padding(
       padding: EdgeInsetsDirectional.only(
-        start: 20,
-        end: action == null ? 20 : 8,
+        start: 16,
+        end: action == null ? 16 : 8,
         top: 16,
         bottom: 8,
       ),
