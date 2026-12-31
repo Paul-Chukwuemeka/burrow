@@ -179,15 +179,20 @@ class _PlaceholderCover extends StatelessWidget {
                               ),
                             ),
                           ),
-                          Text(
-                            book.format.name.toUpperCase(),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.72),
-                              fontSize: 7,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 2,
-                              height: 1,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              book.format.name.toUpperCase(),
+                              maxLines: 1,
+                              softWrap: false,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.72),
+                                fontSize: 7,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 2,
+                                height: 1,
+                              ),
                             ),
                           ),
                         ],
