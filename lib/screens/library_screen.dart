@@ -236,7 +236,7 @@ class _LibraryScreenState extends State<LibraryScreen>
   @override
   void initState() {
     super.initState();
-    _tab = widget.tabController?.tab ?? _tab;
+    _tab = _validTab(widget.tabController?.tab ?? _tab);
     widget.tabController?.addListener(_onExternalTab);
     _selection.addListener(_onSelectionChanged);
     WidgetsBinding.instance.addObserver(this);
@@ -1906,8 +1906,19 @@ class _LibraryScreenState extends State<LibraryScreen>
     );
   }
 
+  /// Keeps the selected tab valid if the enum values changed while a state
+  /// survived a hot reload (for example when Authors and Collections merged
+  /// into Shelves).
+  LibraryTab _validTab(LibraryTab tab) {
+    for (final value in LibraryTab.values) {
+      if (value.index == tab.index) return value;
+    }
+    return LibraryTab.books;
+  }
+
   @override
   Widget build(BuildContext context) {
+    _tab = _validTab(_tab);
     if (blockLibraryForOnboardingTest) {
       return Scaffold(
         body: Center(
