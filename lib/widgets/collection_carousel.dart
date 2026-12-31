@@ -28,38 +28,41 @@ class CollectionsCarousel extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: 200,
-      child: CarouselView(
-        itemExtent: 256,
-        padding: const EdgeInsets.only(left: 20, right: 20),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-        enableSplash: false,
-        children: [
-          for (final item in leading)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: item,
-            ),
-          for (final collection in collections)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: CollectionCarouselCard(
-                key: ValueKey(collection.id),
-                collection: collection,
-                library: library,
-                onTap: () => onOpen(collection),
-                onLongPress: onLongPress == null
-                    ? null
-                    : () => onLongPress!(collection),
+      child: Padding(
+        padding: const EdgeInsets.only(left: 20),
+        child: CarouselView(
+          itemExtent: 256,
+          padding: EdgeInsets.zero,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+          enableSplash: false,
+          children: [
+            for (final item in leading)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                child: item,
               ),
-            ),
-          for (final item in trailing)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: 8),
-              child: item,
-            ),
-        ],
+            for (final collection in collections)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                child: CollectionCarouselCard(
+                  key: ValueKey(collection.id),
+                  collection: collection,
+                  library: library,
+                  onTap: () => onOpen(collection),
+                  onLongPress: onLongPress == null
+                      ? null
+                      : () => onLongPress!(collection),
+                ),
+              ),
+            for (final item in trailing)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                child: item,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -130,18 +133,12 @@ class _CollectionCarouselCardState extends State<CollectionCarouselCard> {
     final preview = _preview;
     final books = preview?.books ?? const <Book>[];
     final count = preview?.count;
-    final subtitle = count == null
-        ? ''
-        : count == 0
-        ? 'No books yet'
-        : '$count book${count == 1 ? '' : 's'}';
     final semanticsLabel =
         '${widget.collection.name} collection, '
         '${count == null ? 'loading' : '$count book${count == 1 ? '' : 's'}'}';
 
     return _CarouselCard(
       title: widget.collection.name,
-      subtitle: subtitle,
       books: books,
       semanticsLabel: semanticsLabel,
       onTap: widget.onTap,
@@ -168,7 +165,6 @@ class SmartGroupCarouselCard extends StatelessWidget {
     final count = books.length;
     return _CarouselCard(
       title: title,
-      subtitle: '$count book${count == 1 ? '' : 's'}',
       books: books,
       semanticsLabel: '$title group, $count book${count == 1 ? '' : 's'}',
       onTap: onTap,
@@ -179,7 +175,6 @@ class SmartGroupCarouselCard extends StatelessWidget {
 class _CarouselCard extends StatelessWidget {
   const _CarouselCard({
     required this.title,
-    required this.subtitle,
     required this.books,
     required this.semanticsLabel,
     required this.onTap,
@@ -187,87 +182,117 @@ class _CarouselCard extends StatelessWidget {
   });
 
   final String title;
-  final String subtitle;
   final List<Book> books;
   final String semanticsLabel;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
 
+  static const _radius = 16.0;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Semantics(
-      button: true,
-      label: semanticsLabel,
-      excludeSemantics: true,
-      child: Card.filled(
+    final covers = books.take(3).toList();
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(_radius),
+    );
+
+    final Widget card;
+    if (covers.isEmpty) {
+      card = Card.filled(
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: shape,
         child: InkWell(
           onTap: onTap,
           onLongPress: onLongPress,
           child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    for (var i = 0; i < 3; i++) ...[
-                      if (i > 0) const SizedBox(width: 8),
-                      Expanded(
-                        child: i < books.length
-                            ? BookCover(
-                                book: books[i],
-                                borderRadius: 8,
-                                enforceAspect: true,
-                              )
-                            : const _CoverPlaceholder(),
-                      ),
-                    ],
-                  ],
+            padding: const EdgeInsets.all(16),
+            child: Align(
+              alignment: Alignment.bottomLeft,
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: scheme.onSurface,
+                  fontWeight: FontWeight.w600,
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ),
-      ),
+      );
+    } else {
+      card = Card.filled(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        shape: shape,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final book in covers)
+                  Expanded(
+                    child: BookCover(
+                      book: book,
+                      borderRadius: 0,
+                      spine: false,
+                      enforceAspect: false,
+                    ),
+                  ),
+              ],
+            ),
+            const IgnorePointer(child: _BottomScrim()),
+            Positioned(
+              left: 16,
+              right: 16,
+              bottom: 16,
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(onTap: onTap, onLongPress: onLongPress),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Semantics(
+      button: true,
+      label: semanticsLabel,
+      excludeSemantics: true,
+      child: card,
     );
   }
 }
 
-class _CoverPlaceholder extends StatelessWidget {
-  const _CoverPlaceholder();
+class _BottomScrim extends StatelessWidget {
+  const _BottomScrim();
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return AspectRatio(
-      aspectRatio: 2 / 3,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
-          borderRadius: BorderRadius.circular(8),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: const [0.42, 1.0],
+          colors: [Colors.transparent, Colors.black.withValues(alpha: 0.85)],
         ),
       ),
     );
