@@ -58,6 +58,28 @@ const _knownExtensions = {
   'docx',
 };
 
+/// Puts a `Last, First` author into natural `First Last` order for display.
+///
+/// A comma list whose first part has a space is treated as several authors,
+/// because the metadata API joins multiple authors with `, `.
+String displayAuthorName(String value) {
+  final collapsed = value.trim().replaceAll(RegExp(r'\s+'), ' ');
+  final parts = collapsed
+      .split(',')
+      .map((part) => part.trim())
+      .where((part) => part.isNotEmpty)
+      .toList();
+  if (parts.length < 2 || parts.first.contains(' ')) return collapsed;
+
+  final surname = parts.first;
+  final given = parts.skip(1).toList();
+  if (given.length > 1) {
+    final suffix = given.removeLast();
+    return '${given.join(' ')} $surname $suffix';
+  }
+  return '${given.first} $surname';
+}
+
 /// Cleans a raw filename-derived title into something presentable.
 String cleanBookTitle(String raw) {
   var s = raw.trim();

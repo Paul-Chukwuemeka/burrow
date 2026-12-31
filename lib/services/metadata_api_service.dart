@@ -18,6 +18,9 @@ class ApiBookMetadata {
   final String? publicationDate;
   final String? coverUrl;
 
+  /// Human-readable name of the provider that supplied this result.
+  final String? source;
+
   const ApiBookMetadata({
     this.title,
     this.author,
@@ -30,6 +33,7 @@ class ApiBookMetadata {
     this.language,
     this.publicationDate,
     this.coverUrl,
+    this.source,
   });
 
   /// Returns a copy with only non-null fields from [other] filling in nulls.
@@ -49,6 +53,7 @@ class ApiBookMetadata {
     language: language ?? other.language,
     publicationDate: publicationDate ?? other.publicationDate,
     coverUrl: coverUrl ?? other.coverUrl,
+    source: source ?? other.source,
   );
 
   static String? _mergeGenres(String? a, String? b) {
@@ -395,6 +400,7 @@ class MetadataApiService {
       language: info['language'] as String?,
       publicationDate: info['publishedDate'] as String?,
       coverUrl: coverUrl,
+      source: 'Google Books',
     );
   }
 
@@ -560,6 +566,7 @@ class MetadataApiService {
       publisher: publisher,
       isbn: isbn,
       coverUrl: coverUrl,
+      source: 'Open Library',
     );
   }
 
@@ -592,6 +599,7 @@ class MetadataApiService {
       isbn: isbn?.isNotEmpty == true ? isbn : null,
       publicationDate: pubDate,
       coverUrl: coverUrl,
+      source: 'Open Library',
     );
   }
 }
