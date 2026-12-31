@@ -12,7 +12,6 @@ import '../services/metadata_api_service.dart';
 import '../utils/book_title.dart';
 import '../utils/date_format.dart';
 import '../theme/component_tokens.dart';
-import '../theme/expressive_buttons.dart';
 import '../widgets/book_cover.dart';
 import '../widgets/dispose_on_unmount.dart';
 import '../widgets/library_control_button.dart';
@@ -1341,46 +1340,68 @@ class _BottomBar extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 28, 16, 0),
             child: Row(
               children: [
-                Builder(
-                  builder: (anchorContext) => SizedBox(
-                    width: 56,
-                    height: 56,
-                    child: IconButton.filledTonal(
-                      onPressed: () => onMenu(anchorContext),
-                      tooltip: 'More actions',
-                      icon: const Icon(Icons.more_vert_rounded),
-                      style: ExpressiveButtons.withPressMorph(
-                        context,
+                Expanded(
+                  flex: 1,
+                  child: Builder(
+                    builder: (anchorContext) => SizedBox(
+                      height: 56,
+                      child: _BottomBarSegment(
+                        onTap: () => onMenu(anchorContext),
+                        tooltip: 'More actions',
+                        semanticsLabel: 'More actions',
+                        color: scheme.secondaryContainer,
+                        foreground: scheme.onSecondaryContainer,
+                        restShape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadiusDirectional.only(
+                            topStart: Radius.circular(28),
+                            bottomStart: Radius.circular(28),
+                            topEnd: Radius.circular(6),
+                            bottomEnd: Radius.circular(6),
+                          ),
+                        ),
                         active: menuActive,
-                        IconButton.styleFrom(
-                          minimumSize: const Size(56, 56),
-                          maximumSize: const Size(56, 56),
-                          padding: EdgeInsets.zero,
-                          backgroundColor: scheme.secondaryContainer,
-                          foregroundColor: scheme.onSecondaryContainer,
+                        child: const Center(
+                          child: Icon(Icons.more_vert_rounded, size: 24),
                         ),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: BurrowComponents.libraryControlGap),
                 Expanded(
+                  flex: 4,
                   child: SizedBox(
                     height: 56,
-                    child: FilledButton.icon(
-                      onPressed: onRead,
-                      icon: const Icon(Icons.menu_book_rounded, size: 20),
-                      label: Text(label),
-                      style: ExpressiveButtons.withPressMorph(
-                        context,
-                        FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(56),
-                          backgroundColor: scheme.primary,
-                          foregroundColor: scheme.onPrimary,
-                          textStyle: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+                    child: _BottomBarSegment(
+                      onTap: onRead,
+                      semanticsLabel: label,
+                      color: scheme.primary,
+                      foreground: scheme.onPrimary,
+                      restShape: const RoundedRectangleBorder(
+                        borderRadius: BorderRadiusDirectional.only(
+                          topStart: Radius.circular(6),
+                          bottomStart: Radius.circular(6),
+                          topEnd: Radius.circular(28),
+                          bottomEnd: Radius.circular(28),
                         ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.menu_book_rounded, size: 20),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: scheme.onPrimary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -1391,6 +1412,57 @@ class _BottomBar extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+class _BottomBarSegment extends StatelessWidget {
+  const _BottomBarSegment({
+    required this.onTap,
+    required this.semanticsLabel,
+    required this.color,
+    required this.foreground,
+    required this.restShape,
+    required this.child,
+    this.tooltip,
+    this.active = false,
+  });
+
+  final VoidCallback onTap;
+  final String semanticsLabel;
+  final Color color;
+  final Color foreground;
+  final OutlinedBorder restShape;
+  final Widget child;
+  final String? tooltip;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final segment = Semantics(
+      button: true,
+      label: semanticsLabel,
+      excludeSemantics: true,
+      child: PressMorphSurface(
+        onTap: onTap,
+        active: active,
+        color: color,
+        restShape: restShape,
+        builder: (context, shape, pressed) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: IconTheme.merge(
+            data: IconThemeData(color: foreground),
+            child: DefaultTextStyle.merge(
+              style: TextStyle(color: foreground),
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
+    final message = tooltip;
+    return message == null
+        ? segment
+        : Tooltip(message: message, child: segment);
   }
 }
 
